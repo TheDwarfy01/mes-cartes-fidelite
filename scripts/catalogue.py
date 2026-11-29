@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import subprocess
+import zipfile
 import unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -15,6 +16,15 @@ from PIL import Image, ImageOps
 VERSION = '9.0.20261121'
 REV = '9890268558563ee11cdfd89d23f99499234a40d3'
 CATALOGUES = {
+    'intermarché': 'https://www.intermarche.com/accueil/catalogues',
+    'intermarché super': 'https://www.intermarche.com/accueil/catalogues',
+    'intermarché hyper': 'https://www.intermarche.com/accueil/catalogues',
+    'intermarché contact': 'https://www.intermarche.com/accueil/catalogues',
+    'intermarché express': 'https://www.intermarche.com/accueil/catalogues',
+    'monoprix': 'https://www.monoprix.fr/nos-catalogues.html',
+    'conforama': 'https://www.conforama.fr/informations/catalogue',
+    'bricomarché': 'https://www.bricomarche.com/catalogues',
+    'picard': 'https://catalogues.picard.fr/home/',
     'aldi': 'https://www.aldi.fr/catalogues.html',
     'but': 'https://www.but.fr/actualites/les-catalogues-but',
     'carrefour': 'https://www.carrefour.fr/catalogue/carrefour',
@@ -23,6 +33,20 @@ CATALOGUES = {
     'auchan': 'https://www.auchan.fr/catalogue/',
 }
 AMENITIES = set('restaurant pub pharmacy ice_cream fuel fast_food cinema car_wash car_rental cafe bar'.split())
+
+def category(family, sector):
+    groups = {
+        'Alimentation': 'supermarket convenience bakery pastry butcher greengrocer beverages alcohol chocolate ice_cream seafood cheese organic',
+        'Restaurants et cafés': 'restaurant pub fast_food cafe bar',
+        'Mode et beauté': 'clothes shoes fashion_accessories jewellery cosmetics beauty hairdresser optician',
+        'Maison et loisirs': 'doityourself furniture garden_centre toys books sports electronics department_store variety_store',
+        'Auto et mobilité': 'fuel car car_parts car_repair car_rental car_wash bicycle motorcycle tyres',
+        'Santé': 'pharmacy medical_supply chemist hearing_aids',
+    }
+    for title, sectors in groups.items():
+        if sector in sectors.split():
+            return title
+    return {'tourism':'Hébergement et tourisme','leisure':'Sports et loisirs'}.get(family,'Autres commerces')
 
 def fold(name):
     return ''.join(c for c in unicodedata.normalize('NFKD', name.casefold()) if not unicodedata.combining(c)).strip()
@@ -55,13 +79,13 @@ def build(cache, out):
             tags = entry['tags']
             name = tags.get('brand') or entry['displayName']
             identity = tags.get('brand:wikidata') or fold(name)
-            row = rows.setdefault(identity, {'id':identity,'name':name,'fr':False,'website':'','catalogue':'','logo':''})
+            row = rows.setdefault(identity, {'id':identity,'name':name,'category':category(family,sector),'fr':False,'website':'','catalogue':'','logo':''})
             france = 'fr' in entry.get('locationSet',{}).get('include',[])
             if france:
                 row.update(name=name, fr=True)
             sites = wiki.get(identity,{}).get('officialWebsites',[])
             secure = [u for u in sites if u.startswith('https://') and urlsplit(u).hostname]
-            if secure:
+            if secure and (france or not row['website']):
                 row['website'] = next((u for u in secure if france and urlsplit(u).hostname.endswith('.fr')),secure[0])
             if france or '001' in entry.get('locationSet',{}).get('include',[]):
                 row['catalogue'] = CATALOGUES.get(name.casefold(),row['catalogue'])
@@ -84,6 +108,17 @@ def build(cache, out):
                 img.save(logos/target,quality=87)
             images[source] = target
         row['logo'] = images[source]
+    supplement = Path(__file__).with_name('commons-logos.zip')
+    if supplement.is_file():
+        with zipfile.ZipFile(supplement) as pack:
+            sources = json.loads(pack.read('sources.json'))
+            for key, credit in sources.items():
+                if key in rows and not rows[key]['logo']:
+                    filename = credit['file']
+                    assert re.fullmatch(r'wm-Q[0-9]+\.webp',filename)
+                    (logos/filename).write_bytes(pack.read(filename))
+                    rows[key]['logo'] = filename
+            (out/'commons-sources.json').write_text(json.dumps(sources,ensure_ascii=False))
     data = sorted(rows.values(),key=lambda r:(not r['fr'],fold(r['name']),r['id']))
     assert len(data)>=10000 and len(images)>1000 and any(r['catalogue'] for r in data)
     (out/'catalogue.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')))

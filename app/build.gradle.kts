@@ -8,6 +8,7 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "com.thedwarfy01.mescartesfidelite"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
         targetSdk = 36
         versionCode = 2
@@ -37,6 +38,8 @@ kotlin {
     }
 }
 dependencies {
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation("com.google.zxing:core:3.5.3")
     implementation(platform("androidx.compose:compose-bom:2025.05.01"))
@@ -49,6 +52,7 @@ val catalogueAssets = layout.buildDirectory.dir("generated/catalogue")
 val buildCatalogue by tasks.registering(Exec::class) {
     val script = rootProject.file("scripts/catalogue.py")
     inputs.file(script)
+    inputs.files(rootProject.fileTree("scripts") { include("*.zip") })
     outputs.dir(catalogueAssets)
     commandLine("python3", script, rootProject.layout.buildDirectory.dir("catalogue-cache").get().asFile, catalogueAssets.get().asFile)
 }

@@ -24,29 +24,55 @@ class MainActivity : ComponentActivity() {
     private val scan = registerForActivityResult(ScanContract()) {
         if (it.contents != null) event("scanned", it.contents, it.formatName ?: "")
     }
+    private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val shareTypes = arrayOf("application/json", "text/plain", "application/octet-stream")
+    private fun readProfile(uri: Uri): String =
+        checkNotNull(contentResolver.openInputStream(uri)).buffered().use { stream ->
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(8192)
+            while (true) {
+                val n = stream.read(buf)
+                if (n < 0) break
+                require(out.size() + n <= 2_000_000)
+                out.write(buf, 0, n)
+            }
+            out.toString("UTF-8")
+        }
+    private fun writeProfile(uri: Uri, text: String) {
+        require(text.toByteArray().size <= 2_000_000)
+        checkNotNull(contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { it.write(text) }
+    }
+    private fun digest(text: String): String = Base64.encodeToString(
+        java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray()), Base64.NO_WRAP)
     private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) runCatching {
-            val data = checkNotNull(prefs.getString("pending", null))
-            checkNotNull(contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { it.write(data) }
-        }.onSuccess { event("notice", "Profil exporté") }.onFailure { event("notice", "Échec de l’export") }
-        prefs.edit().remove("pending").apply()
+        val text = prefs.getString("pending", null)
+        val owner = prefs.getString("pendingOwner", null)
+        prefs.edit().remove("pending").remove("pendingOwner").apply()
+        if (uri != null && text != null) io.execute {
+            runCatching {
+                if (owner != null) contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                writeProfile(uri, text)
+                if (owner != null) prefs.edit().putString("owner:$owner", uri.toString()).putString("hash:$owner",digest(text)).apply()
+            }.onSuccess { event("notice", if (owner == null) "Profil exporté" else "Fichier familial créé. Partage-le avec tes proches depuis Drive.") }
+             .onFailure { event("notice", "Impossible d’enregistrer le profil dans ce dossier.") }
+        }
     }
     private val import = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching {
-            checkNotNull(contentResolver.openInputStream(uri)).buffered().use { stream ->
-                val out = ByteArrayOutputStream()
-                val buf = ByteArray(8192)
-                while (true) {
-                    val n = stream.read(buf)
-                    if (n < 0) break
-                    require(out.size() + n <= 2_000_000)
-                    out.write(buf, 0, n)
-                }
-                out.toString("UTF-8")
-            }
-        }.onSuccess { event("imported", it) }.onFailure { event("notice", "Fichier illisible ou trop volumineux") }
+        val linked = prefs.getBoolean("openShared", false)
+        prefs.edit().remove("openShared").apply()
+        if (uri != null) io.execute {
+            runCatching {
+                val text = readProfile(uri)
+                if (linked) {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    val key = java.util.UUID.nameUUIDFromBytes(uri.toString().toByteArray()).toString()
+                    prefs.edit().putString("reader:$key",uri.toString()).apply()
+                    event("linked",text,key)
+                } else event("imported",text)
+            }.onFailure { event("notice","Impossible de lire le fichier du profil.") }
+        }
     }
-    private fun event(name: String, vararg args: String) {
+    private fun event(name: String, vararg args: String) = runOnUiThread {
         if (::web.isInitialized) web.evaluateJavascript("window.walletEvent?.(" + (listOf(name) + args).joinToString(",") { JSONObject.quote(it) } + ")", null)
     }
     @SuppressLint("SetJavaScriptEnabled")
@@ -95,10 +121,39 @@ class MainActivity : ComponentActivity() {
             scan.launch(ScanOptions().setPrompt("Cadrez le code de la carte").setBeepEnabled(false).setOrientationLocked(false))
         }
         @JavascriptInterface fun exportProfile(data: String) = runOnUiThread {
-            prefs.edit().putString("pending", data).apply()
+            prefs.edit().putString("pending", data).remove("pendingOwner").apply()
             export.launch("profil-fidelite.json")
         }
-        @JavascriptInterface fun importProfile() = runOnUiThread { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+        @JavascriptInterface fun importProfile() = runOnUiThread {
+            prefs.edit().remove("openShared").apply()
+            import.launch(shareTypes)
+        }
+        @JavascriptInterface fun linkProfile() = runOnUiThread {
+            prefs.edit().putBoolean("openShared",true).apply()
+            import.launch(shareTypes)
+        }
+        @JavascriptInterface fun refreshFamily(key: String) {
+            val uri = prefs.getString("reader:$key",null) ?: return
+            io.execute {
+                runCatching { readProfile(Uri.parse(uri)) }.onSuccess { event("linked",it,key) }
+                    .onFailure { event("notice","Profil partagé indisponible. La dernière copie reste accessible.") }
+            }
+        }
+        @JavascriptInterface fun publishFamily(key: String, data: String) = runOnUiThread {
+            val raw = prefs.getString("owner:$key",null)
+            if (raw == null) {
+                prefs.edit().putString("pending",data).putString("pendingOwner",key).apply()
+                export.launch("famille-fidelite.json")
+            } else io.execute {
+                val uri = Uri.parse(raw)
+                runCatching {
+                    check(digest(readProfile(uri)) == prefs.getString("hash:$key",null))
+                    writeProfile(uri,data)
+                    prefs.edit().putString("hash:$key",digest(data)).apply()
+                }.onSuccess { event("notice","Profil familial mis à jour") }
+                 .onFailure { event("notice","Mise à jour impossible. Vérifie le fichier partagé et ses autorisations.") }
+            }
+        }
         @JavascriptInterface fun site(url: String) = runOnUiThread {
             val uri = Uri.parse(url)
             if (uri.scheme == "https" && !uri.host.isNullOrBlank())

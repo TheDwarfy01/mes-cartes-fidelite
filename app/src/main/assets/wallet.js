@@ -177,7 +177,8 @@ function home() {
     "fab",
   );
   plus.setAttribute("aria-label", "Ajouter une carte");
-  main.append(s, field("Affichage", fav), list, plus);
+  main.append(s, field("Affichage", fav), list);
+  if (!p.link) main.append(plus);
   draw();
 }
 function picker() {
@@ -187,8 +188,30 @@ function picker() {
   search.placeholder = "Nom de l’enseigne";
   const list = el("div"),
     count = el("p");
+  const filters = el("details");
+  filters.append(el("summary", "Filtrer les enseignes"));
+  const places = select(
+    [
+      ["all", "Toutes les enseignes"],
+      ["fr", "Référencées en France"],
+    ],
+    "all",
+  );
+  const categories = [
+    ...new Set(brands.map((b) => b.category).filter(Boolean)),
+  ].sort();
+  const category = select(
+    [["", "Toutes les catégories"], ...categories.map((c) => [c, c])],
+    "",
+  );
+  filters.append(field("Zone", places), field("Catégorie", category));
+  places.onchange = category.onchange = () => {
+    limit = 60;
+    draw();
+  };
   main.append(
     field("Rechercher", search),
+    filters,
     count,
     button("Autre enseigne", () =>
       edit({
@@ -204,7 +227,12 @@ function picker() {
   );
   function draw() {
     const q = norm(query.trim()),
-      hits = brands.filter((b) => b.key.includes(q));
+      hits = brands.filter(
+        (b) =>
+          b.key.includes(q) &&
+          (places.value === "all" || b.fr) &&
+          (!category.value || b.category === category.value),
+      );
     count.textContent = hits.length.toLocaleString("fr-FR") + " enseignes";
     list.replaceChildren();
     for (const b of hits.slice(0, limit))
@@ -309,34 +337,36 @@ function detail(id) {
   main.append(el("p", c.value, "num"));
   if (c.note) main.append(el("h2", "Commentaire"), el("p", c.note, "note"));
   const actions = el("div", undefined, "actions");
-  actions.append(
-    button(c.fav ? "★ Retirer des favoris" : "☆ Ajouter aux favoris", () => {
-      c.fav = !c.fav;
-      save();
-      detail(id);
-    }),
-    button("Modifier", () => edit(c)),
-  );
+  if (!profile().link)
+    actions.append(
+      button(c.fav ? "★ Retirer des favoris" : "☆ Ajouter aux favoris", () => {
+        c.fav = !c.fav;
+        save();
+        detail(id);
+      }),
+      button("Modifier", () => edit(c)),
+    );
   if (state.links && (b?.catalogue || b?.website))
     actions.append(
       button(b.catalogue ? "Voir le catalogue" : "Site de l’enseigne", () =>
         Wallet.site(b.catalogue || b.website),
       ),
     );
-  actions.append(
-    button("Supprimer", () => {
-      page("delete", "Supprimer la carte");
-      main.append(
-        el("h1", "Supprimer « " + c.name + " » ?"),
-        button("Annuler", () => detail(id)),
-        button("Confirmer la suppression", () => {
-          profile().cards = profile().cards.filter((x) => x.id !== id);
-          save();
-          home();
-        }),
-      );
-    }),
-  );
+  if (!profile().link)
+    actions.append(
+      button("Supprimer", () => {
+        page("delete", "Supprimer la carte");
+        main.append(
+          el("h1", "Supprimer « " + c.name + " » ?"),
+          button("Annuler", () => detail(id)),
+          button("Confirmer la suppression", () => {
+            profile().cards = profile().cards.filter((x) => x.id !== id);
+            save();
+            home();
+          }),
+        );
+      }),
+    );
   main.append(actions);
 }
 function prefs() {
@@ -402,6 +432,22 @@ function prefs() {
       ),
     ),
     button("Importer un profil", () => Wallet.importProfile()),
+    el("h2", "Partage familial"),
+    el(
+      "p",
+      "Le propriétaire publie les changements dans un fichier Drive et gère les accès dans Drive. Les proches peuvent consulter le profil et actualiser leur copie hors ligne.",
+    ),
+    button("Ouvrir un profil familial", () => Wallet.linkProfile()),
+    p.link
+      ? button("Actualiser le profil familial", () =>
+          Wallet.refreshFamily(p.link),
+        )
+      : button("Publier mon profil familial", () =>
+          Wallet.publishFamily(
+            p.id,
+            JSON.stringify({ version: 1, name: p.name, cards: p.cards }),
+          ),
+        ),
     el("h2", "Bibliothèque intégrée"),
     el(
       "p",
@@ -418,7 +464,7 @@ window.walletEvent = (type, a, b) => {
     edit({ ...draft, value: a, format: b });
     return;
   }
-  if (type === "imported") {
+  if (type === "imported" || type === "linked") {
     try {
       const data = JSON.parse(a);
       if (
@@ -449,11 +495,20 @@ window.walletEvent = (type, a, b) => {
           fav: c.fav === true,
         };
       });
-      state.profiles.push(p);
+      if (type === "linked") {
+        p.link = b;
+        const idx = state.profiles.findIndex((existing) => existing.link === b);
+        if (idx >= 0) {
+          p.id = state.profiles[idx].id;
+          state.profiles[idx] = p;
+        } else state.profiles.push(p);
+      } else state.profiles.push(p);
       state.active = p.id;
       save();
       home();
-      notice("Profil importé");
+      notice(
+        type === "linked" ? "Profil familial actualisé" : "Profil importé",
+      );
     } catch {
       notice("Fichier de profil invalide");
     }
