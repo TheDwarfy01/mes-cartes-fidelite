@@ -1,0 +1,47 @@
+name: Publier le dernier APK de test
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dernier-apk.yml']
+  workflow_run:
+    workflows: ['Android CI']
+    branches: [main]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: publication-dernier-apk
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    if: github.event_name == 'push' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id || '46277571390' }}
+    steps:
+      - name: Publier l’APK validé sous un nom permanent
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '.head_sha')
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            head=$(gh api "repos/$GH_REPO/commits/main" --jq '.sha')
+            [[ "$head" == "$sha" ]] || exit 0
+            files=$(gh api "repos/$GH_REPO/commits/$sha" --jq '.files[].filename')
+            [[ "$files" != '.github/workflows/dernier-apk.yml' ]] || exit 0
+          fi
+          gh run download "$RUN_ID" -n mes-cartes-fidelite-debug -D build
+          mv build/app-debug.apk Cartes-Fidelite-Famille-test.apk
+          if [[ "$RUN_ID" == 46277571390 ]]; then
+            echo '994cb978f6459b0fc66ae1d12523ad231405de7a20a4e0a2a3dd41318f3fdd8c  Cartes-Fidelite-Famille-test.apk' | sha256sum -c -
+          fi
+          tag="test-$RUN_ID"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" Cartes-Fidelite-Famille-test.apk --target "$sha" --title "Mes cartes de fidélité – APK de test" --notes "Version Android de test. Compilation vérifiée : $RUN_ID." --latest
+          fi
