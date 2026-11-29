@@ -9,7 +9,7 @@ Les entrées de ce fichier décrivent les changements du code source. Une versio
 - Configuration CI, Dependabot, exclusions de fichiers sensibles et documentation de sécurité.
 
 ### En cours / non validé
-- Première compilation : échec initial lié à l'absence de sdkmanager dans le PATH ; installation explicite du SDK ajoutée.
+- Première compilation : échec initial lié à l'absence de sdkmanager dans le PATH ; installation explicite du SDK ajoutée. Le deuxième essai échoue sur le paquet obsolète tools ; le workflow utilise désormais directement le sdkmanager préinstallé. Nouvelle validation nécessaire.
 - Aucune gestion de cartes, synchronisation ou bibliothèque d'enseignes utilisable à ce stade.
 
 ## Non publié — Vitrine et suivi
