@@ -11,8 +11,10 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        val buildNumber = providers.gradleProperty("walletBuildNumber").orNull?.toInt() ?: 0
+        require(buildNumber in 0..2_099_999_998)
+        versionCode = 2 + buildNumber
+        versionName = "0.2.$buildNumber"
     }
     buildTypes {
         debug {
