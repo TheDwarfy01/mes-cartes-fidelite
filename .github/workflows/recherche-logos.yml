@@ -1,0 +1,29 @@
+name: Recherche des logos manquants
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/discover-favicons.py'
+      - '.github/workflows/recherche-logos.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recherche:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install Pillow==11.3.0
+      - run: python3 scripts/catalogue.py /tmp/catalogue-cache /tmp/catalogue
+      - run: python3 scripts/discover-favicons.py /tmp/catalogue/catalogue.json /tmp/icon-candidates
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidats-logos
+          path: /tmp/icon-candidates/
+          if-no-files-found: error
+          retention-days: 14
