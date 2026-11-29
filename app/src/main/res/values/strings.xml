@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Mes Cartes Fidélité</string>
+    <string name="bootstrap_title">Mes Cartes Fidélité</string>
+    <string name="bootstrap_description">Version technique initiale — aucune carte enregistrée.</string>
+</resources>
