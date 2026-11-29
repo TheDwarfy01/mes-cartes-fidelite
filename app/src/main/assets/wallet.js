@@ -164,6 +164,35 @@ function backupSettings(p) {
     }));
   return panel;
 }
+let releaseState = {kind:"neutral", text:"Version · Vérification en cours", at:0};
+let driveState = {key:"", kind:"neutral", text:"Drive · Non vérifié", at:0};
+let lastReleaseRequest = 0;
+const statusTime = at => at ? " · " + new Date(at).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}) : "";
+function paintStatus() {
+  const d = document.querySelector("#drive-status"), v = document.querySelector("#version-status");
+  if(d) {
+    const p = profile(), stateForProfile = driveState.key === p.id ? driveState : {kind:"neutral",text:"Drive · Non vérifié",at:0};
+    d.dataset.kind = stateForProfile.kind;
+    d.textContent = stateForProfile.text + statusTime(stateForProfile.at);
+  }
+  if(v) {
+    v.dataset.kind = releaseState.kind;
+    v.textContent = releaseState.text + statusTime(releaseState.at);
+  }
+}
+function checkHomeStatus(force = false) {
+  if(screen !== "home" || document.hidden) return;
+  const p = profile();
+  driveState = {key:p.id,kind:"neutral",text:"Drive · Vérification…",at:0};
+  paintStatus();
+  Wallet.checkDrive(p.id, p.link || "");
+  if(force || Date.now()-lastReleaseRequest >= 120000) {
+    lastReleaseRequest = Date.now();
+    releaseState = {kind:"neutral",text:"Version · Vérification…",at:0};
+    paintStatus();
+    Wallet.checkLatestVersion();
+  }
+}
 function home() {
   page("home", "Mon portefeuille");
   const p = profile(),
@@ -174,6 +203,25 @@ function home() {
     el("span", p.cards.length + " carte" + (p.cards.length === 1 ? "" : "s")),
   );
   main.append(hero);
+  const status = el("div", undefined, "home-status");
+  const drive = button("", () => {
+    const p = profile();
+    if (!p.link && Wallet.backupStatus(p.id) === "Non configurée") prefs();
+    else checkHomeStatus(true);
+  });
+  drive.id = "drive-status";
+  const version = button("", () => {
+    if(releaseState.kind === "available") Wallet.site("https://github.com/TheDwarfy01/mes-cartes-fidelite/releases/latest");
+    else checkHomeStatus(true);
+  });
+  version.id = "version-status";
+  status.setAttribute("aria-label","État de la sauvegarde et de la version");
+  drive.setAttribute("aria-live","polite");
+  version.setAttribute("aria-live","polite");
+  status.append(drive,version);
+  main.append(status);
+  paintStatus();
+  checkHomeStatus();
   const s = input("", "search");
   s.placeholder = "Rechercher une carte";
   s.setAttribute("aria-label", s.placeholder);
@@ -513,8 +561,20 @@ window.walletEvent = (type, a, b) => {
   }
   if (type === "backup-status") {
     if (screen === "settings") prefs();
+    else if(screen === "home" && a === profile().id) Wallet.checkDrive(a, profile().link || "");
     return;
   }
+  if (type === "drive-check") {
+    driveState = {key:a, ...JSON.parse(b), at:Date.now()};
+    paintStatus();
+    return;
+  }
+  if (type === "release-check") {
+    releaseState = {...JSON.parse(a), at:Date.now()};
+    paintStatus();
+    return;
+  }
+  if(type === "resume-check") { checkHomeStatus(); return; }
   if (type === "scanned" && screen === "edit") {
     if (!formats.includes(b))
       return notice("Format de code non pris en charge");
@@ -583,6 +643,8 @@ window.goBack = () => {
 };
 back.onclick = window.goBack;
 settings.onclick = prefs;
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkHomeStatus(); });
+setInterval(() => checkHomeStatus(), 60000);
 applyTheme();
 (async () => {
   try {

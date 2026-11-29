@@ -107,6 +107,77 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putString("backup-status:$key", if (ok) "Enregistrée auprès du fournisseur de fichiers" else "À réessayer : fichier indisponible ou modifié ailleurs. Copie locale conservée.").apply()
         event("backup-status", key)
     }
+    private val releaseIo = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val releaseBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    private fun status(kind: String, text: String) = JSONObject().put("kind", kind).put("text", text).toString()
+    private fun checkDriveStatus(key: String, linked: String) {
+        io.execute {
+            val raw = prefs.getString(if (linked.isBlank()) "backup:$key" else "reader:$linked", null)
+            if (raw == null) {
+                event("drive-check", key, status("neutral", "Drive · Non configuré"))
+                return@execute
+            }
+            val result = runCatching {
+                val uri = Uri.parse(raw)
+                val isDrive = uri.authority?.contains("com.google.android.apps.docs") == true
+                val label = if (isDrive) "Drive" else "Sauvegarde"
+                if (linked.isNotBlank()) {
+                    readProfile(uri)
+                    status("neutral", "$label · Profil partagé accessible")
+                } else {
+                    val local = checkNotNull(snapshot(key))
+                    val remote = readProfile(uri)
+                    if (digest(remote) != digest(local)) {
+                        if (digest(remote) == prefs.getString("backup-hash:$key", null)) {
+                            writeProfile(uri, local)
+                            check(digest(readProfile(uri)) == digest(local))
+                            prefs.edit().putString("backup-hash:$key", digest(local))
+                                .putString("backup-status:$key", "Enregistrée auprès du fournisseur de fichiers").apply()
+                            status("ok", "$label · Copie vérifiée")
+                        } else status("error", "$label · Conflit à vérifier")
+                    } else status("ok", "$label · Copie vérifiée")
+                }
+            }.getOrElse { status("error", "Drive · Non vérifiable") }
+            event("drive-check", key, result)
+        }
+    }
+    @Suppress("DEPRECATION")
+    private fun checkRelease() {
+        if (!releaseBusy.compareAndSet(false, true)) return
+        releaseIo.execute {
+            try {
+                val info = packageManager.getPackageInfo(packageName, 0)
+                val installed = if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+                val installedName = info.versionName.orEmpty().removeSuffix("-debug")
+                val conn = java.net.URL("https://api.github.com/repos/TheDwarfy01/mes-cartes-fidelite/releases/latest").openConnection() as java.net.HttpURLConnection
+                val result = try {
+                    conn.connectTimeout = 8000
+                    conn.readTimeout = 8000
+                    conn.instanceFollowRedirects = false
+                    conn.setRequestProperty("Accept", "application/vnd.github+json")
+                    conn.setRequestProperty("User-Agent", "MesCartesFidelite/" + installedName)
+                    check(conn.responseCode == 200)
+                    val payload = conn.inputStream.bufferedReader().use { it.readText() }
+                    val release = JSONObject(payload)
+                    check(!release.optBoolean("draft") && !release.optBoolean("prerelease"))
+                    val assets = release.getJSONArray("assets")
+                    check((0 until assets.length()).any { assets.getJSONObject(it).optString("name") == "Cartes-Fidelite-Famille-test.apk" })
+                    val tag = release.optString("tag_name")
+                    val published = if (tag == "test-46277571390") 2L else
+                        Regex("versionCode:([0-9]+)").find(release.optString("body"))?.groupValues?.get(1)?.toLongOrNull()
+                    checkNotNull(published)
+                    when {
+                        published > installed -> status("available", "Version · Mise à jour disponible")
+                        published == installed -> status("ok", "Version · À jour ($installedName)")
+                        else -> status("neutral", "Version · Test plus récent ($installedName)")
+                    }
+                } finally { conn.disconnect() }
+                event("release-check", result)
+            } catch (_: Exception) {
+                event("release-check", status("error", "Version · Vérification impossible"))
+            } finally { releaseBusy.set(false) }
+        }
+    }
     private fun retryBackups() = io.execute {
         prefs.all.keys.filter { it.startsWith("backup:") }.forEach { backupNow(it.removePrefix("backup:")) }
     }
@@ -190,8 +261,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         retryBackups()
+        event("resume-check")
     }
     inner class Bridge {
+        @JavascriptInterface fun checkDrive(key: String, linked: String) = checkDriveStatus(key, linked)
+        @JavascriptInterface fun checkLatestVersion() = checkRelease()
         @JavascriptInterface fun configureBackup(key: String, data: String) = runOnUiThread {
             if (snapshot(key) == null) return@runOnUiThread
             prefs.edit().putString("backup-pending", key).apply()

@@ -55,4 +55,4 @@ jobs:
             echo "::error::Signature différente de l’APK publié. Restaurer sa clé dans WALLET_DEBUG_KEYSTORE_BASE64."
             exit 1
           fi
-          gh release create "$tag" Cartes-Fidelite-Famille-test.apk --target "$sha" --title "Mes cartes de fidélité – APK de test" --notes "Version Android de test. Compilation vérifiée : $RUN_ID." --latest
+          gh release create "$tag" Cartes-Fidelite-Famille-test.apk --target "$sha" --title "Mes cartes de fidélité – APK de test" --notes "Version Android de test. Compilation vérifiée : $RUN_ID. versionCode:$new_code" --latest

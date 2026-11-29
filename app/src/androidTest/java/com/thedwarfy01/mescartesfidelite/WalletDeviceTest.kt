@@ -35,6 +35,14 @@ class WalletDeviceTest {
         }
         error("Portefeuille non chargé")
     }
+    @Test fun homeShowsLiveStatusIndicators() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true", js(scenario, "!!document.querySelector('#drive-status') && !!document.querySelector('#version-status')"))
+            js(scenario, "window.walletEvent('release-check',JSON.stringify({kind:'available',text:'Version · Mise à jour disponible'}))")
+            assertEquals("true", js(scenario, "document.querySelector('#version-status').textContent.includes('Mise à jour disponible')"))
+        }
+    }
     @Test fun setupAllowsOfflineProfileAndPersists() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
