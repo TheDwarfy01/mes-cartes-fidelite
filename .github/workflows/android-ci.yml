@@ -29,6 +29,7 @@ jobs:
         with:
           gradle-version: '8.11.1'
           cache-disabled: true
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
       - name: Android SDK
         run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
       - name: Lint, unit tests and debug APK
