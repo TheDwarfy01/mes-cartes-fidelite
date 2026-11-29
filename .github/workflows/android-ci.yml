@@ -59,7 +59,11 @@ jobs:
         run: |
           set -euo pipefail
           sdkmanager --install "emulator" "system-images;android-35;google_apis;x86_64"
-          echo no | avdmanager create avd --force --name wallet --package "system-images;android-35;google_apis;x86_64"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/wallet-avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name wallet --path "$ANDROID_AVD_HOME/wallet.avd" --device pixel_2 --package "system-images;android-35;google_apis;x86_64"
+          test -s "$ANDROID_AVD_HOME/wallet.avd/config.ini"
+          printf 'path=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/wallet.avd" > "$ANDROID_AVD_HOME/wallet.ini"
           sudo chmod a+rw /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd wallet -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
           trap 'tail -80 "$RUNNER_TEMP/emulator.log"' ERR
