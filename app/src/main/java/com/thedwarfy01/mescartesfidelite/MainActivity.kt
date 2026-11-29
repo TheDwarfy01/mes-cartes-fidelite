@@ -2,6 +2,13 @@ package com.thedwarfy01.mescartesfidelite
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
@@ -20,6 +27,18 @@ import java.io.ByteArrayOutputStream
 
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
+    private lateinit var safeRoot: FrameLayout
+    private fun applyTheme(theme: String) {
+        val dark = theme == "dark" || (theme != "light" &&
+            (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
+        val background = if (dark) Color.BLACK else Color.rgb(245, 246, 250)
+        safeRoot.setBackgroundColor(background)
+        web.setBackgroundColor(background)
+        WindowCompat.getInsetsController(window, safeRoot).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
     private val prefs by lazy { getSharedPreferences("wallet", MODE_PRIVATE) }
     private val scan = registerForActivityResult(ScanContract()) {
         if (it.contents != null) event("scanned", it.contents, it.formatName ?: "")
@@ -102,18 +121,24 @@ class MainActivity : ComponentActivity() {
             }
         }
         web.addJavascriptInterface(Bridge(), "Wallet")
-        setContentView(web)
-        web.setOnApplyWindowInsetsListener { v, insets ->
-            @Suppress("DEPRECATION")
-            v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            insets
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        safeRoot = FrameLayout(this)
+        safeRoot.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        setContentView(safeRoot)
+        ViewCompat.setOnApplyWindowInsetsListener(safeRoot) { v, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            v.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            WindowInsetsCompat.CONSUMED
         }
+        ViewCompat.requestApplyInsets(safeRoot)
+        applyTheme(runCatching { JSONObject(prefs.getString("data", "{}") ?: "{}").optString("theme", "system") }.getOrDefault("system"))
         web.loadUrl("https://wallet.invalid/index.html")
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { web.evaluateJavascript("window.goBack?.()", null) }
         })
     }
     inner class Bridge {
+        @JavascriptInterface fun setTheme(theme: String) = runOnUiThread { applyTheme(theme) }
         @JavascriptInterface fun load(): String = prefs.getString("data", "") ?: ""
         @JavascriptInterface fun save(data: String): Boolean = prefs.edit().putString("data", data).commit()
         @JavascriptInterface fun close() = runOnUiThread { finish() }

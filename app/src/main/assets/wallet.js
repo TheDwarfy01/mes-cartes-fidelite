@@ -44,6 +44,11 @@ const norm = (s) =>
     .toLowerCase();
 const profile = () =>
   state.profiles.find((p) => p.id === state.active) || state.profiles[0];
+function applyTheme() {
+  const theme = ["system", "light", "dark"].includes(state.theme) ? state.theme : "system";
+  document.documentElement.dataset.theme = theme;
+  Wallet.setTheme(theme);
+}
 function save() {
   if (!Wallet.save(JSON.stringify(state)))
     throw Error("Enregistrement impossible");
@@ -400,13 +405,13 @@ function prefs() {
     [
       ["system", "Automatique"],
       ["light", "Clair"],
-      ["dark", "Sombre"],
+      ["dark", "Noir (AMOLED)"],
     ],
     state.theme,
   );
   t.onchange = () => {
     state.theme = t.value;
-    document.documentElement.dataset.theme = t.value;
+    applyTheme();
     save();
   };
   main.append(
@@ -522,7 +527,7 @@ window.goBack = () => {
 };
 back.onclick = window.goBack;
 settings.onclick = prefs;
-document.documentElement.dataset.theme = state.theme;
+applyTheme();
 (async () => {
   try {
     const res = await fetch("catalogue.json");

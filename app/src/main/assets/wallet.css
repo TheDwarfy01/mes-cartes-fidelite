@@ -1,6 +1,7 @@
 :root {
   color-scheme: light dark;
   --bg: #f5f6fa;
+  --hero: #201b52;
   --panel: white;
   --ink: #191939;
   --line: #d8dce6;
@@ -11,10 +12,11 @@
     sans-serif;
 }
 html[data-theme="dark"] {
-  --bg: #111222;
-  --panel: #202036;
-  --ink: #f6f4ff;
-  --line: #46465e;
+  --bg: #000000;
+  --hero: #181818;
+  --panel: #171717;
+  --ink: #f5f5f5;
+  --line: #383838;
   --accent: #74e6d6;
   color-scheme: dark;
 }
@@ -23,10 +25,11 @@ html[data-theme="light"] {
 }
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) {
-    --bg: #111222;
-    --panel: #202036;
-    --ink: #f6f4ff;
-    --line: #46465e;
+    --bg: #000000;
+  --hero: #181818;
+    --panel: #171717;
+    --ink: #f5f5f5;
+    --line: #383838;
     --accent: #74e6d6;
   }
 }
@@ -80,14 +83,22 @@ button.primary,
 }
 .fab {
   position: fixed;
-  bottom: 20px;
+  bottom: 24px;
   right: max(20px, calc((100vw - 620px) / 2));
   border-radius: 18px;
   font-size: 30px;
-  width: 64px;
+  width: 56px;
+  height: 56px;
+  min-height: 56px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  box-shadow: 0 4px 14px #0003;
+  z-index: 5;
 }
 .hero {
-  background: #201b52;
+  background: var(--hero);
   color: white;
   border-radius: 24px;
   padding: 24px;

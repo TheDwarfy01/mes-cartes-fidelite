@@ -22,7 +22,7 @@ class WalletDeviceTest {
         val result = ArrayBlockingQueue<String>(1)
         scenario.onActivity { activity ->
             val root = activity.findViewById<ViewGroup>(android.R.id.content)
-            (root.getChildAt(0) as WebView).evaluateJavascript(script) { result.offer(it) }
+            ((root.getChildAt(0) as ViewGroup).getChildAt(0) as WebView).evaluateJavascript(script) { result.offer(it) }
         }
         return result.poll(10, TimeUnit.SECONDS) ?: error("WebView sans réponse")
     }
@@ -32,6 +32,19 @@ class WalletDeviceTest {
             Thread.sleep(200)
         }
         error("Portefeuille non chargé")
+    }
+    @Test fun blackThemePersistsAndAddButtonStaysInsideViewport() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true", js(scenario, "(()=>{const r=document.querySelector('.fab').getBoundingClientRect();return r.bottom <= innerHeight-20 && r.top>=0 && r.right<=innerWidth-16})()"))
+            js(scenario, "prefs();const t=document.querySelector('select option[value=dark]').parentElement;t.value='dark';t.onchange();")
+            assertEquals("\"rgb(0, 0, 0)\"", js(scenario, "getComputedStyle(document.body).backgroundColor"))
+            scenario.recreate()
+            waitHome(scenario)
+            assertEquals("\"dark\"", js(scenario, "document.documentElement.dataset.theme"))
+            assertEquals("\"rgb(0, 0, 0)\"", js(scenario, "getComputedStyle(document.body).backgroundColor"))
+            js(scenario, "state.theme='system';applyTheme();save()")
+        }
     }
     @Test fun offlineCardPersistsAndCodesDecode() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
