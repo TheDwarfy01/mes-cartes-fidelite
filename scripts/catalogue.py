@@ -1,0 +1,97 @@
+"""Build the offline catalogue from pinned source snapshots. Requires Pillow and Git."""
+import argparse
+import csv
+import hashlib
+import json
+import re
+import subprocess
+import unicodedata
+from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import urlopen
+
+from PIL import Image, ImageOps
+
+VERSION = '9.0.20261121'
+REV = '9890268558563ee11cdfd89d23f99499234a40d3'
+CATALOGUES = {
+    'aldi': 'https://www.aldi.fr/catalogues.html',
+    'but': 'https://www.but.fr/actualites/les-catalogues-but',
+    'carrefour': 'https://www.carrefour.fr/catalogue/carrefour',
+    'e.leclerc': 'https://www.e.leclerc/prospectus',
+    'lidl': 'https://www.lidl.fr/c/catalogues-en-l',
+    'auchan': 'https://www.auchan.fr/catalogue/',
+}
+AMENITIES = set('restaurant pub pharmacy ice_cream fuel fast_food cinema car_wash car_rental cafe bar'.split())
+
+def fold(name):
+    return ''.join(c for c in unicodedata.normalize('NFKD', name.casefold()) if not unicodedata.combining(c)).strip()
+
+def get_data(cache, relative, name):
+    path = cache / name
+    if not path.exists():
+        url = f'https://cdn.jsdelivr.net/npm/name-suggestion-index@{VERSION}/dist/{relative}'
+        path.write_bytes(urlopen(url, timeout=120).read())
+    return json.loads(path.read_bytes())
+
+def build(cache, out):
+    cache.mkdir(parents=True, exist_ok=True)
+    nsi = get_data(cache, 'json/nsi.min.json', 'nsi.json')['nsi']
+    wiki = get_data(cache, 'wikidata/wikidata.min.json', 'wiki.json')['wikidata']
+    repo = cache / 'brandimgs'
+    if not (repo / '.git').exists():
+        subprocess.run(['git','init','-q',str(repo)],check=True)
+    if subprocess.run(['git','-C',str(repo),'cat-file','-e',REV+'^{commit}'],capture_output=True).returncode:
+        subprocess.run(['git','-C',str(repo),'fetch','--depth','1','https://github.com/openfoodfacts/brand-images.git',REV],check=True)
+    subprocess.run(['git','-C',str(repo),'checkout','-q','--detach',REV],check=True)
+    with (repo/'nsi/brand-match.csv').open() as f:
+        matched = {r['nsi_id']:r['matched_image_png'] for r in csv.DictReader(f)}
+    rows = {}
+    for key, group in nsi.items():
+        _, family, sector = key.split('/')
+        if family not in ('shop','tourism','leisure') and not (family == 'amenity' and sector in AMENITIES):
+            continue
+        for entry in group['items']:
+            tags = entry['tags']
+            name = tags.get('brand') or entry['displayName']
+            identity = tags.get('brand:wikidata') or fold(name)
+            row = rows.setdefault(identity, {'id':identity,'name':name,'fr':False,'website':'','catalogue':'','logo':''})
+            france = 'fr' in entry.get('locationSet',{}).get('include',[])
+            if france:
+                row.update(name=name, fr=True)
+            sites = wiki.get(identity,{}).get('officialWebsites',[])
+            secure = [u for u in sites if u.startswith('https://') and urlsplit(u).hostname]
+            if secure:
+                row['website'] = next((u for u in secure if france and urlsplit(u).hostname.endswith('.fr')),secure[0])
+            if france or '001' in entry.get('locationSet',{}).get('include',[]):
+                row['catalogue'] = CATALOGUES.get(name.casefold(),row['catalogue'])
+            slug = re.sub(r'[^a-z0-9]+', '-', fold(name)).strip('-')
+            logo = matched.get(entry['id']) or (slug + '.png' if slug else '')
+            if logo and not row['logo'] and (repo/'xx/stores'/logo).is_file():
+                row['logo'] = logo
+    out.mkdir(parents=True,exist_ok=True)
+    logos = out / 'logos'
+    logos.mkdir(exist_ok=True)
+    images = {}
+    for row in rows.values():
+        source = row['logo']
+        if not source: continue
+        if source not in images:
+            target = hashlib.sha256(source.encode()).hexdigest()[:18] + '.webp'
+            with Image.open(repo/'xx/stores'/source) as original:
+                img = ImageOps.exif_transpose(original).convert('RGBA')
+                img.thumbnail((128,128),Image.Resampling.LANCZOS)
+                img.save(logos/target,quality=87)
+            images[source] = target
+        row['logo'] = images[source]
+    data = sorted(rows.values(),key=lambda r:(not r['fr'],fold(r['name']),r['id']))
+    assert len(data)>=10000 and len(images)>1000 and any(r['catalogue'] for r in data)
+    (out/'catalogue.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')))
+    print(len(data),'enseignes,',sum(bool(r['logo']) for r in data),'avec logo,',sum(bool(r['website']) for r in data),'avec site,',sum(bool(r['catalogue']) for r in data),'avec catalogue')
+
+if __name__ == '__main__':
+    p = argparse.ArgumentParser()
+    p.add_argument('cache',type=Path)
+    p.add_argument('out',type=Path)
+    args = p.parse_args()
+    build(args.cache,args.out)

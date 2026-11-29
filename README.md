@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/logo.svg" width="96" alt="Logo provisoire Mes Cartes Fidélité">
+<img src="docs/logo.webp" width="96" alt="Logo Mes Cartes Fidélité">
 
 # Mes Cartes Fidélité
 

@@ -1,0 +1,487 @@
+"use strict";
+const main = document.querySelector("#main"),
+  back = document.querySelector("#back"),
+  settings = document.querySelector("#settings");
+const uid = () => crypto.randomUUID(),
+  fresh = (name) => ({ id: uid(), name, cards: [] });
+const raw = Wallet.load();
+let state = raw
+  ? JSON.parse(raw)
+  : {
+      profiles: [fresh("Mon profil")],
+      active: null,
+      links: true,
+      theme: "system",
+    };
+let brands = [],
+  byId = new Map(),
+  screen = "home",
+  query = "",
+  limit = 60,
+  onlyFav = false,
+  draft,
+  selected,
+  timer;
+const formats = [
+  "CODE_128",
+  "QR_CODE",
+  "EAN_13",
+  "EAN_8",
+  "UPC_A",
+  "UPC_E",
+  "CODE_39",
+  "CODE_93",
+  "ITF",
+  "CODABAR",
+  "DATA_MATRIX",
+  "AZTEC",
+  "PDF_417",
+];
+const norm = (s) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+const profile = () =>
+  state.profiles.find((p) => p.id === state.active) || state.profiles[0];
+function save() {
+  if (!Wallet.save(JSON.stringify(state)))
+    throw Error("Enregistrement impossible");
+}
+function notice(s) {
+  clearTimeout(timer);
+  document.querySelector("#notice").textContent = s;
+  timer = setTimeout(
+    () => (document.querySelector("#notice").textContent = ""),
+    3800,
+  );
+}
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function button(label, fn, cls) {
+  const b = el("button", label, cls);
+  b.onclick = fn;
+  return b;
+}
+function page(id, title) {
+  screen = id;
+  main.replaceChildren();
+  back.hidden = id === "home";
+  settings.hidden = id === "settings";
+  document.querySelector("#section").textContent = title;
+  window.scrollTo(0, 0);
+}
+function field(label, input) {
+  const l = el("label", undefined, "field");
+  l.append(el("span", label), input);
+  return l;
+}
+function input(value = "", type = "text") {
+  const i = el("input");
+  i.type = type;
+  i.value = value;
+  return i;
+}
+function select(values, current) {
+  const s = el("select");
+  for (const [v, t] of values) {
+    const o = el("option", t);
+    o.value = v;
+    s.append(o);
+  }
+  s.value = current;
+  return s;
+}
+function logo(b) {
+  if (b?.logo) {
+    const i = el("img", undefined, "logo");
+    i.src = "logos/" + b.logo;
+    i.alt = "";
+    i.loading = "lazy";
+    return i;
+  }
+  return el(
+    "span",
+    Array.from(b?.name || "★")
+      .slice(0, 2)
+      .join("")
+      .toUpperCase(),
+    "logo initial",
+  );
+}
+function row(name, b, fn, end = "›") {
+  const r = button("", fn, "row");
+  r.append(logo(b), el("b", name), el("span", end));
+  return r;
+}
+function home() {
+  page("home", "Mon portefeuille");
+  const p = profile(),
+    hero = el("section", undefined, "hero");
+  hero.append(
+    el("small", p.name),
+    el("h1", "Mes cartes"),
+    el("span", p.cards.length + " carte" + (p.cards.length === 1 ? "" : "s")),
+  );
+  main.append(hero);
+  const s = input("", "search");
+  s.placeholder = "Rechercher une carte";
+  s.setAttribute("aria-label", s.placeholder);
+  const list = el("div");
+  const fav = button("", () => {
+    onlyFav = !onlyFav;
+    draw();
+  });
+  function draw() {
+    list.replaceChildren();
+    fav.textContent = onlyFav ? "★ Favoris uniquement" : "☆ Toutes mes cartes";
+    fav.setAttribute("aria-pressed", onlyFav);
+    const cards = p.cards
+      .filter(
+        (c) => (!onlyFav || c.fav) && norm(c.name).includes(norm(s.value)),
+      )
+      .sort(
+        (a, b) =>
+          Number(b.fav) - Number(a.fav) || a.name.localeCompare(b.name, "fr"),
+      );
+    for (const c of cards)
+      list.append(
+        row(
+          c.name,
+          byId.get(c.brand) || c,
+          () => detail(c.id),
+          c.fav ? "★" : "›",
+        ),
+      );
+    if (!cards.length)
+      list.append(
+        el(
+          "p",
+          p.cards.length
+            ? "Aucune carte pour cette recherche."
+            : "Appuie sur + pour choisir une enseigne et enregistrer ta première carte.",
+        ),
+      );
+  }
+  s.oninput = draw;
+  const plus = button(
+    "+",
+    () => {
+      query = "";
+      picker();
+    },
+    "fab",
+  );
+  plus.setAttribute("aria-label", "Ajouter une carte");
+  main.append(s, field("Affichage", fav), list, plus);
+  draw();
+}
+function picker() {
+  page("picker", "Ajouter une carte");
+  main.append(el("h1", "Choisir une enseigne"));
+  const search = input(query, "search");
+  search.placeholder = "Nom de l’enseigne";
+  const list = el("div"),
+    count = el("p");
+  main.append(
+    field("Rechercher", search),
+    count,
+    button("Autre enseigne", () =>
+      edit({
+        brand: "",
+        name: "",
+        value: "",
+        format: "CODE_128",
+        note: "",
+        fav: false,
+      }),
+    ),
+    list,
+  );
+  function draw() {
+    const q = norm(query.trim()),
+      hits = brands.filter((b) => b.key.includes(q));
+    count.textContent = hits.length.toLocaleString("fr-FR") + " enseignes";
+    list.replaceChildren();
+    for (const b of hits.slice(0, limit))
+      list.append(
+        row(b.name, b, () =>
+          edit({
+            brand: b.id,
+            name: b.name,
+            value: "",
+            format: "CODE_128",
+            note: "",
+            fav: false,
+          }),
+        ),
+      );
+    if (hits.length > limit)
+      list.append(
+        button("Afficher la suite", () => {
+          limit += 60;
+          draw();
+        }),
+      );
+  }
+  search.oninput = () => {
+    query = search.value;
+    limit = 60;
+    draw();
+  };
+  limit = 60;
+  draw();
+}
+function edit(c) {
+  draft = { ...c };
+  page("edit", c.id ? "Modifier la carte" : "Nouvelle carte");
+  const name = input(c.name),
+    v = input(c.value),
+    f = select(
+      formats.map((x) => [x, x.replaceAll("_", " ")]),
+      c.format,
+    ),
+    n = el("textarea");
+  n.rows = 3;
+  n.value = c.note;
+  n.maxLength = 10000;
+  name.maxLength = 150;
+  v.maxLength = 4096;
+  function sync() {
+    Object.assign(draft, {
+      name: name.value,
+      value: v.value,
+      format: f.value,
+      note: n.value,
+    });
+  }
+  for (const i of [name, v, f, n]) i.oninput = sync;
+  main.append(
+    el("h1", c.name || "Carte personnalisée"),
+    field("Enseigne", name),
+    button("Scanner le code", () => {
+      sync();
+      Wallet.scanCode();
+    }),
+    field("Numéro ou contenu du code", v),
+    field("Format du code", f),
+    field("Commentaire personnel", n),
+    button(
+      "Enregistrer",
+      () => {
+        sync();
+        if (!draft.name.trim() || !Wallet.barcode(draft.value, draft.format)) {
+          notice("Vérifie le numéro et le format du code.");
+          return;
+        }
+        const cards = profile().cards;
+        if (draft.id)
+          cards[cards.findIndex((x) => x.id === draft.id)] = { ...draft };
+        else {
+          draft.id = uid();
+          cards.push({ ...draft });
+        }
+        save();
+        detail(draft.id);
+      },
+      "primary",
+    ),
+  );
+}
+function detail(id) {
+  selected = id;
+  const c = profile().cards.find((x) => x.id === id);
+  if (!c) return home();
+  const b = byId.get(c.brand);
+  page("card", "Ma carte");
+  main.append(logo(b || c), el("h1", c.name));
+  const image = Wallet.barcode(c.value, c.format);
+  if (image) {
+    const i = el("img", undefined, "code");
+    i.src = image;
+    i.alt = "Code de fidélité";
+    main.append(i);
+  }
+  main.append(el("p", c.value, "num"));
+  if (c.note) main.append(el("h2", "Commentaire"), el("p", c.note, "note"));
+  const actions = el("div", undefined, "actions");
+  actions.append(
+    button(c.fav ? "★ Retirer des favoris" : "☆ Ajouter aux favoris", () => {
+      c.fav = !c.fav;
+      save();
+      detail(id);
+    }),
+    button("Modifier", () => edit(c)),
+  );
+  if (state.links && (b?.catalogue || b?.website))
+    actions.append(
+      button(b.catalogue ? "Voir le catalogue" : "Site de l’enseigne", () =>
+        Wallet.site(b.catalogue || b.website),
+      ),
+    );
+  actions.append(
+    button("Supprimer", () => {
+      page("delete", "Supprimer la carte");
+      main.append(
+        el("h1", "Supprimer « " + c.name + " » ?"),
+        button("Annuler", () => detail(id)),
+        button("Confirmer la suppression", () => {
+          profile().cards = profile().cards.filter((x) => x.id !== id);
+          save();
+          home();
+        }),
+      );
+    }),
+  );
+  main.append(actions);
+}
+function prefs() {
+  page("settings", "Paramètres");
+  const p = profile();
+  main.append(el("h1", "Profils et préférences"));
+  const ps = select(
+    state.profiles.map((x) => [x.id, x.name]),
+    p.id,
+  );
+  ps.onchange = () => {
+    state.active = ps.value;
+    save();
+    prefs();
+  };
+  const newName = input();
+  newName.maxLength = 100;
+  main.append(
+    field("Profil actif", ps),
+    field("Nouveau profil", newName),
+    button("Créer le profil", () => {
+      if (!newName.value.trim()) return;
+      const n = fresh(newName.value.trim());
+      state.profiles.push(n);
+      state.active = n.id;
+      save();
+      home();
+    }),
+  );
+  const t = select(
+    [
+      ["system", "Automatique"],
+      ["light", "Clair"],
+      ["dark", "Sombre"],
+    ],
+    state.theme,
+  );
+  t.onchange = () => {
+    state.theme = t.value;
+    document.documentElement.dataset.theme = t.value;
+    save();
+  };
+  main.append(
+    field("Thème", t),
+    button(
+      state.links
+        ? "Masquer les liens des enseignes"
+        : "Afficher les liens des enseignes",
+      () => {
+        state.links = !state.links;
+        save();
+        prefs();
+      },
+    ),
+    el("h2", "Sauvegarde du profil"),
+    el(
+      "p",
+      "Choisis un dossier sur le téléphone ou Google Drive. Un profil importé est ajouté comme copie.",
+    ),
+    button("Exporter le profil", () =>
+      Wallet.exportProfile(
+        JSON.stringify({ version: 1, name: p.name, cards: p.cards }),
+      ),
+    ),
+    button("Importer un profil", () => Wallet.importProfile()),
+    el("h2", "Bibliothèque intégrée"),
+    el(
+      "p",
+      brands.length.toLocaleString("fr-FR") +
+        " enseignes · Name Suggestion Index, Wikidata et logos Open Food Facts. Les programmes de fidélité dépendent des magasins.",
+    ),
+  );
+}
+window.walletEvent = (type, a, b) => {
+  if (type === "notice") return notice(a);
+  if (type === "scanned" && screen === "edit") {
+    if (!formats.includes(b))
+      return notice("Format de code non pris en charge");
+    edit({ ...draft, value: a, format: b });
+    return;
+  }
+  if (type === "imported") {
+    try {
+      const data = JSON.parse(a);
+      if (
+        data.version !== 1 ||
+        typeof data.name !== "string" ||
+        !Array.isArray(data.cards) ||
+        data.cards.length > 5000
+      )
+        throw Error();
+      const p = fresh(data.name.slice(0, 100));
+      p.cards = data.cards.map((c) => {
+        if (
+          !c ||
+          typeof c.name !== "string" ||
+          typeof c.value !== "string" ||
+          !c.value ||
+          c.value.length > 4096 ||
+          !formats.includes(c.format)
+        )
+          throw Error();
+        return {
+          id: uid(),
+          name: c.name.slice(0, 150),
+          brand: typeof c.brand === "string" ? c.brand : "",
+          value: c.value,
+          format: c.format,
+          note: String(c.note || "").slice(0, 10000),
+          fav: c.fav === true,
+        };
+      });
+      state.profiles.push(p);
+      state.active = p.id;
+      save();
+      home();
+      notice("Profil importé");
+    } catch {
+      notice("Fichier de profil invalide");
+    }
+  }
+};
+window.goBack = () => {
+  if (screen === "home") Wallet.close();
+  else if (screen === "edit") draft.id ? detail(draft.id) : picker();
+  else if (screen === "delete") detail(selected);
+  else home();
+};
+back.onclick = window.goBack;
+settings.onclick = prefs;
+document.documentElement.dataset.theme = state.theme;
+(async () => {
+  try {
+    const res = await fetch("catalogue.json");
+    if (!res.ok) throw Error();
+    brands = await res.json();
+    for (const b of brands) {
+      b.key = norm(b.name);
+      byId.set(b.id, b);
+    }
+    home();
+  } catch {
+    main.replaceChildren(
+      el("p", "Impossible de charger la bibliothèque intégrée."),
+      button("Réessayer", () => location.reload()),
+    );
+  }
+})();

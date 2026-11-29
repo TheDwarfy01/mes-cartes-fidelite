@@ -40,6 +40,8 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install 'platforms;android-36' 'build-tools;35.0.0' 'platform-tools'
+      - name: Install catalogue image support
+        run: python3 -m pip install Pillow==11.3.0
       - name: Lint, unit tests and debug APK
         run: gradle --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
       - name: Upload test APK
