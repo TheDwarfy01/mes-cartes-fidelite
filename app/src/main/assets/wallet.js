@@ -75,8 +75,8 @@ function button(label, fn, cls) {
 function page(id, title) {
   screen = id;
   main.replaceChildren();
-  back.hidden = id === "home";
-  settings.hidden = id === "settings";
+  back.hidden = id === "home" || id === "setup";
+  settings.hidden = id === "settings" || id === "setup";
   document.querySelector("#section").textContent = title;
   window.scrollTo(0, 0);
 }
@@ -122,6 +122,47 @@ function row(name, b, fn, end = "›") {
   const r = button("", fn, "row");
   r.append(logo(b), el("b", name), el("span", end));
   return r;
+}
+function backupData(p) {
+  return JSON.stringify({version:1, name:p.name, cards:p.cards});
+}
+function setup() {
+  page("setup", "Bienvenue");
+  const p = profile(), name = input(p.name === "Mon profil" ? "" : p.name);
+  name.maxLength = 100;
+  name.placeholder = "Ex. Mon portefeuille";
+  const keep = () => {
+    if (!name.value.trim()) { notice("Indique le nom de ton profil."); return false; }
+    p.name = name.value.trim();
+    state.active = p.id;
+    save();
+    return true;
+  };
+  main.append(el("h1", "Configurer mon profil"),
+    el("p", "Tes cartes restent disponibles hors connexion. Tu peux aussi les sauvegarder automatiquement sur Google Drive."),
+    field("Nom du profil", name),
+    button("Créer le profil et choisir Google Drive", () => {
+      if (keep()) Wallet.configureBackup(p.id, backupData(p));
+    }, "primary"),
+    button("Continuer sans sauvegarde Drive", () => {
+      if (!keep()) return;
+      state.setupDone = true; save(); home();
+    }),
+    button("Restaurer un profil existant", () => Wallet.importProfile())
+  );
+}
+function backupSettings(p) {
+  const panel = el("section");
+  const status = Wallet.backupStatus(p.id);
+  panel.append(el("h2", "Sauvegarde automatique"),
+    el("p", status),
+    el("p", "Choisis Google Drive dans le sélecteur Android. La sauvegarde est privée tant que tu ne partages pas son fichier."),
+    button("Configurer ou changer le fichier de sauvegarde", () => Wallet.configureBackup(p.id, backupData(p))),
+    button("Réessayer la sauvegarde", () => Wallet.retryBackup(p.id)),
+    button("Désactiver la sauvegarde automatique", () => {
+      Wallet.disableBackup(p.id); prefs();
+    }));
+  return panel;
 }
 function home() {
   page("home", "Mon portefeuille");
@@ -426,6 +467,7 @@ function prefs() {
         prefs();
       },
     ),
+    ...(!p.link ? [backupSettings(p)] : []),
     el("h2", "Sauvegarde du profil"),
     el(
       "p",
@@ -463,6 +505,16 @@ function prefs() {
 }
 window.walletEvent = (type, a, b) => {
   if (type === "notice") return notice(a);
+  if (type === "backup-configured") {
+    if (screen === "setup") { state.setupDone = true; save(); home(); }
+    else if (screen === "settings") prefs();
+    notice("Sauvegarde automatique configurée.");
+    return;
+  }
+  if (type === "backup-status") {
+    if (screen === "settings") prefs();
+    return;
+  }
   if (type === "scanned" && screen === "edit") {
     if (!formats.includes(b))
       return notice("Format de code non pris en charge");
@@ -507,7 +559,11 @@ window.walletEvent = (type, a, b) => {
           p.id = state.profiles[idx].id;
           state.profiles[idx] = p;
         } else state.profiles.push(p);
-      } else state.profiles.push(p);
+      } else {
+        if (!state.setupDone && state.profiles.length === 1 && !profile().cards.length) state.profiles = [p];
+        else state.profiles.push(p);
+      }
+      state.setupDone = true;
       state.active = p.id;
       save();
       home();
@@ -520,7 +576,7 @@ window.walletEvent = (type, a, b) => {
   }
 };
 window.goBack = () => {
-  if (screen === "home") Wallet.close();
+  if (screen === "home" || screen === "setup") Wallet.close();
   else if (screen === "edit") draft.id ? detail(draft.id) : picker();
   else if (screen === "delete") detail(selected);
   else home();
@@ -537,7 +593,7 @@ applyTheme();
       b.key = norm(b.name);
       byId.set(b.id, b);
     }
-    home();
+    if (!state.setupDone) setup(); else home();
   } catch {
     main.replaceChildren(
       el("p", "Impossible de charger la bibliothèque intégrée."),

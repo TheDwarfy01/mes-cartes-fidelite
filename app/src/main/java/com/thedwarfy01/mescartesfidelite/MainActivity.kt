@@ -76,6 +76,56 @@ class MainActivity : ComponentActivity() {
              .onFailure { event("notice", "Impossible d’enregistrer le profil dans ce dossier.") }
         }
     }
+    private fun snapshot(key: String): String? = runCatching {
+        val data = JSONObject(prefs.getString("data", "{}") ?: "{}")
+        val profiles = data.getJSONArray("profiles")
+        for (i in 0 until profiles.length()) {
+            val p = profiles.getJSONObject(i)
+            if (p.optString("id") == key && !p.has("link"))
+                return@runCatching JSONObject().put("version", 1).put("name", p.getString("name"))
+                    .put("cards", p.getJSONArray("cards")).toString()
+        }
+        null
+    }.getOrNull()
+    private fun backupStatus(key: String): String {
+        if (prefs.getString("backup:$key", null) == null) return "Non configurée"
+        return prefs.getString("backup-status:$key", "Sauvegarde à vérifier") ?: "Sauvegarde à vérifier"
+    }
+    private fun backupNow(key: String) {
+        val raw = prefs.getString("backup:$key", null) ?: return
+        val text = snapshot(key) ?: return
+        val hash = digest(text)
+        val old = prefs.getString("backup-hash:$key", null)
+        if (hash == old && backupStatus(key).startsWith("Enregistrée")) return
+        val ok = runCatching {
+            val uri = Uri.parse(raw)
+            check(digest(readProfile(uri)) == old)
+            writeProfile(uri, text)
+            check(digest(readProfile(uri)) == hash)
+            prefs.edit().putString("backup-hash:$key", hash).apply()
+        }.isSuccess
+        prefs.edit().putString("backup-status:$key", if (ok) "Enregistrée auprès du fournisseur de fichiers" else "À réessayer : fichier indisponible ou modifié ailleurs. Copie locale conservée.").apply()
+        event("backup-status", key)
+    }
+    private fun retryBackups() = io.execute {
+        prefs.all.keys.filter { it.startsWith("backup:") }.forEach { backupNow(it.removePrefix("backup:")) }
+    }
+    private val backup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val key = prefs.getString("backup-pending", null)
+        prefs.edit().remove("backup-pending").apply()
+        if (uri != null && key != null) io.execute {
+            runCatching {
+                val text = checkNotNull(snapshot(key))
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                writeProfile(uri, text)
+                check(digest(readProfile(uri)) == digest(text))
+                prefs.edit().putString("backup:$key", uri.toString())
+                    .putString("backup-hash:$key", digest(text))
+                    .putString("backup-status:$key", "Enregistrée auprès du fournisseur de fichiers").commit()
+            }.onSuccess { event("backup-configured", key) }
+             .onFailure { event("notice", "Sauvegarde non configurée. Vérifie l’emplacement et réessaie.") }
+        }
+    }
     private val import = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val linked = prefs.getBoolean("openShared", false)
         prefs.edit().remove("openShared").apply()
@@ -137,10 +187,28 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() { web.evaluateJavascript("window.goBack?.()", null) }
         })
     }
+    override fun onResume() {
+        super.onResume()
+        retryBackups()
+    }
     inner class Bridge {
+        @JavascriptInterface fun configureBackup(key: String, data: String) = runOnUiThread {
+            if (snapshot(key) == null) return@runOnUiThread
+            prefs.edit().putString("backup-pending", key).apply()
+            backup.launch("sauvegarde-fidelite.json")
+        }
+        @JavascriptInterface fun backupStatus(key: String): String = this@MainActivity.backupStatus(key)
+        @JavascriptInterface fun retryBackup(key: String) { io.execute { backupNow(key) } }
+        @JavascriptInterface fun disableBackup(key: String) {
+            prefs.edit().remove("backup:$key").remove("backup-hash:$key").remove("backup-status:$key").commit()
+        }
         @JavascriptInterface fun setTheme(theme: String) = runOnUiThread { applyTheme(theme) }
         @JavascriptInterface fun load(): String = prefs.getString("data", "") ?: ""
-        @JavascriptInterface fun save(data: String): Boolean = prefs.edit().putString("data", data).commit()
+        @JavascriptInterface fun save(data: String): Boolean {
+            val ok = prefs.edit().putString("data", data).commit()
+            if (ok) retryBackups()
+            return ok
+        }
         @JavascriptInterface fun close() = runOnUiThread { finish() }
         @JavascriptInterface fun scanCode() = runOnUiThread {
             scan.launch(ScanOptions().setPrompt("Cadrez le code de la carte").setBeepEnabled(false).setOrientationLocked(false))

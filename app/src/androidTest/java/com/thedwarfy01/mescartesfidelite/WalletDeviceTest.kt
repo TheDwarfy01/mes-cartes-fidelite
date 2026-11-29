@@ -29,9 +29,22 @@ class WalletDeviceTest {
     private fun waitHome(scenario: ActivityScenario<MainActivity>) {
         for (i in 1..100) {
             if (js(scenario,"document.querySelector('.fab') !== null") == "true") return
+            if (js(scenario,"screen === 'setup'") == "true")
+                js(scenario,"document.querySelector('#main input').value='Profil test';Array.from(document.querySelectorAll('#main button')).find(b=>b.textContent.startsWith('Continuer sans')).click()")
             Thread.sleep(200)
         }
         error("Portefeuille non chargé")
+    }
+    @Test fun setupAllowsOfflineProfileAndPersists() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            js(scenario,"state.setupDone=false;save();setup()")
+            assertEquals("true", js(scenario,"screen==='setup' && document.querySelector('#main .primary').textContent.includes('Google Drive')"))
+            js(scenario,"document.querySelector('#main input').value='Mon test';Array.from(document.querySelectorAll('#main button')).find(b=>b.textContent.startsWith('Continuer sans')).click()")
+            scenario.recreate()
+            waitHome(scenario)
+            assertEquals("true", js(scenario,"state.setupDone && profile().name==='Mon test'"))
+        }
     }
     @Test fun blackThemePersistsAndAddButtonStaysInsideViewport() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
