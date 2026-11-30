@@ -16,8 +16,18 @@ android {
         versionCode = 2 + buildNumber
         versionName = "0.2.$buildNumber"
     }
+    val walletSigningFile = providers.environmentVariable("WALLET_SIGNING_FILE").orNull
+    if (walletSigningFile != null) {
+        signingConfigs.getByName("debug") {
+            storeFile = file(walletSigningFile)
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     buildTypes {
         debug {
+            signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }

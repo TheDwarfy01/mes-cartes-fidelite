@@ -48,17 +48,25 @@ jobs:
         env:
           WALLET_KEYSTORE: ${{ secrets.WALLET_DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [[ -n "$WALLET_KEYSTORE" ]]; then
-            umask 077
-            mkdir -p "$HOME/.android"
-            printf '%s' "$WALLET_KEYSTORE" | base64 --decode > "$HOME/.android/debug.keystore"
-            actual=$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
-            [[ "$actual" == "b39b1990235a6318f843bcf704b08f1fc3884112887dbd8c430a31386be15c53" ]] || { echo "::error::Clé de signature inattendue."; exit 1; }
-          else
-            echo "::warning::Clé permanente non configurée : compilation de test uniquement."
-          fi
+          set -euo pipefail
+          [[ -n "$WALLET_KEYSTORE" ]] || { echo "::error::Secret WALLET_DEBUG_KEYSTORE_BASE64 absent."; exit 1; }
+          umask 077
+          store="$RUNNER_TEMP/wallet-signing.keystore"
+          printf '%s' "$WALLET_KEYSTORE" | base64 --decode > "$store"
+          actual=$(keytool -exportcert -keystore "$store" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
+          [[ "$actual" == "b39b1990235a6318f843bcf704b08f1fc3884112887dbd8c430a31386be15c53" ]] || { echo "::error::Clé de signature inattendue."; exit 1; }
+          echo "WALLET_SIGNING_FILE=$store" >> "$GITHUB_ENV"
+          echo "Certificat de la clé permanente confirmé : $actual"
       - name: Lint, unit tests and debug APK
         run: gradle --no-daemon -PwalletBuildNumber="$GITHUB_RUN_NUMBER" :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify APK permanent signing certificate
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          [[ "$actual" == "b39b1990235a6318f843bcf704b08f1fc3884112887dbd8c430a31386be15c53" ]] || { echo "::error::Signature APK incorrecte : $actual"; exit 1; }
+          echo "Signature APK permanente confirmée : $actual"
       - name: Verify packaged catalogue and logos
         run: python3 scripts/verify-apk.py app/build/outputs/apk/debug/app-debug.apk
       - name: Upload test APK
@@ -68,6 +76,7 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+          overwrite: true
       - name: Android device smoke test
         shell: bash
         run: |
