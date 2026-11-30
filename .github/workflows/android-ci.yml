@@ -67,13 +67,16 @@ jobs:
           actual=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
           [[ "$actual" == "b39b1990235a6318f843bcf704b08f1fc3884112887dbd8c430a31386be15c53" ]] || { echo "::error::Signature APK incorrecte : $actual"; exit 1; }
           echo "Signature APK permanente confirmée : $actual"
+          (cd app/build/outputs/apk/debug && sha256sum app-debug.apk > app-debug.apk.sha256)
       - name: Verify packaged catalogue and logos
         run: python3 scripts/verify-apk.py app/build/outputs/apk/debug/app-debug.apk
       - name: Upload test APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mes-cartes-fidelite-debug
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/app-debug.apk.sha256
           if-no-files-found: error
           retention-days: 14
           overwrite: true
