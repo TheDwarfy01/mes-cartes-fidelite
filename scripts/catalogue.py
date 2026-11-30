@@ -119,6 +119,23 @@ def build(cache, out):
                     (logos/filename).write_bytes(pack.read(filename))
                     rows[key]['logo'] = filename
             (out/'commons-sources.json').write_text(json.dumps(sources,ensure_ascii=False))
+    favicons = Path(__file__).with_name('favicon-logos.zip')
+    if favicons.is_file():
+        with zipfile.ZipFile(favicons) as pack:
+            credits = json.loads(pack.read('sources.json'))
+            used = {}
+            for key, credit in credits.items():
+                if key not in rows or rows[key]['logo']:
+                    continue
+                filename = credit['file']
+                assert re.fullmatch(r'fav-[0-9a-f]{24}\.webp',filename)
+                if credit['website'] != rows[key]['website']:
+                    continue
+                (logos/filename).write_bytes(pack.read(filename))
+                rows[key]['logo'] = filename
+                used[key] = credit
+            (out/'favicon-sources.json').write_text(json.dumps(used,ensure_ascii=False))
+            print(len(used),'favicons candidats intégrés au catalogue de test')
     data = sorted(rows.values(),key=lambda r:(not r['fr'],fold(r['name']),r['id']))
     assert len(data)>=10000 and len(images)>1000 and any(r['catalogue'] for r in data)
     (out/'catalogue.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')))

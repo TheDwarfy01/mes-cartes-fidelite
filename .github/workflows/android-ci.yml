@@ -52,6 +52,10 @@ jobs:
             umask 077
             mkdir -p "$HOME/.android"
             printf '%s' "$WALLET_KEYSTORE" | base64 --decode > "$HOME/.android/debug.keystore"
+            actual=$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
+            [[ "$actual" == "b39b1990235a6318f843bcf704b08f1fc3884112887dbd8c430a31386be15c53" ]] || { echo "::error::Clé de signature inattendue."; exit 1; }
+          else
+            echo "::warning::Clé permanente non configurée : compilation de test uniquement."
           fi
       - name: Lint, unit tests and debug APK
         run: gradle --no-daemon -PwalletBuildNumber="$GITHUB_RUN_NUMBER" :app:lintDebug :app:testDebugUnitTest :app:assembleDebug

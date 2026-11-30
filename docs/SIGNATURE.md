@@ -1,0 +1,4 @@
+# Signature Android permanente (test)
+La clé privée ne doit jamais être commitée. Créer le secret Actions WALLET_DEBUG_KEYSTORE_BASE64 avec la clé fournie au propriétaire. Empreinte SHA-256 du certificat : b39b1990235a6318f843bcf704b08f1fc3884112887dbd8c430a31386be15c53.
+La migration unique depuis test-46277571390 nécessite la désinstallation de l'ancien APK après sauvegarde éventuelle. Le propriétaire a confirmé que son ancienne installation ne contient aucune carte. Les autres utilisateurs doivent exporter leurs données avant désinstallation. Les versions suivantes doivent conserver le même identifiant et certificat et augmenter le versionCode.
+Les favicons ajoutés sont des candidats de test issus des sites déclarés officiels, non validés individuellement ; les licences restent inconnues et doivent être vérifiées avant une version stable.

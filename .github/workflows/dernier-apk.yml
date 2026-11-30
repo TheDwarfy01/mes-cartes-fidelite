@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   publier:
-    if: (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
+    if: (github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -36,7 +36,8 @@ jobs:
           gh run download "$RUN_ID" -n mes-cartes-fidelite-debug -D build
           mv build/app-debug.apk Cartes-Fidelite-Famille-test.apk
           previous=$(mktemp -d)
-          gh release download --pattern Cartes-Fidelite-Famille-test.apk --dir "$previous"
+          previous_tag=$(gh release view --json tagName --jq '.tagName')
+          gh release download "$previous_tag" --pattern Cartes-Fidelite-Famille-test.apk --dir "$previous"
           sdk="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           identity() {
             "$sdk/aapt" dump badging "$1" | sed -n "s/^package: name='\([^']*\)' versionCode='\([0-9]*\)'.*/\1 \2/p"
@@ -51,8 +52,14 @@ jobs:
           new_cert=$(signer "$apk")
           [[ "$old_id" == com.thedwarfy01.mescartesfidelite.debug && "$new_id" == "$old_id" ]]
           [[ "$old_code" =~ ^[0-9]+$ && "$new_code" =~ ^[0-9]+$ && "$new_code" -gt "$old_code" ]]
-          if [[ -z "$old_cert" || "$new_cert" != "$old_cert" ]]; then
-            echo "::error::Signature différente de l’APK publié. Restaurer sa clé dans WALLET_DEBUG_KEYSTORE_BASE64."
-            exit 1
+          expected="b39b1990235a6318f843bcf704b08f1fc3884112887dbd8c430a31386be15c53"
+          [[ "$new_cert" == "$expected" ]] || { echo "::error::Clé permanente absente ou incorrecte. Configurer WALLET_DEBUG_KEYSTORE_BASE64."; exit 1; }
+          [[ -n "$old_cert" ]] || exit 1
+          migration=""
+          if [[ "$new_cert" != "$old_cert" ]]; then
+            # The owner confirmed the old test installation contains no cards.
+            # Only the explicitly identified legacy release may switch certificate.
+            [[ "$previous_tag" == "test-46277571390" ]] || { echo "::error::Signature différente après migration."; exit 1; }
+            migration=" Migration unique de signature : sauvegarder les cartes éventuelles, désinstaller l’ancienne version de test puis installer la nouvelle."
           fi
-          gh release create "$tag" Cartes-Fidelite-Famille-test.apk --target "$sha" --title "Mes cartes de fidélité – APK de test" --notes "Version Android de test. Compilation vérifiée : $RUN_ID. versionCode:$new_code" --latest
+          gh release create "$tag" Cartes-Fidelite-Famille-test.apk --target "$sha" --title "Mes cartes de fidélité – APK de test" --notes "Version Android de test. Compilation vérifiée : $RUN_ID. versionCode:$new_code.$migration" --latest
