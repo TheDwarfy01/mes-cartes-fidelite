@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
         val background = if (dark) Color.BLACK else Color.rgb(245, 246, 250)
         safeRoot.setBackgroundColor(background)
         web.setBackgroundColor(background)
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         WindowCompat.getInsetsController(window, safeRoot).apply {
             isAppearanceLightStatusBars = !dark
             isAppearanceLightNavigationBars = !dark
@@ -220,6 +221,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         web = WebView(this)
         web.settings.javaScriptEnabled = true
+        if (android.os.Build.VERSION.SDK_INT >= 33) web.settings.isAlgorithmicDarkeningAllowed = false
         web.settings.allowFileAccess = false
         web.settings.allowContentAccess = false
         web.webViewClient = object : WebViewClient() {
@@ -245,13 +247,26 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         safeRoot = FrameLayout(this)
         safeRoot.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        setContentView(safeRoot)
-        ViewCompat.setOnApplyWindowInsetsListener(safeRoot) { v, insets ->
+        // Shrink the actual native WebView, not just its HTML content.
+        // Margins are in physical pixels; the WebView then lays out CSS in its own safe viewport.
+        fun fitWebView(insets: WindowInsetsCompat) {
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
-            v.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            val p = web.layoutParams as FrameLayout.LayoutParams
+            if (p.leftMargin != safe.left || p.topMargin != safe.top ||
+                p.rightMargin != safe.right || p.bottomMargin != safe.bottom) {
+                p.setMargins(safe.left, safe.top, safe.right, safe.bottom)
+                web.layoutParams = p
+            }
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(safeRoot) { _, insets ->
+            fitWebView(insets)
             WindowInsetsCompat.CONSUMED
         }
-        ViewCompat.requestApplyInsets(safeRoot)
+        setContentView(safeRoot)
+        safeRoot.post {
+            ViewCompat.getRootWindowInsets(safeRoot)?.let { fitWebView(it) }
+            ViewCompat.requestApplyInsets(safeRoot)
+        }
         applyTheme(runCatching { JSONObject(prefs.getString("data", "{}") ?: "{}").optString("theme", "system") }.getOrDefault("system"))
         web.loadUrl("https://wallet.invalid/index.html")
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -277,6 +292,10 @@ class MainActivity : ComponentActivity() {
             prefs.edit().remove("backup:$key").remove("backup-hash:$key").remove("backup-status:$key").commit()
         }
         @JavascriptInterface fun setTheme(theme: String) = runOnUiThread { applyTheme(theme) }
+        @JavascriptInterface fun systemDark(): Boolean =
+            (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        @JavascriptInterface fun installedVersion(): String =
+            packageManager.getPackageInfo(packageName, 0).versionName.orEmpty().removeSuffix("-debug")
         @JavascriptInterface fun load(): String = prefs.getString("data", "") ?: ""
         @JavascriptInterface fun save(data: String): Boolean {
             val ok = prefs.edit().putString("data", data).commit()

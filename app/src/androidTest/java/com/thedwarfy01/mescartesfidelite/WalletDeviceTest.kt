@@ -54,6 +54,29 @@ class WalletDeviceTest {
             assertEquals("true", js(scenario,"state.setupDone && profile().name==='Mon test'"))
         }
     }
+    @Test fun nativeWebViewDoesNotOverlapSystemBarsAndFooterStaysVisible() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content)
+                val safeRoot = root.getChildAt(0) as ViewGroup
+                val web = safeRoot.getChildAt(0) as WebView
+                val insets = checkNotNull(androidx.core.view.ViewCompat.getRootWindowInsets(safeRoot))
+                    .getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+                val rootPosition = IntArray(2)
+                val webPosition = IntArray(2)
+                safeRoot.getLocationOnScreen(rootPosition)
+                web.getLocationOnScreen(webPosition)
+                assertTrue("WebView top overlaps system bar", webPosition[1] >= rootPosition[1] + insets.top)
+                assertTrue("WebView bottom overlaps navigation bar", webPosition[1] + web.height <= rootPosition[1] + safeRoot.height - insets.bottom)
+                assertTrue(webPosition[0] >= rootPosition[0] + insets.left)
+                assertTrue(webPosition[0] + web.width <= rootPosition[0] + safeRoot.width - insets.right)
+            }
+            assertEquals("true", js(scenario, "(()=>{const f=document.querySelector('.fab'),h=document.querySelector('header').getBoundingClientRect(),r=f.getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect();return f.parentElement.id==='home-actions' && h.top>=0 && r.bottom<=innerHeight-20 && r.top>=m.bottom && r.right<=innerWidth-16 && !!document.querySelector('.installed-version')})()"))
+            js(scenario, "document.querySelector('.fab').click()")
+            assertEquals("true", js(scenario, "document.querySelector('#home-actions').hidden && !document.querySelector('.fab')"))
+        }
+    }
     @Test fun blackThemePersistsAndAddButtonStaysInsideViewport() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

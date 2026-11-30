@@ -46,7 +46,7 @@ const profile = () =>
   state.profiles.find((p) => p.id === state.active) || state.profiles[0];
 function applyTheme() {
   const theme = ["system", "light", "dark"].includes(state.theme) ? state.theme : "system";
-  document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.theme = theme === "system" ? (Wallet.systemDark() ? "dark" : "light") : theme;
   Wallet.setTheme(theme);
 }
 function save() {
@@ -75,10 +75,13 @@ function button(label, fn, cls) {
 function page(id, title) {
   screen = id;
   main.replaceChildren();
+  const footer = document.querySelector("#home-actions");
+  footer.replaceChildren();
+  footer.hidden = true;
   back.hidden = id === "home" || id === "setup";
   settings.hidden = id === "settings" || id === "setup";
   document.querySelector("#section").textContent = title;
-  window.scrollTo(0, 0);
+  main.scrollTop = 0;
 }
 function field(label, input) {
   const l = el("label", undefined, "field");
@@ -219,7 +222,7 @@ function home() {
   drive.setAttribute("aria-live","polite");
   version.setAttribute("aria-live","polite");
   status.append(drive,version);
-  main.append(status);
+  main.append(status, el("small", "Version installée : " + Wallet.installedVersion(), "installed-version"));
   paintStatus();
   checkHomeStatus();
   const s = input("", "search");
@@ -272,7 +275,11 @@ function home() {
   );
   plus.setAttribute("aria-label", "Ajouter une carte");
   main.append(s, field("Affichage", fav), list);
-  if (!p.link) main.append(plus);
+  if (!p.link) {
+    const footer = document.querySelector("#home-actions");
+    footer.append(plus);
+    footer.hidden = false;
+  }
   draw();
 }
 function picker() {

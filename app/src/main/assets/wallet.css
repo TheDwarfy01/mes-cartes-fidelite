@@ -82,9 +82,8 @@ button.primary,
   font-weight: 750;
 }
 .fab {
-  position: fixed;
-  bottom: 24px;
-  right: max(20px, calc((100vw - 620px) / 2));
+  position: static;
+  flex: none;
   border-radius: 18px;
   font-size: 30px;
   width: 56px;
@@ -207,3 +206,13 @@ button[hidden] {
 }
 
 .home-status{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px}.home-status button{flex:1 1 140px;text-align:left;min-height:36px;padding:7px 9px;font-size:11px;line-height:1.35;border-radius:9px}.home-status button:before{content:"●";margin-right:6px;color:#87949b}.home-status button[data-kind="ok"]:before{color:#239d66}.home-status button[data-kind="error"]:before,.home-status button[data-kind="available"]:before{color:#e49b38}.home-status button[data-kind="available"]{font-weight:700}
+
+/* Native window margins own the system safe area. No fixed controls at screen edges. */
+html,body{height:100%;width:100%;overflow:hidden}
+body{display:flex;flex-direction:column;position:relative}
+header{width:100%;flex:0 0 auto;padding:12px 16px}
+main{width:100%;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 16px 20px}
+#home-actions{width:100%;max-width:660px;margin:0 auto;flex:0 0 auto;display:flex;justify-content:flex-end;align-items:center;padding:8px 20px 24px;background:var(--bg)}
+#home-actions[hidden]{display:none}
+#notice:not(:empty){position:absolute;bottom:90px;left:12px;right:12px;z-index:10;pointer-events:none}
+.installed-version{display:block;font-size:12px;opacity:.8;margin:-6px 0 12px}
