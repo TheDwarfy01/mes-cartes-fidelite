@@ -20,6 +20,7 @@ let brands = [],
   limit = 60,
   onlyFav = false,
   giftMode = false,
+  homeView = "dashboard",
   draft,
   selected,
   timer;
@@ -80,10 +81,12 @@ function page(id, title) {
   const footer = document.querySelector("#home-actions");
   footer.replaceChildren();
   footer.hidden = true;
+  document.querySelectorAll("header .wallet-status-icon").forEach(n=>n.remove());
   back.hidden = id === "home" || id === "setup";
   settings.hidden = id === "settings" || id === "setup";
   document.querySelector("#section").textContent = title;
   main.scrollTop = 0;
+  if(id==="shopping"||id==="settings") walletNavigation(id==="shopping"?"shopping":"profile");
 }
 function field(label, input) {
   const l = el("label", undefined, "field");
@@ -228,11 +231,11 @@ function paintStatus() {
   if(d) {
     const p = profile(), stateForProfile = driveState.key === p.id ? driveState : {kind:"neutral",text:"Drive · Non vérifié",at:0};
     d.dataset.kind = stateForProfile.kind;
-    d.textContent = stateForProfile.text + statusTime(stateForProfile.at);
+    statusIconText(d,stateForProfile.text + statusTime(stateForProfile.at));
   }
   if(v) {
     v.dataset.kind = releaseState.kind;
-    v.textContent = releaseState.text + statusTime(releaseState.at);
+    statusIconText(v,releaseState.text + statusTime(releaseState.at));
   }
 }
 function checkHomeStatus(force = false) {
@@ -453,49 +456,134 @@ async function loadShoppingCatalog(){
 }
 shoppingCatalog=shoppingSeed.map(x=>({...x,common:true}));
 
+
+const walletIconPaths={
+  home:["M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"],
+  cards:["M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z","M2 10h20","M6 15h4"],
+  gift:["M3 8h18v4H3z","M5 12v9h14v-9","M12 8v13","M12 8c-2-7-10-4-6-1 1 1 4 1 6 1zm0 0c2-7 10-4 6-1-1 1-4 1-6 1z"],
+  cart:["M2 3h3l3 13h11l3-10H6","M9 21h.01M19 21h.01"],
+  user:["M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z","M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"],
+  download:["M12 3v12m-5-5 5 5 5-5","M4 16v4h16v-4"],
+  cloud:["M7 18H6a5 5 0 0 1 0-10 6 6 0 0 1 11-2 6 6 0 0 1 1 12h-1","M12 21V10m-4 4 4-4 4 4"],
+  settings:["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z","M10 2h4l1 3 3 1 3-1 2 4-2 2v2l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-2L1 9l2-4 3 1 3-1z"],
+  pin:["M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z","M15 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0z"],
+  history:["M3 12a9 9 0 1 1 3 7","M3 4v8h8","M12 7v5l4 2"],
+  plus:["M12 5v14M5 12h14"],
+  chevron:["m9 6 6 6-6 6"]
+};
+function walletIcon(name){
+  const ns="http://www.w3.org/2000/svg",s=document.createElementNS(ns,"svg");
+  s.setAttribute("viewBox","0 0 24 24");s.setAttribute("width","24");s.setAttribute("height","24");
+  s.setAttribute("fill","none");s.setAttribute("stroke","currentColor");s.setAttribute("stroke-width","1.7");
+  s.setAttribute("stroke-linecap","round");s.setAttribute("stroke-linejoin","round");s.setAttribute("aria-hidden","true");
+  for(const d of walletIconPaths[name]||[]){const p=document.createElementNS(ns,"path");p.setAttribute("d",d);s.append(p);}
+  return s;
+}
+function statusIconText(b,value){
+  b.querySelector(".sr-only").textContent=value;
+  b.setAttribute("aria-label",value);b.title=value;
+}
+function walletHeader(){
+  const create=(id,name,action)=>{
+    const b=button("",action,"wallet-status-icon");b.id=id;
+    b.append(walletIcon(name),el("span","","sr-only"));b.setAttribute("aria-live","polite");return b;
+  };
+  const version=create("version-status","download",()=>{
+    if(releaseState.kind==="available")Wallet.site("https://github.com/TheDwarfy01/mes-cartes-fidelite/releases/latest");
+    else{notice(releaseState.text+" · "+Wallet.installedVersion());checkHomeStatus(true);}
+  });
+  const drive=create("drive-status","cloud",()=>{
+    const p=profile();
+    if(!p.link&&Wallet.backupStatus(p.id)==="Non configurée")prefs();
+    else{notice(driveState.key===p.id?driveState.text:"Vérification Drive");checkHomeStatus(true);}
+  });
+  settings.before(version,drive);
+  settings.replaceChildren(walletIcon("settings"));
+  paintStatus();
+}
+function openWallet(view){
+  homeView=view;giftMode=view==="gifts";onlyFav=false;home();
+}
+function walletNavigation(active){
+  const footer=document.querySelector("#home-actions"),nav=el("nav",undefined,"wallet-bottom-nav");
+  nav.setAttribute("aria-label","Navigation principale");
+  const tabs=[["dashboard","Accueil","home",()=>openWallet("dashboard")],["cards","Cartes","cards",()=>openWallet("cards")],["gifts","Bons","gift",()=>openWallet("gifts")],["shopping","Courses","cart",shoppingPage],["profile","Profil","user",prefs]];
+  for(const [key,label,icon,action] of tabs){
+    const b=button("",action,"wallet-nav-item");
+    if(key==="cards")b.id="loyalty-tab";if(key==="gifts")b.id="gift-tab";
+    if(key===active)b.setAttribute("aria-current","page");
+    b.append(walletIcon(icon),el("span",label));nav.append(b);
+  }
+  footer.replaceChildren(nav);footer.hidden=false;
+}
+function dashboard(p){
+  const gifts=p.cards.filter(isGift),loyalty=p.cards.filter(c=>!isGift(c));
+  const hero=button("",()=>openWallet("cards"),"hero wallet-counter");
+  hero.setAttribute("aria-label","Voir les "+loyalty.length+" cartes de fidélité");
+  hero.append(el("small","Votre portefeuille"),el("strong",loyalty.length+" carte"+(loyalty.length===1?"":"s")),el("span",p.name),walletIcon("chevron"));
+  main.append(hero);
+  if(canEdit(p)){
+    const add=button("",()=>{giftMode=false;query="";picker();},"primary fab wallet-add");
+    add.append(walletIcon("plus"),el("span","Ajouter une carte"));add.setAttribute("aria-label","Ajouter une carte");main.append(add);
+  }
+  const section=el("section",undefined,"dashboard-nearby");
+  const heading=el("div",undefined,"dashboard-heading");heading.append(el("h2","Mes cartes à proximité"));
+  const near=button("",()=>{nearbyMode=true;startNearby();},"dashboard-location");near.append(walletIcon("pin"));
+  near.setAttribute("aria-label","Actualiser les magasins à proximité");heading.append(near);section.append(heading);
+  const results=el("div",undefined,"dashboard-nearby-results");section.append(results);main.append(section);
+  function drawNearby(){
+    results.replaceChildren();near.disabled=nearbyBusy;
+    if(nearbyBusy){results.append(el("p",nearbyMessage,"money-hint"));return;}
+    if(!nearbyData){
+      results.append(el("p",nearbyMessage||"Repère les enseignes de tes cartes autour de toi.","money-hint"));
+      const b=button("À proximité · Activer la localisation",()=>{nearbyMode=true;startNearby();},"dashboard-nearby-enable");results.append(b);
+      results.append(el("small","Une zone approximative est transmise à OpenStreetMap ; jamais tes cartes ni ton profil.","dashboard-privacy"));
+      return;
+    }
+    const cards=loyalty.filter(c=>Number.isFinite(nearbyDistance(c,nearbyData.index))).sort((a,b)=>nearbyDistance(a,nearbyData.index)-nearbyDistance(b,nearbyData.index));
+    if(!cards.length)results.append(el("p","Aucun magasin correspondant à tes cartes repéré à moins de 4 km.","money-hint"));
+    else{
+      const grid=el("div",undefined,"dashboard-stores");
+      for(const c of cards.slice(0,3)){
+        const b=button("",()=>detail(c.id),"dashboard-store");
+        b.append(logo(byId.get(c.brand)||c),el("b",c.name),el("small",distanceText(nearbyDistance(c,nearbyData.index),nearbyData.accuracy)));grid.append(b);
+      }
+      results.append(grid,button("Voir toutes mes cartes",()=>openWallet("cards"),"dashboard-link"));
+    }
+    results.append(button("© OpenStreetMap · distances à vol d’oiseau",()=>Wallet.site("https://www.openstreetmap.org/copyright"),"dashboard-credit"));
+  }
+  redrawNearby=()=>{if(screen==="home"&&homeView==="dashboard")drawNearby();};
+  drawNearby();
+  const tiles=el("div",undefined,"dashboard-tiles");
+  const tile=(name,caption,icon,fn,cls)=>{
+    const b=button("",fn,"dashboard-tile "+cls);
+    b.append(walletIcon(icon),el("b",name),el("small",caption));return b;
+  };
+  const pending=shoppingList(p).filter(x=>!x.done).length;
+  tiles.append(tile("Bons et cadeaux",gifts.filter(usable).length+" disponible(s)","gift",()=>openWallet("gifts"),"tile-gifts"),
+    tile("Liste de courses",pending+" article(s) à acheter","cart",shoppingPage,"tile-shopping"));
+  tiles.lastElementChild.id="shopping-entry";main.append(tiles);
+  const recent=button("",shoppingHistoryPage,"dashboard-history");
+  const last=shoppingHistory(p)[0];
+  const label=el("span");label.append(el("b","Dernière liste de courses"),el("small",last?last.items.length+" article(s) · "+shoppingHistoryDate(last):"Retrouver les anciennes listes"));
+  recent.append(walletIcon("history"),label,walletIcon("chevron"));main.append(recent);
+}
 function home(refresh=true) {
   page("home", "Mes Cartes Fidélité");
-  const p = profile(),
-    hero = el("section", undefined, "hero");
-  const gifts=p.cards.filter(isGift), loyalty=p.cards.length-gifts.length;
-  hero.append(
-    el("small", p.name),
-    el("h1", giftMode ? "Cadeaux & bons" : "Mes cartes"),
-    el("span", giftMode ? money(gifts.filter(usable).reduce((s,c)=>s+(isVoucher(c)?(c.unit==="eur"?c.amount:0):c.balanceCents),0))+" de valeur disponible (hors %)" : loyalty+" carte"+(loyalty===1?"":"s")),
-  );
-  main.append(hero);
-  const profileBar=el("section",undefined,"profile-switch");
-  const chooser=select(state.profiles.map(x=>[x.id,x.name+(x.link?" · "+(canEdit(x)?"Partagé, modifiable":"Partagé, lecture seule"):" · Personnel")]),p.id);
-  chooser.setAttribute("aria-label","Profil actif");
-  chooser.onchange=()=>{state.active=chooser.value;onlyFav=false;save();home()};
-  profileBar.append(chooser,button("Partage",shareSettings));
-  main.append(profileBar);
-  const status = el("div", undefined, "home-status");
-  const drive = button("", () => {
-    const p = profile();
-    if (!p.link && Wallet.backupStatus(p.id) === "Non configurée") prefs();
-    else checkHomeStatus(true);
-  });
-  drive.id = "drive-status";
-  const version = button("", () => {
-    if(releaseState.kind === "available") Wallet.site("https://github.com/TheDwarfy01/mes-cartes-fidelite/releases/latest");
-    else checkHomeStatus(true);
-  });
-  version.id = "version-status";
-  status.setAttribute("aria-label","État de la sauvegarde et de la version");
-  drive.setAttribute("aria-live","polite");
-  version.setAttribute("aria-live","polite");
-  status.append(drive,version);
-  main.append(status, el("small", "Version installée : " + Wallet.installedVersion(), "installed-version"));
-  paintStatus();
+  const p=profile();
+  walletHeader();
+  walletNavigation(homeView);
   if(refresh)checkHomeStatus();
-  const tabs=el("nav",undefined,"wallet-tabs");
-  const l=button("Fidélité · "+loyalty,()=>{giftMode=false;onlyFav=false;home()});
-  const g=button("Cadeaux & bons · "+gifts.length,()=>{giftMode=true;onlyFav=false;home()});
-  l.id="loyalty-tab";g.id="gift-tab";
-  l.setAttribute("aria-pressed",String(!giftMode));g.setAttribute("aria-pressed",String(giftMode));
-  tabs.append(l,g);main.append(tabs);
-  const shoppingButton=button("🛒 Liste de courses",shoppingPage,"shopping-entry");shoppingButton.id="shopping-entry";main.append(shoppingButton);
+  if(homeView==="dashboard"){dashboard(p);return;}
+  giftMode=homeView==="gifts";
+  const gifts=p.cards.filter(isGift),loyalty=p.cards.length-gifts.length;
+  main.append(el("h1",giftMode?"Bons et cartes cadeaux":"Mes cartes de fidélité"));
+  main.append(el("p",p.name+" · "+(giftMode?gifts.length+" avantage(s)":loyalty+" carte(s)"),"money-hint"));
+  if(giftMode)main.append(el("p",money(gifts.filter(usable).reduce((s,c)=>s+(isVoucher(c)?(c.unit==="eur"?c.amount:0):c.balanceCents),0))+" de valeur disponible (hors %)","money-hint"));
+  if(canEdit(p)){
+    const add=button("",()=>{query="";if(giftMode)giftType();else picker();},"primary fab wallet-add");
+    add.append(walletIcon("plus"),el("span",giftMode?"Ajouter un avantage":"Ajouter une carte"));main.append(add);
+  }
   const s = input("", "search");
   s.placeholder = giftMode ? "Rechercher une carte cadeau" : "Rechercher une carte";
   s.setAttribute("aria-label", s.placeholder);
@@ -566,22 +654,8 @@ function home(refresh=true) {
       );
   }
   s.oninput = draw;
-  const plus = button(
-    "+",
-    () => {
-      query = "";
-      if(giftMode)giftType();else picker();
-    },
-    "fab",
-  );
-  plus.setAttribute("aria-label", giftMode?"Ajouter une carte cadeau":"Ajouter une carte");
-  redrawNearby=()=>{if(screen==="home")draw();};
+  redrawNearby=()=>{if(screen==="home"&&homeView!=="dashboard")draw();};
   main.append(s, field("Affichage", fav), proximity, list);
-  if (canEdit(p)) {
-    const footer = document.querySelector("#home-actions");
-    footer.append(plus);
-    footer.hidden = false;
-  }
   draw();
 }
 let giftKind="gift";
@@ -868,7 +942,7 @@ function shareSettings(){
 function prefs() {
   page("settings", "Paramètres");
   const p = profile();
-  main.append(el("h1", "Profils et préférences"));
+  main.append(el("h1", "Profils et préférences"), el("small", "Version installée : " + Wallet.installedVersion(), "installed-version"));
   const ps = select(
     state.profiles.map((x) => [x.id, x.name]),
     p.id,
@@ -1112,11 +1186,13 @@ window.walletEvent = (type, a, b, c, d) => {
   }
 };
 window.goBack = () => {
-  if (screen === "home" || screen === "setup") Wallet.close();
+  if (screen === "home" && homeView!=="dashboard") openWallet("dashboard");
+  else if (screen === "home" || screen === "setup") Wallet.close();
   else if (screen === "shopping-picker" || screen === "shopping-history") shoppingPage();
   else if (screen === "edit") draft.id ? detail(draft.id) : picker();
   else if(screen==="picker"&&giftMode)giftType();
   else if (screen === "delete") detail(selected);
+  else if(screen==="shopping"||screen==="settings")openWallet("dashboard");
   else home();
 };
 back.onclick = window.goBack;
