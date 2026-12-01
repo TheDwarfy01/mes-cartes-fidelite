@@ -519,12 +519,20 @@ function detail(id) {
       }),
       button("Modifier", () => edit(c)),
     );
-  if (state.links && (b?.catalogue || b?.website))
-    actions.append(
-      button(b.catalogue ? "Voir le catalogue" : "Site de l’enseigne", () =>
-        Wallet.site(b.catalogue || b.website),
-      ),
-    );
+  if (state.links && b) {
+    const links = el("section", undefined, "merchant-links");
+    const linkActions = el("div", undefined, "actions");
+    const seen = new Set();
+    for (const [label, url] of [["Site officiel de l’enseigne", b.website], ["Catalogues et prospectus", b.catalogue], ["Promotions et offres", b.promotion]]) {
+      if (typeof url !== "string" || !url.startsWith("https://") || seen.has(url)) continue;
+      seen.add(url);
+      linkActions.append(button(label, () => Wallet.site(url)));
+    }
+    if (seen.size) {
+      links.append(el("h2","Liens de l’enseigne"), linkActions);
+      main.append(links);
+    }
+  }
   if (!profile().link)
     actions.append(
       button("Supprimer", () => {

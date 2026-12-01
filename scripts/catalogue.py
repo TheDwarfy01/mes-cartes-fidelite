@@ -79,7 +79,7 @@ def build(cache, out):
             tags = entry['tags']
             name = tags.get('brand') or entry['displayName']
             identity = tags.get('brand:wikidata') or fold(name)
-            row = rows.setdefault(identity, {'id':identity,'name':name,'category':category(family,sector),'fr':False,'website':'','catalogue':'','logo':''})
+            row = rows.setdefault(identity, {'id':identity,'name':name,'category':category(family,sector),'fr':False,'website':'','catalogue':'','promotion':'','logo':''})
             france = 'fr' in entry.get('locationSet',{}).get('include',[])
             if france:
                 row.update(name=name, fr=True)
@@ -136,10 +136,37 @@ def build(cache, out):
                 used[key] = credit
             (out/'favicon-sources.json').write_text(json.dumps(used,ensure_ascii=False))
             print(len(used),'favicons candidats intégrés au catalogue de test')
+    # Curated links: never assign French offers to a foreign chain with the same name.
+    curated = json.loads(Path(__file__).with_name('catalogue-links.json').read_text())
+    for row in rows.values():
+        for item in curated:
+            if fold(row['name']) not in {fold(n) for n in item['names']}:
+                continue
+            host = (urlsplit(row['website']).hostname or '').removeprefix('www.')
+            if host != item['host'] and not (row['fr'] and not host):
+                continue
+            if not row['fr'] and not item['host'].endswith('.fr'):
+                continue
+            row['website'] = item['website']
+            for key in ('catalogue','promotion'):
+                if item.get(key):
+                    row[key] = item[key]
+    # Reviewed discovery records are pinned to an exact brand ID and official URL.
+    reviewed = Path(__file__).with_name('reviewed-promotion-links.json')
+    if reviewed.is_file():
+        for key, entry in json.loads(reviewed.read_text()).items():
+            if key not in rows or rows[key]['website'] != entry['website']:
+                continue
+            for field in ('catalogue','promotion'):
+                value = entry.get(field,'')
+                if value and not rows[key][field] and value != rows[key]['website']:
+                    parsed = urlsplit(value)
+                    if parsed.scheme == 'https' and parsed.hostname and not parsed.username and not parsed.password:
+                        rows[key][field] = value
     data = sorted(rows.values(),key=lambda r:(not r['fr'],fold(r['name']),r['id']))
     assert len(data)>=10000 and len(images)>1000 and any(r['catalogue'] for r in data)
     (out/'catalogue.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')))
-    print(len(data),'enseignes,',sum(bool(r['logo']) for r in data),'avec logo,',sum(bool(r['website']) for r in data),'avec site,',sum(bool(r['catalogue']) for r in data),'avec catalogue')
+    print(len(data),'enseignes,',sum(bool(r['logo']) for r in data),'avec logo,',sum(bool(r['website']) for r in data),'avec site,',sum(bool(r['catalogue']) for r in data),'avec catalogue,',sum(bool(r['promotion']) for r in data),'avec promotions')
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()

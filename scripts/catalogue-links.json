@@ -1,0 +1,75 @@
+[
+  {
+    "names": [
+      "super u",
+      "hyper u",
+      "u express",
+      "utile",
+      "magasins u",
+      "système u",
+      "coopérative u"
+    ],
+    "host": "magasins-u.com",
+    "website": "https://www.magasins-u.com/",
+    "catalogue": "https://www.magasins-u.com/promotions/tous-les-catalogues",
+    "promotion": "https://www.magasins-u.com/promotions"
+  },
+  {
+    "names": [
+      "action"
+    ],
+    "host": "action.com",
+    "website": "https://www.action.com/fr-fr/",
+    "promotion": "https://www.action.com/fr-fr/les-affaires-du-moment/"
+  },
+  {
+    "names": [
+      "gifi",
+      "gi fi"
+    ],
+    "host": "gifi.fr",
+    "website": "https://www.gifi.fr/",
+    "catalogue": "https://www.gifi.fr/catalogues/nos-catalogues-gifi.html"
+  },
+  {
+    "names": [
+      "centrakor"
+    ],
+    "host": "centrakor.com",
+    "website": "https://www.centrakor.com/",
+    "catalogue": "https://www.centrakor.com/catalogues/"
+  },
+  {
+    "names": [
+      "stokomani"
+    ],
+    "host": "stokomani.fr",
+    "website": "https://www.stokomani.fr/",
+    "catalogue": "https://www.stokomani.fr/pages/nos-catalogues"
+  },
+  {
+    "names": [
+      "netto"
+    ],
+    "host": "netto.fr",
+    "website": "https://www.netto.fr/",
+    "catalogue": "https://www.netto.fr/prospectus"
+  },
+  {
+    "names": [
+      "brico dépôt"
+    ],
+    "host": "bricodepot.fr",
+    "website": "https://www.bricodepot.fr/",
+    "catalogue": "https://www.bricodepot.fr/produits/top-catalogue-brico-depot",
+    "promotion": "https://www.bricodepot.fr/produits/offres-du-moment"
+  },
+  {
+    "names": [
+      "leroy merlin"
+    ],
+    "host": "leroymerlin.fr",
+    "website": "https://www.leroymerlin.fr/",
+    "promotion": "https://www.leroymerlin.fr/offres-speciales-et-promotions.html"
+  }
+]

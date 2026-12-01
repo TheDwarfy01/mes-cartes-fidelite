@@ -1,0 +1,39 @@
+name: Recherche des catalogues et promotions
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/discover-promotion-links.py'
+      - '.github/workflows/recherche-catalogues.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recherche:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [france, international]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install Pillow==11.3.0
+      - run: python3 scripts/catalogue.py /tmp/catalogue-cache /tmp/catalogue
+      - name: Discover official merchant links
+        env:
+          SCOPE: ${{ matrix.scope }}
+        run: |
+          if [ "$SCOPE" = france ]; then
+            python3 scripts/discover-promotion-links.py /tmp/catalogue/catalogue.json /tmp/promotion-candidates --fr-only
+          else
+            python3 scripts/discover-promotion-links.py /tmp/catalogue/catalogue.json /tmp/promotion-candidates
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidats-catalogues-${{ matrix.scope }}
+          path: /tmp/promotion-candidates/
+          if-no-files-found: error
+          retention-days: 30
