@@ -44,6 +44,63 @@ class MainActivity : ComponentActivity() {
     private val scan = registerForActivityResult(ScanContract()) {
         if (it.contents != null) event("scanned", it.contents, it.formatName ?: "")
     }
+    private val nearbyIo = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var nearbyBusy = false
+    private var nearbyLastRequest = 0L
+    private var nearbyCancel: android.os.CancellationSignal? = null
+    private val locationPermissions = arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION,android.Manifest.permission.ACCESS_FINE_LOCATION)
+    private fun hasLocationPermission() = locationPermissions.any {
+        androidx.core.content.ContextCompat.checkSelfPermission(this,it) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+    private val nearbyPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (hasLocationPermission()) locateNearby() else nearbyFailure("Localisation refusée. Toutes les cartes restent accessibles.")
+    }
+    private fun nearbyFailure(message: String) = runOnUiThread {
+        nearbyBusy = false
+        if (!isDestroyed) event("nearby-error",message)
+    }
+    @SuppressLint("MissingPermission")
+    private fun locateNearby() {
+        if (!hasLocationPermission()) { nearbyFailure("Autorisation de localisation nécessaire."); return }
+        val manager = getSystemService(android.location.LocationManager::class.java)
+        if (manager == null || !androidx.core.location.LocationManagerCompat.isLocationEnabled(manager)) {
+            nearbyFailure("Active la localisation du téléphone pour rechercher les magasins."); return
+        }
+        val precise = androidx.core.content.ContextCompat.checkSelfPermission(this,android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val providers = listOf("fused",android.location.LocationManager.NETWORK_PROVIDER,android.location.LocationManager.GPS_PROVIDER)
+            .filter { it in manager.getProviders(true) && (precise || it != android.location.LocationManager.GPS_PROVIDER) }
+        if (providers.isEmpty()) { nearbyFailure("Position indisponible sur ce téléphone."); return }
+        val signal = android.os.CancellationSignal()
+        nearbyCancel = signal
+        fun attempt(index: Int) {
+            if (isDestroyed || signal.isCanceled) return
+            if (index >= providers.size) { nearbyFailure("Position indisponible. Réessaie à l’extérieur ou vérifie la localisation."); return }
+            runCatching {
+                androidx.core.location.LocationManagerCompat.getCurrentLocation(manager,providers[index],signal,
+                    androidx.core.content.ContextCompat.getMainExecutor(this)) { fix ->
+                    if (isDestroyed || signal.isCanceled) return@getCurrentLocation
+                    if (fix == null) attempt(index+1)
+                    else {
+                        nearbyLastRequest = android.os.SystemClock.elapsedRealtime()
+                        nearbyIo.execute {
+                            runCatching { NearbyStores.lookup(fix) }
+                                .onSuccess { result -> runOnUiThread {
+                                    nearbyBusy = false
+                                    if (!isDestroyed && !signal.isCanceled) event("nearby-result",result.toString())
+                                } }
+                                .onFailure { nearbyFailure("Recherche des magasins indisponible. Vérifie Internet ou réessaie plus tard.") }
+                        }
+                    }
+                }
+            }.onFailure { attempt(index+1) }
+        }
+        attempt(0)
+    }
+    override fun onDestroy() {
+        nearbyCancel?.cancel()
+        nearbyIo.shutdownNow()
+        super.onDestroy()
+    }
     private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val shareTypes = arrayOf("application/json", "text/plain", "application/octet-stream")
     private fun readProfile(uri: Uri): String =
@@ -381,6 +438,14 @@ class MainActivity : ComponentActivity() {
         }
     }
     inner class Bridge {
+        @JavascriptInterface fun findNearby() = runOnUiThread {
+            if (nearbyBusy) return@runOnUiThread
+            if (nearbyLastRequest != 0L && android.os.SystemClock.elapsedRealtime()-nearbyLastRequest < 60000L) {
+                event("nearby-error","Attends une minute avant une nouvelle recherche."); return@runOnUiThread
+            }
+            nearbyBusy = true
+            if (hasLocationPermission()) locateNearby() else nearbyPermission.launch(locationPermissions)
+        }
         @JavascriptInterface fun openInvitationDrive() = runOnUiThread {
             val uri = Uri.parse("https://drive.google.com/drive/my-drive")
             val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)

@@ -115,6 +115,13 @@ class WalletDeviceTest {
             }
         }
     }
+    @Test fun proximityMatchesBrandAndKeepsUnknownCards() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true",js(scenario,"(()=>{const idx=nearbyIndex([{id:'Q123',brand:'Magasin test',meters:700},{brand:'Autre',meters:120},{brand:'Autre',meters:250}]);byId.set('Q123',{id:'Q123',name:'Magasin test'});byId.set('Q999',{id:'Q999',name:'Magasin test'});return nearbyDistance({brand:'Q123',name:'Carte perso'},idx)===700&&nearbyDistance({name:'Autre'},idx)===120&&nearbyDistance({brand:'Q999',name:'Magasin test'},idx)===Infinity&&nearbyDistance({name:'Inconnu'},idx)===Infinity;})()"))
+            assertEquals("true",js(scenario,"[...document.querySelectorAll('button')].some(b=>b.textContent.includes('À proximité'))"))
+        }
+    }
     @Test fun vouchersRoundTripWithPercentageDatesAndUsage() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

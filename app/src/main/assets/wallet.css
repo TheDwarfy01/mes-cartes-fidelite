@@ -246,3 +246,5 @@ body[data-screen="setup"],body[data-screen="home"]{background-image:radial-gradi
 .profile-switch{display:flex;gap:8px;margin:0 0 12px;align-items:center}.profile-switch select{flex:1;min-width:0;font-size:13px}.profile-switch button{flex:none;padding:9px 12px;font-size:13px}
 
 .invitation-panel{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:16px;margin:16px 0}.invitation-panel h2{margin-top:0}.invitation-panel .primary{width:100%}.invitation-panel input{width:100%;min-width:0}
+
+.nearby-panel{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:10px;margin:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.nearby-panel button[aria-pressed="true"]{background:var(--action);color:#112d32;border-color:transparent}.nearby-panel p{flex-basis:100%;margin:0}.nearby-panel .nearby-credit{font-size:11px;padding:4px 8px;opacity:.8}.nearby-panel [hidden]{display:none}.nearby-distance{display:block;font-size:12px;font-weight:500;opacity:.85;margin-top:3px}.nearby-heading{font-size:15px;margin-top:18px}

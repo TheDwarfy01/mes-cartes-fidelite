@@ -248,6 +248,40 @@ function checkHomeStatus(force = false) {
     Wallet.checkLatestVersion();
   }
 }
+// Session only: do not put location or store distances in profile backups.
+let nearbyMode=false, nearbyBusy=false, nearbyData=null, nearbyAt=0, nearbyMessage="";
+let redrawNearby=null;
+const nearbyKey=s=>norm(String(s||"")).replace(/[^a-z0-9]/g,"");
+function nearbyIndex(stores){
+  const ids=new Map(),names=new Map(),unidentified=new Map();
+  const put=(map,key,d)=>{if(key)map.set(key,Math.min(map.get(key)??Infinity,d));};
+  for(const item of stores){
+    const d=item.meters;
+    if(!Number.isFinite(d)||d<0||d>4000)continue;
+    const id=/^Q[0-9]+$/.test(item.id)?item.id:"";
+    const key=nearbyKey(item.brand||item.name);
+    put(ids,id,d);put(names,key,d);if(!id)put(unidentified,key,d);
+  }
+  return {ids,names,unidentified};
+}
+function nearbyDistance(card,index){
+  if(!index)return Infinity;
+  const brand=byId.get(card.brand);
+  const id=brand?.id||"";
+  const key=nearbyKey(brand?.name||card.name);
+  return /^Q[0-9]+$/.test(id)?Math.min(index.ids.get(id)??Infinity,index.unidentified.get(key)??Infinity):index.names.get(key)??Infinity;
+}
+function distanceText(m,accuracy){
+  if(accuracy>=500)return "≈ "+Math.max(1,Math.round(m/1000))+" km";
+  if(m<100)return "< 100 m";
+  return m<1000?"≈ "+Math.round(m/100)*100+" m":"≈ "+(m/1000).toFixed(1).replace(".",",")+" km";
+}
+function startNearby(){
+  if(nearbyBusy)return;
+  nearbyBusy=true;nearbyMessage="Recherche des magasins à proximité…";
+  redrawNearby?.();
+  Wallet.findNearby();
+}
 function home(refresh=true) {
   page("home", "Mes Cartes Fidélité");
   const p = profile(),
@@ -294,12 +328,33 @@ function home(refresh=true) {
   s.placeholder = giftMode ? "Rechercher une carte cadeau" : "Rechercher une carte";
   s.setAttribute("aria-label", s.placeholder);
   const list = el("div");
+  const proximity=el("section",undefined,"nearby-panel");
+  const near=button("",()=>{
+    if(nearbyMode){nearbyMode=false;draw();return;}
+    if(!nearbyData && !nearbyBusy && !confirm("Rechercher les magasins proches ? Une zone approximative est transmise au service cartographique Overpass (OpenStreetMap), sans tes cartes ni ton profil."))return;
+    nearbyMode=true;
+    if(!nearbyData||Date.now()-nearbyAt>300000)startNearby();
+    draw();
+  });
+  const refreshNear=button("Actualiser la position",startNearby);
+  const info=el("p",undefined,"money-hint");info.setAttribute("aria-live","polite");
+  const credit=button("© OpenStreetMap · données cartographiques",()=>Wallet.site("https://www.openstreetmap.org/copyright"),"nearby-credit");
+  proximity.append(near,refreshNear,info,credit);
   const fav = button("", () => {
     onlyFav = !onlyFav;
     draw();
   });
   function draw() {
     list.replaceChildren();
+    near.textContent=nearbyMode?"📍 À proximité · Activé":"📍 À proximité";
+    near.setAttribute("aria-pressed",String(nearbyMode));
+    refreshNear.hidden=!nearbyMode;refreshNear.disabled=nearbyBusy;
+    info.hidden=!nearbyMode;credit.hidden=!nearbyMode;
+    if(nearbyMode){
+      const count=p.cards.filter(c=>isGift(c)===giftMode&&Number.isFinite(nearbyDistance(c,nearbyData?.index))).length;
+      info.textContent=nearbyBusy?nearbyMessage:nearbyMessage||(nearbyData?count+" carte(s) avec magasin repéré à moins de 4 km · distances à vol d’oiseau"+(nearbyData.accuracy>=500?" · position approximative":""):"Aucun résultat disponible.");
+    }
+    const distance=c=>nearbyMode?nearbyDistance(c,nearbyData?.index):Infinity;
     fav.textContent = onlyFav ? "★ Favoris uniquement" : "☆ Toutes mes cartes";
     fav.setAttribute("aria-pressed", onlyFav);
     const cards = p.cards
@@ -308,17 +363,26 @@ function home(refresh=true) {
       )
       .sort(
         (a, b) =>
-          Number(b.fav) - Number(a.fav) || a.name.localeCompare(b.name, "fr"),
+          (distance(a)===distance(b)?0:distance(a)<distance(b)?-1:1) || Number(b.fav) - Number(a.fav) || a.name.localeCompare(b.name, "fr"),
       );
-    for (const c of cards)
-      list.append(
-        row(
+    let otherHeading=false;
+    for (const c of cards){
+      const d=distance(c);
+      if(nearbyMode&&nearbyData&&!Number.isFinite(d)&&!otherHeading){
+        otherHeading=true;list.append(el("h2","Autres cartes","nearby-heading"));
+      }
+      const item=row(
           c.name,
           byId.get(c.brand) || c,
           () => detail(c.id),
           isGift(c) ? giftLabel(c)+(c.expiry&&c.expiry<todayLocal()?" · Expiré":c.validFrom&&c.validFrom>todayLocal()?" · À venir":"") : c.fav ? "★" : "›",
-        ),
-      );
+        );
+      if(Number.isFinite(d)){
+        const label=el("small","📍 "+distanceText(d,nearbyData.accuracy),"nearby-distance");
+        item.querySelector("b").append(label);
+      }
+      list.append(item);
+    }
     if (!cards.length)
       list.append(
         el(
@@ -339,7 +403,8 @@ function home(refresh=true) {
     "fab",
   );
   plus.setAttribute("aria-label", giftMode?"Ajouter une carte cadeau":"Ajouter une carte");
-  main.append(s, field("Affichage", fav), list);
+  redrawNearby=()=>{if(screen==="home")draw();};
+  main.append(s, field("Affichage", fav), proximity, list);
   if (canEdit(p)) {
     const footer = document.querySelector("#home-actions");
     footer.append(plus);
@@ -744,6 +809,18 @@ function decodeProfile(data,preserveIds=false) {
   return p;
 }
 window.walletEvent = (type, a, b, c, d) => {
+  if(type==="nearby-result"){
+    nearbyBusy=false;
+    try{
+      const data=JSON.parse(a);
+      nearbyData={index:nearbyIndex(data.stores),accuracy:data.accuracy};
+      nearbyAt=Date.now();nearbyMessage="";
+    }catch{nearbyData=null;nearbyMessage="Résultat de recherche invalide.";}
+    redrawNearby?.();return;
+  }
+  if(type==="nearby-error"){
+    nearbyBusy=false;nearbyData=null;nearbyMessage=a;redrawNearby?.();return;
+  }
   if(type==="invitation-link"){
     invitationLinks.set(a,b);
     if(screen==="sharing" && profile().id===a){
