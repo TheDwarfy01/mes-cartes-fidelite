@@ -351,15 +351,16 @@ class MainActivity : ComponentActivity() {
         retryBackups()
         event("resume-check")
     }
+    internal fun isDriveFileLink(link: String): Boolean {
+        val u = Uri.parse(link)
+        return u.scheme == "https" && u.host == "drive.google.com" && u.userInfo == null &&
+            u.port in listOf(-1,443) && link.length <= 500 && !link.any { it.isWhitespace() } &&
+            (Regex("^/file/d/[A-Za-z0-9_-]+(?:/.*)?$").matches(u.path.orEmpty()) ||
+                (u.path == "/open" && Regex("^[A-Za-z0-9_-]+$").matches(u.getQueryParameter("id").orEmpty())))
+    }
     internal fun invitationIntent(profileName: String? = null, editable: Boolean = false, fileName: String? = null, driveLink: String = ""): Intent {
         val link = driveLink.trim()
-        if (link.isNotEmpty()) {
-            val u = Uri.parse(link)
-            require(u.scheme == "https" && u.host == "drive.google.com" && u.userInfo == null &&
-                u.port in listOf(-1,443) && link.length <= 500 &&
-                (Regex("^/file/d/[A-Za-z0-9_-]+(?:/.*)?$").matches(u.path.orEmpty()) ||
-                    (u.path == "/open" && !u.getQueryParameter("id").isNullOrBlank())))
-        }
+        require(link.isEmpty() || isDriveFileLink(link))
         val text = buildString {
             append("Je t’invite à utiliser Mes Cartes Fidélité, pour retrouver tes cartes, cadeaux et bons d’achat.\n\n")
             append("Découvrir l’application Android : https://thedwarfy01.github.io/mes-cartes-fidelite/\n")
@@ -380,6 +381,30 @@ class MainActivity : ComponentActivity() {
         }
     }
     inner class Bridge {
+        @JavascriptInterface fun openInvitationDrive() = runOnUiThread {
+            val uri = Uri.parse("https://drive.google.com/drive/my-drive")
+            val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+            runCatching { startActivity(Intent(intent).setPackage("com.google.android.apps.docs")) }
+                .recoverCatching { startActivity(intent) }
+                .onFailure { event("notice","Impossible d’ouvrir Google Drive.") }
+        }
+        @JavascriptInterface fun pasteInvitationLink(key: String) = runOnUiThread {
+            if (!prefs.contains("owner:$key")) return@runOnUiThread
+            val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val clip = clipboard.primaryClip
+            val value = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).text?.toString()?.trim().orEmpty() else ""
+            if (isDriveFileLink(value)) event("invitation-link",key,value)
+            else event("notice","Copie d’abord le lien du fichier partagé dans Google Drive.")
+        }
+        @JavascriptInterface fun openInvitationLink(link: String) = runOnUiThread {
+            val value = link.trim()
+            if (!isDriveFileLink(value)) {
+                event("notice","Sélectionne un lien valide vers un fichier Google Drive.")
+                return@runOnUiThread
+            }
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(value)).addCategory(Intent.CATEGORY_BROWSABLE)) }
+                .onFailure { event("notice","Impossible d’ouvrir le lien Drive.") }
+        }
         @JavascriptInterface fun shareInvitation(key: String, driveLink: String) = runOnUiThread {
             runCatching {
                 val intent = if (key.isBlank()) invitationIntent() else {
