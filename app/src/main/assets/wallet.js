@@ -272,7 +272,7 @@ function nearbyDistance(card,index){
   return /^Q[0-9]+$/.test(id)?Math.min(index.ids.get(id)??Infinity,index.unidentified.get(key)??Infinity):index.names.get(key)??Infinity;
 }
 function distanceText(m,accuracy){
-  if(accuracy>=500)return "≈ "+Math.max(1,Math.round(m/1000))+" km";
+  if(accuracy>=500)return m<1000?"≈ moins de 1 km":"≈ "+Math.round(m/1000)+" km";
   if(m<100)return "< 100 m";
   return m<1000?"≈ "+Math.round(m/100)*100+" m":"≈ "+(m/1000).toFixed(1).replace(".",",")+" km";
 }
@@ -331,7 +331,6 @@ function home(refresh=true) {
   const proximity=el("section",undefined,"nearby-panel");
   const near=button("",()=>{
     if(nearbyMode){nearbyMode=false;draw();return;}
-    if(!nearbyData && !nearbyBusy && !confirm("Rechercher les magasins proches ? Une zone approximative est transmise au service cartographique Overpass (OpenStreetMap), sans tes cartes ni ton profil."))return;
     nearbyMode=true;
     if(!nearbyData||Date.now()-nearbyAt>300000)startNearby();
     draw();
@@ -339,7 +338,8 @@ function home(refresh=true) {
   const refreshNear=button("Actualiser la position",startNearby);
   const info=el("p",undefined,"money-hint");info.setAttribute("aria-live","polite");
   const credit=button("© OpenStreetMap · données cartographiques",()=>Wallet.site("https://www.openstreetmap.org/copyright"),"nearby-credit");
-  proximity.append(near,refreshNear,info,credit);
+  const disclosure=el("p","La recherche envoie une zone approximative à Overpass (OpenStreetMap), jamais tes cartes ni ton profil.","money-hint");
+  proximity.append(near,refreshNear,disclosure,info,credit);
   const fav = button("", () => {
     onlyFav = !onlyFav;
     draw();
@@ -349,7 +349,7 @@ function home(refresh=true) {
     near.textContent=nearbyMode?"📍 À proximité · Activé":"📍 À proximité";
     near.setAttribute("aria-pressed",String(nearbyMode));
     refreshNear.hidden=!nearbyMode;refreshNear.disabled=nearbyBusy;
-    info.hidden=!nearbyMode;credit.hidden=!nearbyMode;
+    disclosure.hidden=nearbyMode;info.hidden=!nearbyMode;credit.hidden=!nearbyMode;
     if(nearbyMode){
       const count=p.cards.filter(c=>isGift(c)===giftMode&&Number.isFinite(nearbyDistance(c,nearbyData?.index))).length;
       info.textContent=nearbyBusy?nearbyMessage:nearbyMessage||(nearbyData?count+" carte(s) avec magasin repéré à moins de 4 km · distances à vol d’oiseau"+(nearbyData.accuracy>=500?" · position approximative":""):"Aucun résultat disponible.");
