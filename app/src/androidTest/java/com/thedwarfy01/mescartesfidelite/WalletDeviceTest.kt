@@ -91,6 +91,24 @@ class WalletDeviceTest {
             js(scenario, "state.theme='system';applyTheme();save()")
         }
     }
+    @Test fun invitationContainsInstallLinkAndNoFileAttachment() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            js(scenario,"shareSettings()")
+            assertEquals("true",js(scenario,"[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Inviter un proche'))"))
+            scenario.onActivity { activity ->
+                val intent = activity.invitationIntent("Profil test",true,"profil.json","https://drive.google.com/file/d/test123/view")
+                assertEquals(android.content.Intent.ACTION_SEND,intent.action)
+                assertEquals("text/plain",intent.type)
+                val message=intent.getStringExtra(android.content.Intent.EXTRA_TEXT).orEmpty()
+                assertTrue(message.contains("/releases/latest/download/Cartes-Fidelite-Famille-test.apk"))
+                assertTrue(message.contains("lecture et modification") && message.contains("profil.json"))
+                assertTrue(message.contains("https://drive.google.com/file/d/test123/view"))
+                assertFalse(intent.hasExtra(android.content.Intent.EXTRA_STREAM))
+                assertTrue(runCatching { activity.invitationIntent("Profil test",false,null,"https://example.com/fake") }.isFailure)
+            }
+        }
+    }
     @Test fun vouchersRoundTripWithPercentageDatesAndUsage() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

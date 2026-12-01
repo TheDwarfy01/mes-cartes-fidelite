@@ -600,7 +600,8 @@ function shareSettings(){
   const p=profile();
   main.append(el("h1","Partager ou recevoir un profil"),
     el("p","Choisis un fichier JSON dans votre dossier Google Drive commun. Chaque profil reste distinct. Les codes, bons et commentaires sont visibles par les personnes autorisées."),
-    button("Ouvrir le profil d’une autre personne",()=>Wallet.linkProfile(),"primary"));
+    button("Ouvrir le profil d’une autre personne",()=>Wallet.linkProfile(),"primary"),
+    button("Partager l’application / Inviter un proche",()=>Wallet.shareInvitation("","")));
   if(p.link){
     main.append(el("h2",p.name),el("p",canEdit(p)?"Lecture et modification autorisées":"Lecture seule"),
       button("Actualiser ce profil",()=>Wallet.refreshFamily(p.link)),
@@ -610,6 +611,15 @@ function shareSettings(){
     main.append(el("h2","Partager mon profil : "+p.name),field("Droits dans l’application",rights),
       el("p","Dans Google Drive, donne les mêmes droits au fichier : lecteur ou éditeur. Un fichier partagé en lecture seule dans Drive ne peut pas être modifié dans l’application."),
       button(Wallet.hasSharedFile(p.id)?"Enregistrer les droits et synchroniser":"Créer le fichier de partage dans Drive",()=>Wallet.publishFamily(p.id,backupData(p),rights.value==="write"),"primary"));
+    if(Wallet.hasSharedFile(p.id)){
+      const link=input("","url");link.placeholder="https://drive.google.com/…";link.maxLength=500;
+      const invitation=el("section",undefined,"invitation-panel");
+      invitation.append(el("h2","Inviter un proche à mon profil"),
+        el("p","Dans Google Drive, partage d’abord le fichier avec ton proche en tant que lecteur ou éditeur. Tu peux ensuite copier son lien Drive ici (facultatif). L’invitation ne donne pas de droits supplémentaires."),
+        field("Lien de partage Drive (facultatif)",link),
+        button("Envoyer l’invitation au profil",()=>Wallet.shareInvitation(p.id,link.value.trim()),"primary"));
+      main.append(invitation);
+    }else main.append(el("p","Crée d’abord le fichier partagé pour envoyer une invitation à ce profil.","money-hint"));
   }
   main.append(el("p","Les changements sont synchronisés lorsque le fichier est accessible. En cas de modifications concurrentes, aucune copie n’est écrasée automatiquement.","money-hint"));
 }
@@ -683,6 +693,7 @@ function prefs() {
     button("Importer un profil", () => Wallet.importProfile()),
     el("h2","Partage des profils"),
     button("Partager mon profil / accéder aux profils reçus",shareSettings),
+    button("Partager l’application",()=>Wallet.shareInvitation("","")),
     el("h2", "Bibliothèque intégrée"),
     el(
       "p",

@@ -351,7 +351,51 @@ class MainActivity : ComponentActivity() {
         retryBackups()
         event("resume-check")
     }
+    internal fun invitationIntent(profileName: String? = null, editable: Boolean = false, fileName: String? = null, driveLink: String = ""): Intent {
+        val link = driveLink.trim()
+        if (link.isNotEmpty()) {
+            val u = Uri.parse(link)
+            require(u.scheme == "https" && u.host == "drive.google.com" && u.userInfo == null &&
+                u.port in listOf(-1,443) && link.length <= 500 &&
+                (Regex("^/file/d/[A-Za-z0-9_-]+(?:/.*)?$").matches(u.path.orEmpty()) ||
+                    (u.path == "/open" && !u.getQueryParameter("id").isNullOrBlank())))
+        }
+        val text = buildString {
+            append("Je t’invite à utiliser Mes Cartes Fidélité, pour retrouver tes cartes, cadeaux et bons d’achat.\n\n")
+            append("Découvrir l’application Android : https://thedwarfy01.github.io/mes-cartes-fidelite/\n")
+            append("Télécharger le dernier APK : https://github.com/TheDwarfy01/mes-cartes-fidelite/releases/latest/download/Cartes-Fidelite-Famille-test.apk")
+            if (profileName != null) {
+                append("\n\nProfil partagé : ").append(profileName.take(100))
+                append("\nMode prévu : ").append(if (editable) "lecture et modification" else "lecture seule")
+                if (!fileName.isNullOrBlank()) append("\nFichier à sélectionner : ").append(fileName.take(180))
+                if (link.isNotEmpty()) append("\nLien vers le fichier Drive : ").append(link)
+                append("\nDans l’application, ouvre Partage, puis Ouvrir le profil d’une autre personne, et sélectionne le fichier JSON dans Google Drive.")
+                append("\nLes droits effectifs dépendent de l’accès accordé dans Google Drive ; ce message ne donne pas d’autorisation.")
+            }
+        }
+        return Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Invitation – Mes Cartes Fidélité")
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+    }
     inner class Bridge {
+        @JavascriptInterface fun shareInvitation(key: String, driveLink: String) = runOnUiThread {
+            runCatching {
+                val intent = if (key.isBlank()) invitationIntent() else {
+                    val raw = checkNotNull(prefs.getString("owner:$key",null))
+                    val profile = JSONObject(checkNotNull(snapshot(key)))
+                    val name = profile.getString("name")
+                    val display = runCatching {
+                        contentResolver.query(Uri.parse(raw), arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                            if (it.moveToFirst()) it.getString(0) else null
+                        }
+                    }.getOrNull()
+                    invitationIntent(name,prefs.getBoolean("share-edit:$key",false),display,driveLink)
+                }
+                startActivity(Intent.createChooser(intent,"Envoyer l’invitation"))
+            }.onFailure { event("notice","Invitation impossible : vérifie le lien Drive ou crée d’abord le fichier partagé.") }
+        }
         @JavascriptInterface fun checkDrive(key: String, linked: String) = checkDriveStatus(key, linked)
         @JavascriptInterface fun checkLatestVersion() = checkRelease()
         @JavascriptInterface fun configureBackup(key: String, data: String) = runOnUiThread {
