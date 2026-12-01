@@ -97,6 +97,12 @@ class WalletDeviceTest {
             js(scenario,"shareSettings()")
             assertEquals("true",js(scenario,"[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Inviter un proche'))"))
             scenario.onActivity { activity ->
+                assertTrue(activity.isDriveFileLink("https://drive.google.com/file/d/test123/view?usp=sharing"))
+                assertTrue(activity.isDriveFileLink("https://drive.google.com/open?id=test123"))
+                assertFalse(activity.isDriveFileLink("https://drive.google.com/drive/folders/test123"))
+                assertFalse(activity.isDriveFileLink("https://drive.google.com.example.org/file/d/test123/view"))
+                assertFalse(activity.isDriveFileLink("https://drive.google.com/open?id=bad%20id"))
+                assertFalse(activity.isDriveFileLink("not a link"))
                 val intent = activity.invitationIntent("Profil test",true,"profil.json","https://drive.google.com/file/d/test123/view")
                 assertEquals(android.content.Intent.ACTION_SEND,intent.action)
                 assertEquals("text/plain",intent.type)
