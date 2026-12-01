@@ -91,6 +91,17 @@ class WalletDeviceTest {
             js(scenario, "state.theme='system';applyTheme();save()")
         }
     }
+    @Test fun vouchersRoundTripWithPercentageDatesAndUsage() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            js(scenario,"document.querySelector('#gift-tab').click();edit({kind:'voucher',brand:'',name:'Bon 30%',value:'',format:'CODE_128',note:'',fav:false,unit:'percent',amount:3000,validFrom:'2029-01-01',expiry:'2030-12-31',used:false});document.querySelector('.primary').click()")
+            assertEquals("true",js(scenario,"profile().cards.some(c=>c.kind==='voucher'&&c.unit==='percent'&&c.amount===3000&&c.validFrom==='2029-01-01'&&c.expiry==='2030-12-31')"))
+            js(scenario,"[...document.querySelectorAll('button')].find(b=>b.textContent==='Marquer utilisé').click()")
+            assertEquals("true",js(scenario,"decodeProfile(JSON.parse(backupData(profile()))).cards.some(c=>c.kind==='voucher'&&c.used===true)"))
+            js(scenario,"home();shareSettings()")
+            assertEquals("true",js(scenario,"[...document.querySelectorAll('option')].some(o=>o.textContent==='Lecture et modification')"))
+        }
+    }
     @Test fun giftCardsAndFullBackupRoundTrip() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

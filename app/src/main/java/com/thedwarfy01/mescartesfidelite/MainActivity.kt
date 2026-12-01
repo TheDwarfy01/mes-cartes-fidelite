@@ -72,22 +72,81 @@ class MainActivity : ComponentActivity() {
             runCatching {
                 if (owner != null) contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 writeProfile(uri, text)
-                if (owner != null) prefs.edit().putString("owner:$owner", uri.toString()).putString("hash:$owner",digest(text)).apply()
+                if (owner != null) {
+                    check(digest(readProfile(uri))==digest(text))
+                    val local = JSONObject(text).apply { remove("sharingEditable") }.toString()
+                    prefs.edit().putString("owner:$owner", uri.toString()).putString("hash:$owner",digest(text))
+                        .putString("sync-remote:owner:$owner",digest(text)).putString("sync-local:owner:$owner",digest(local)).apply()
+                }
             }.onSuccess { event("notice", if (owner == null) "Profil exporté" else "Fichier familial créé. Partage-le avec tes proches depuis Drive.") }
              .onFailure { event("notice", "Impossible d’enregistrer le profil dans ce dossier.") }
         }
     }
-    private fun snapshot(key: String): String? = runCatching {
+    private fun snapshot(key: String, includeLinked: Boolean = false): String? = runCatching {
         val data = JSONObject(prefs.getString("data", "{}") ?: "{}")
         val profiles = data.getJSONArray("profiles")
         for (i in 0 until profiles.length()) {
             val p = profiles.getJSONObject(i)
-            if (p.optString("id") == key && !p.has("link"))
+            if (p.optString("id") == key && (includeLinked || !p.has("link")))
                 return@runCatching JSONObject().put("version", 1).put("name", p.getString("name"))
                     .put("cards", p.getJSONArray("cards")).toString()
         }
         null
     }.getOrNull()
+    private fun linkedKey(key: String): String = runCatching {
+        val profiles = JSONObject(prefs.getString("data","{}") ?: "{}").getJSONArray("profiles")
+        (0 until profiles.length()).map { profiles.getJSONObject(it) }.first { it.optString("id")==key }.optString("link")
+    }.getOrDefault("")
+    private fun writeGrant(uri: Uri): Boolean =
+        contentResolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }
+    private fun remotePolicy(text: String): Boolean = JSONObject(text).optBoolean("sharingEditable",false)
+    private fun sharedFile(text: String, editable: Boolean): String =
+        JSONObject(text).put("sharingEditable",editable).toString()
+    private fun sharedStatus(key: String, link: String): String {
+        val owner = link.isBlank()
+        val raw = prefs.getString(if (owner) "owner:$key" else "reader:$link",null)
+            ?: return status("neutral","Partage · Non configuré")
+        return runCatching {
+            val uri = Uri.parse(raw)
+            val local = checkNotNull(snapshot(key,true))
+            val remote = readProfile(uri)
+            val remoteHash = digest(remote)
+            val localHash = digest(local)
+            val namespace = if(owner) "owner:$key" else "reader:$link"
+            val oldRemote = prefs.getString("sync-remote:$namespace",if(owner)prefs.getString("hash:$key",null) else null)
+            val oldLocal = prefs.getString("sync-local:$namespace",null)
+            val editable = if(owner)prefs.getBoolean("share-edit:$key",false) else remotePolicy(remote)
+            val label = if(owner) "Partage" else "Drive · Profil partagé"
+            if(oldRemote==null || oldLocal==null) {
+                // Older shared files require an explicit reload if their contents differ.
+                val r = JSONObject(remote)
+                val l = JSONObject(local)
+                if(r.optString("name")!=l.optString("name")||r.getJSONArray("cards").toString()!=l.getJSONArray("cards").toString()) {
+                    if(oldRemote!=null && remoteHash==oldRemote && owner) {
+                        check(writeGrant(uri));val next=sharedFile(local,editable)
+                        check(digest(readProfile(uri))==remoteHash);writeProfile(uri,next);check(digest(readProfile(uri))==digest(next))
+                        prefs.edit().putString("sync-remote:$namespace",digest(next)).putString("sync-local:$namespace",localHash).apply()
+                        return@runCatching status("ok","$label · Synchronisé")
+                    }
+                    return@runCatching status("error","$label · Ancienne liaison à vérifier (copie conservée)")
+                }
+                prefs.edit().putString("sync-remote:$namespace",remoteHash).putString("sync-local:$namespace",localHash).apply()
+            } else if(remoteHash!=oldRemote) {
+                if(localHash!=oldLocal) return@runCatching status("error","$label · Conflit : deux copies modifiées")
+                event("shared-remote",key,remote,local,link)
+                return@runCatching status("neutral","$label · Actualisation")
+            }
+            if((oldLocal!=null && localHash!=oldLocal) || (owner && remotePolicy(remote)!=editable)){
+                if(!writeGrant(uri)||(!owner&&!remotePolicy(remote)))return@runCatching status("error","$label · Écriture refusée, copie locale conservée")
+                val next=sharedFile(local,editable)
+                check(digest(readProfile(uri))==remoteHash)
+                writeProfile(uri,next)
+                check(digest(readProfile(uri))==digest(next))
+                prefs.edit().putString("sync-remote:$namespace",digest(next)).putString("sync-local:$namespace",localHash).apply()
+            }
+            status("ok",if(owner)"Partage · Synchronisé" else if(editable&&writeGrant(uri))"Drive · Profil modifiable" else "Drive · Lecture seule")
+        }.getOrElse { status("error","Partage · Non vérifiable, copie locale conservée") }
+    }
     private fun backupStatus(key: String): String {
         if (prefs.getString("backup:$key", null) == null) return "Non configurée"
         return prefs.getString("backup-status:$key", "Sauvegarde à vérifier") ?: "Sauvegarde à vérifier"
@@ -113,8 +172,14 @@ class MainActivity : ComponentActivity() {
     private fun status(kind: String, text: String) = JSONObject().put("kind", kind).put("text", text).toString()
     private fun checkDriveStatus(key: String, linked: String) {
         io.execute {
-            val raw = prefs.getString(if (linked.isBlank()) "backup:$key" else "reader:$linked", null)
+            if(linked.isNotBlank()){
+                event("drive-check",key,sharedStatus(key,linked))
+                return@execute
+            }
+            val shared = if(prefs.contains("owner:$key")) sharedStatus(key,"") else null
+            val raw = prefs.getString("backup:$key", null)
             if (raw == null) {
+                if(shared!=null){event("drive-check",key,shared);return@execute}
                 event("drive-check", key, status("neutral", "Drive · Non configuré"))
                 return@execute
             }
@@ -139,7 +204,7 @@ class MainActivity : ComponentActivity() {
                     } else status("ok", "$label · Copie vérifiée")
                 }
             }.getOrElse { status("error", "Drive · Non vérifiable") }
-            event("drive-check", key, result)
+            event("drive-check", key, if(shared!=null && JSONObject(shared).optString("kind")=="error") shared else result)
         }
     }
     @Suppress("DEPRECATION")
@@ -181,6 +246,11 @@ class MainActivity : ComponentActivity() {
     }
     private fun retryBackups() = io.execute {
         prefs.all.keys.filter { it.startsWith("backup:") }.forEach { backupNow(it.removePrefix("backup:")) }
+        val profiles = runCatching { JSONObject(prefs.getString("data","{}") ?: "{}").getJSONArray("profiles") }.getOrNull()
+        if(profiles!=null)for(i in 0 until profiles.length()){
+            val p=profiles.getJSONObject(i);val key=p.optString("id");val link=p.optString("link")
+            if(link.isNotBlank()||prefs.contains("owner:$key"))event("drive-check",key,sharedStatus(key,link))
+        }
     }
     private val backup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val key = prefs.getString("backup-pending", null)
@@ -205,7 +275,8 @@ class MainActivity : ComponentActivity() {
             runCatching {
                 val text = readProfile(uri)
                 if (linked) {
-                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+                        .getOrElse { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                     val key = java.util.UUID.nameUUIDFromBytes(uri.toString().toByteArray()).toString()
                     prefs.edit().putString("reader:$key",uri.toString()).apply()
                     event("linked",text,key)
@@ -327,26 +398,47 @@ class MainActivity : ComponentActivity() {
             prefs.edit().putBoolean("openShared",true).apply()
             import.launch(shareTypes)
         }
-        @JavascriptInterface fun refreshFamily(key: String) {
-            val uri = prefs.getString("reader:$key",null) ?: return
+        @JavascriptInterface fun canEditShared(link: String): Boolean =
+            prefs.getString("reader:$link",null)?.let { writeGrant(Uri.parse(it)) } ?: false
+        @JavascriptInterface fun sharedPolicy(key: String): Boolean = prefs.getBoolean("share-edit:$key",false)
+        @JavascriptInterface fun hasSharedFile(key: String): Boolean = prefs.contains("owner:$key")
+        @JavascriptInterface fun acceptNewShared(key: String, link: String, remote: String, data: String): Boolean {
+            if(!prefs.contains("reader:$link"))return false
+            if(!prefs.edit().putString("data",data).commit())return false
+            val local=snapshot(key,true) ?: return false
+            return prefs.edit().putString("sync-remote:reader:$link",digest(remote))
+                .putString("sync-local:reader:$link",digest(local)).commit()
+        }
+        @JavascriptInterface fun acceptShared(key: String, remote: String, expected: String, data: String): Boolean {
+            if(snapshot(key,true)!=expected)return false
+            val link=linkedKey(key)
+            val namespace=if(link.isBlank())"owner:$key" else "reader:$link"
+            if(!prefs.edit().putString("data",data).commit())return false
+            val local=snapshot(key,true) ?: return false
+            return prefs.edit().putString("sync-remote:$namespace",digest(remote))
+                .putString("sync-local:$namespace",digest(local)).commit()
+        }
+        @JavascriptInterface fun refreshFamily(link: String) {
             io.execute {
-                runCatching { readProfile(Uri.parse(uri)) }.onSuccess { event("linked",it,key) }
-                    .onFailure { event("notice","Profil partagé indisponible. La dernière copie reste accessible.") }
+                val profiles=runCatching { JSONObject(prefs.getString("data","{}") ?: "{}").getJSONArray("profiles") }.getOrNull() ?: return@execute
+                for(i in 0 until profiles.length()){
+                    val p=profiles.getJSONObject(i)
+                    if(p.optString("link")==link){
+                        val key=p.getString("id");val result=sharedStatus(key,link)
+                        event("drive-check",key,result);event("notice",JSONObject(result).optString("text"));break
+                    }
+                }
             }
         }
-        @JavascriptInterface fun publishFamily(key: String, data: String) = runOnUiThread {
-            val raw = prefs.getString("owner:$key",null)
-            if (raw == null) {
-                prefs.edit().putString("pending",data).putString("pendingOwner",key).apply()
-                export.launch("famille-fidelite.json")
-            } else io.execute {
-                val uri = Uri.parse(raw)
-                runCatching {
-                    check(digest(readProfile(uri)) == prefs.getString("hash:$key",null))
-                    writeProfile(uri,data)
-                    prefs.edit().putString("hash:$key",digest(data)).apply()
-                }.onSuccess { event("notice","Profil familial mis à jour") }
-                 .onFailure { event("notice","Mise à jour impossible. Vérifie le fichier partagé et ses autorisations.") }
+        @JavascriptInterface fun publishFamily(key: String, data: String, editable: Boolean) = runOnUiThread {
+            val local=snapshot(key) ?: return@runOnUiThread
+            prefs.edit().putBoolean("share-edit:$key",editable).apply()
+            if(!prefs.contains("owner:$key")){
+                prefs.edit().putString("pending",sharedFile(local,editable)).putString("pendingOwner",key).apply()
+                export.launch("profil-partage-fidelite.json")
+            }else io.execute {
+                val result=sharedStatus(key,"")
+                event("drive-check",key,result);event("notice",JSONObject(result).optString("text"))
             }
         }
         @JavascriptInterface fun site(url: String) = runOnUiThread {

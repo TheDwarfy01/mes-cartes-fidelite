@@ -128,7 +128,12 @@ function row(name, b, fn, end = "›") {
   r.append(logo(b), el("b", name), el("span", end));
   return r;
 }
-const isGift = c => c.kind === "gift";
+const isVoucher = c => c.kind === "voucher";
+const isGift = c => c.kind === "gift" || isVoucher(c);
+const canEdit = p => !p.link || (p.sharedEditable===true && Wallet.canEditShared(p.link));
+const voucherLabel = c => c.unit==="percent" ? (c.amount/100).toLocaleString("fr-FR")+" %" : money(c.amount);
+const giftLabel = c => isVoucher(c) ? (c.used?"Utilisé":voucherLabel(c)) : money(c.balanceCents);
+const usable = c => !c.used && (!c.expiry||c.expiry>=todayLocal()) && (!c.validFrom||c.validFrom<=todayLocal());
 const money = n => (n/100).toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
 const validCents = n => Number.isSafeInteger(n) && n>=0 && n<=100000000;
 function parseMoney(s) {
@@ -149,6 +154,12 @@ function todayLocal() {
 }
 function giftFields(c) {
   if(!isGift(c)) return {};
+  if(isVoucher(c)){
+    if(!["eur","percent"].includes(c.unit)||!validCents(c.amount)||c.amount===0||
+       (c.unit==="percent"&&c.amount>10000)||!validDate(c.expiry)||
+       !validDate(c.validFrom||"")||(c.validFrom&&c.expiry&&c.validFrom>c.expiry))throw Error("Bon invalide");
+    return {kind:"voucher",unit:c.unit,amount:c.amount,validFrom:c.validFrom||"",expiry:c.expiry,used:c.used===true};
+  }
   if(!validCents(c.initialCents)||!validCents(c.balanceCents)||!validDate(c.expiry)) throw Error("Carte cadeau invalide");
   return {kind:"gift",initialCents:c.initialCents,balanceCents:c.balanceCents,expiry:c.expiry};
 }
@@ -237,17 +248,23 @@ function checkHomeStatus(force = false) {
     Wallet.checkLatestVersion();
   }
 }
-function home() {
+function home(refresh=true) {
   page("home", "Mes Cartes Fidélité");
   const p = profile(),
     hero = el("section", undefined, "hero");
   const gifts=p.cards.filter(isGift), loyalty=p.cards.length-gifts.length;
   hero.append(
     el("small", p.name),
-    el("h1", giftMode ? "Cartes cadeaux" : "Mes cartes"),
-    el("span", giftMode ? money(gifts.filter(c=>!c.expiry||c.expiry>=todayLocal()).reduce((s,c)=>s+c.balanceCents,0))+" de solde enregistré" : loyalty+" carte"+(loyalty===1?"":"s")),
+    el("h1", giftMode ? "Cadeaux & bons" : "Mes cartes"),
+    el("span", giftMode ? money(gifts.filter(usable).reduce((s,c)=>s+(isVoucher(c)?(c.unit==="eur"?c.amount:0):c.balanceCents),0))+" de valeur disponible (hors %)" : loyalty+" carte"+(loyalty===1?"":"s")),
   );
   main.append(hero);
+  const profileBar=el("section",undefined,"profile-switch");
+  const chooser=select(state.profiles.map(x=>[x.id,x.name+(x.link?" · "+(canEdit(x)?"Partagé, modifiable":"Partagé, lecture seule"):" · Personnel")]),p.id);
+  chooser.setAttribute("aria-label","Profil actif");
+  chooser.onchange=()=>{state.active=chooser.value;onlyFav=false;save();home()};
+  profileBar.append(chooser,button("Partage",shareSettings));
+  main.append(profileBar);
   const status = el("div", undefined, "home-status");
   const drive = button("", () => {
     const p = profile();
@@ -266,10 +283,10 @@ function home() {
   status.append(drive,version);
   main.append(status, el("small", "Version installée : " + Wallet.installedVersion(), "installed-version"));
   paintStatus();
-  checkHomeStatus();
+  if(refresh)checkHomeStatus();
   const tabs=el("nav",undefined,"wallet-tabs");
   const l=button("Fidélité · "+loyalty,()=>{giftMode=false;onlyFav=false;home()});
-  const g=button("Cartes cadeaux · "+gifts.length,()=>{giftMode=true;onlyFav=false;home()});
+  const g=button("Cadeaux & bons · "+gifts.length,()=>{giftMode=true;onlyFav=false;home()});
   l.id="loyalty-tab";g.id="gift-tab";
   l.setAttribute("aria-pressed",String(!giftMode));g.setAttribute("aria-pressed",String(giftMode));
   tabs.append(l,g);main.append(tabs);
@@ -299,7 +316,7 @@ function home() {
           c.name,
           byId.get(c.brand) || c,
           () => detail(c.id),
-          isGift(c) ? money(c.balanceCents)+(c.expiry&&c.expiry<todayLocal()?" · Expirée":"") : c.fav ? "★" : "›",
+          isGift(c) ? giftLabel(c)+(c.expiry&&c.expiry<todayLocal()?" · Expiré":c.validFrom&&c.validFrom>todayLocal()?" · À venir":"") : c.fav ? "★" : "›",
         ),
       );
     if (!cards.length)
@@ -308,7 +325,7 @@ function home() {
           "p",
           p.cards.some(c=>isGift(c)===giftMode)
             ? "Aucune carte pour cette recherche."
-            : giftMode ? "Appuie sur + pour enregistrer ta première carte cadeau." : "Appuie sur + pour choisir une enseigne et enregistrer ta première carte.",
+            : giftMode ? "Appuie sur + pour enregistrer une carte cadeau ou un bon d’achat." : "Appuie sur + pour choisir une enseigne et enregistrer ta première carte.",
         ),
       );
   }
@@ -317,18 +334,28 @@ function home() {
     "+",
     () => {
       query = "";
-      picker();
+      if(giftMode)giftType();else picker();
     },
     "fab",
   );
   plus.setAttribute("aria-label", giftMode?"Ajouter une carte cadeau":"Ajouter une carte");
   main.append(s, field("Affichage", fav), list);
-  if (!p.link) {
+  if (canEdit(p)) {
     const footer = document.querySelector("#home-actions");
     footer.append(plus);
     footer.hidden = false;
   }
   draw();
+}
+let giftKind="gift";
+function giftType(){
+  page("gift-type","Ajouter un avantage");
+  main.append(el("h1","Que veux-tu ajouter ?"),
+    button("Carte cadeau · solde en euros",()=>{giftKind="gift";picker()},"row"),
+    button("Bon d’achat / réduction · € ou %",()=>{giftKind="voucher";picker()},"row"));
+}
+function newGift(){
+  return !giftMode?{}:giftKind==="voucher"?{kind:"voucher",unit:"eur",amount:0,validFrom:"",expiry:"",used:false}:{kind:"gift",initialCents:0,balanceCents:0,expiry:""};
 }
 function picker() {
   page("picker", giftMode?"Ajouter une carte cadeau":"Ajouter une carte");
@@ -364,7 +391,7 @@ function picker() {
     count,
     button("Autre enseigne", () =>
       edit({
-        ...(giftMode?{kind:"gift",initialCents:0,balanceCents:0,expiry:""}:{}),
+        ...newGift(),
         brand: "",
         name: "",
         value: "",
@@ -389,7 +416,7 @@ function picker() {
       list.append(
         row(b.name, b, () =>
           edit({
-            ...(giftMode?{kind:"gift",initialCents:0,balanceCents:0,expiry:""}:{}),
+            ...newGift(),
             brand: b.id,
             name: b.name,
             value: "",
@@ -416,10 +443,10 @@ function picker() {
   draw();
 }
 function edit(c) {
-  if(profile().link)return home();
+  if(!canEdit(profile()))return home();
   draft = { ...c };
-  const gift=isGift(c);
-  page("edit",gift?(c.id?"Modifier la carte cadeau":"Nouvelle carte cadeau"):c.id?"Modifier la carte":"Nouvelle carte");
+  const gift=isGift(c),voucher=isVoucher(c);
+  page("edit",voucher?(c.id?"Modifier le bon d’achat":"Nouveau bon d’achat"):gift?(c.id?"Modifier la carte cadeau":"Nouvelle carte cadeau"):c.id?"Modifier la carte":"Nouvelle carte");
   const name = input(c.name),
     v = input(c.value),
     f = select(
@@ -427,9 +454,13 @@ function edit(c) {
       c.format,
     ),
     n = el("textarea");
-  const initial=input(c.giftForm?.initial ?? (gift&&(c.id||c.initialCents)?(c.initialCents/100).toFixed(2):""));
-  const balance=input(c.giftForm?.balance ?? (gift&&(c.id||c.initialCents||c.balanceCents)?(c.balanceCents/100).toFixed(2):""));
+  const initial=input(c.giftForm?.initial ?? (!voucher&&gift&&(c.id||c.initialCents)?(c.initialCents/100).toFixed(2):""));
+  const balance=input(c.giftForm?.balance ?? (!voucher&&gift&&(c.id||c.initialCents||c.balanceCents)?(c.balanceCents/100).toFixed(2):""));
   const expiry=input(c.giftForm?.expiry ?? c.expiry ?? "", "date");
+  const unit=select([["eur","Montant en euros (€)"],["percent","Réduction (%)"]],c.giftForm?.unit||c.unit||"eur");
+  const amount=input(c.giftForm?.amount??(voucher&&c.amount?(c.amount/100).toFixed(2):""));
+  amount.inputMode="decimal";amount.placeholder="Ex. 10 ou 30";
+  const validFrom=input(c.giftForm?.validFrom??c.validFrom??"","date");
   initial.inputMode=balance.inputMode="decimal";
   initial.placeholder="Ex. 50,00";balance.placeholder="Montant initial si vide";
   n.rows = 3;
@@ -444,13 +475,13 @@ function edit(c) {
       format: f.value,
       note: n.value,
     });
-    if(gift)draft.giftForm={initial:initial.value,balance:balance.value,expiry:expiry.value};
+    if(gift)draft.giftForm={initial:initial.value,balance:balance.value,expiry:expiry.value,unit:unit.value,amount:amount.value,validFrom:validFrom.value};
   }
-  for (const i of [name,v,f,n,initial,balance,expiry]) i.oninput=sync;
+  for (const i of [name,v,f,n,initial,balance,expiry,unit,amount,validFrom]) i.oninput=sync;
   main.append(
     el("h1", c.name || "Carte personnalisée"),
     field("Enseigne", name),
-    ...(gift?[field("Montant initial (€)",initial),field("Solde restant (€)",balance),field("Date de validité (facultative)",expiry),el("p","Solde renseigné manuellement, sans connexion au magasin.","money-hint")]:[]),
+    ...(voucher?[field("Type d’avantage",unit),field("Valeur (€ ou % selon le type)",amount),field("Utilisable à partir du (facultatif)",validFrom),field("À utiliser avant le / inclus (facultatif)",expiry)]:gift?[field("Montant initial (€)",initial),field("Solde restant (€)",balance),field("Date de validité (facultative)",expiry),el("p","Solde renseigné manuellement, sans connexion au magasin.","money-hint")]:[]),
     button("Scanner le code", () => {
       sync();
       Wallet.scanCode();
@@ -465,7 +496,15 @@ function edit(c) {
         if(!draft.name.trim()||((!gift||draft.value.trim())&&!Wallet.barcode(draft.value,draft.format))){
           notice("Vérifie le nom, le numéro et le format du code.");return;
         }
-        if(gift){
+        if(!canEdit(profile())){notice("Ce profil est en lecture seule.");return;}
+        if(voucher){
+          const n=parseMoney(amount.value);
+          if(n===null||n===0||(unit.value==="percent"&&n>10000)||!validDate(expiry.value)||!validDate(validFrom.value)||(validFrom.value&&expiry.value&&validFrom.value>expiry.value)){
+            notice("Vérifie la valeur et les dates du bon.");return;
+          }
+          Object.assign(draft,{unit:unit.value,amount:n,validFrom:validFrom.value,expiry:expiry.value,used:!!draft.used});
+          delete draft.giftForm;
+        }else if(gift){
           const start=parseMoney(initial.value),left=balance.value.trim()?parseMoney(balance.value):start;
           if(start===null||left===null||!validDate(expiry.value)){notice("Indique des montants et une date valides.");return;}
           Object.assign(draft,{initialCents:start,balanceCents:left,expiry:expiry.value});
@@ -491,14 +530,20 @@ function detail(id) {
   if (!c) return home();
   const b = byId.get(c.brand);
   giftMode=isGift(c);
-  page("card",giftMode?"Ma carte cadeau":"Ma carte");
+  page("card",isVoucher(c)?"Mon bon d’achat":giftMode?"Ma carte cadeau":"Ma carte");
   main.append(logo(b||c),el("h1",c.name));
   if(giftMode){
     const amounts=el("section",undefined,"gift-balance");
-    amounts.append(el("small","Solde restant"),el("h2",money(c.balanceCents)),el("p","Montant initial : "+money(c.initialCents)));
+    if(isVoucher(c)){
+      amounts.append(el("small",c.used?"Bon utilisé":"Valeur du bon"),el("h2",voucherLabel(c)));
+      if(c.validFrom)amounts.append(el("p","Utilisable à partir du "+c.validFrom.split("-").reverse().join("/")));
+      if(canEdit(profile()))amounts.append(button(c.used?"Marquer non utilisé":"Marquer utilisé",()=>{c.used=!c.used;save();detail(id)}));
+    }else{
+      amounts.append(el("small","Solde restant"),el("h2",money(c.balanceCents)),el("p","Montant initial : "+money(c.initialCents)));
+      if(canEdit(profile()))amounts.append(button("Modifier le solde",()=>edit(c)));
+    }
     if(c.expiry)amounts.append(el("p",(c.expiry<todayLocal()?"Expirée le ":"Valable jusqu’au ")+c.expiry.split("-").reverse().join("/")));
-    if(!profile().link)amounts.append(button("Modifier le solde",()=>edit(c)));
-    main.append(amounts);
+     main.append(amounts);
   }
   const image=c.value?Wallet.barcode(c.value,c.format):"";
   if (image) {
@@ -510,7 +555,7 @@ function detail(id) {
   if(c.value)main.append(el("p",c.value,"num"));
   if (c.note) main.append(el("h2", "Commentaire"), el("p", c.note, "note"));
   const actions = el("div", undefined, "actions");
-  if (!profile().link)
+  if (canEdit(profile()))
     actions.append(
       button(c.fav ? "★ Retirer des favoris" : "☆ Ajouter aux favoris", () => {
         c.fav = !c.fav;
@@ -533,7 +578,7 @@ function detail(id) {
       main.append(links);
     }
   }
-  if (!profile().link)
+  if (canEdit(profile()))
     actions.append(
       button("Supprimer", () => {
         page("delete", "Supprimer la carte");
@@ -549,6 +594,23 @@ function detail(id) {
       }),
     );
   main.append(actions);
+}
+function shareSettings(){
+  page("sharing","Partage des profils");
+  const p=profile();
+  main.append(el("h1","Partager ou recevoir un profil"),
+    el("p","Choisis un fichier JSON dans votre dossier Google Drive commun. Chaque profil reste distinct. Les codes, bons et commentaires sont visibles par les personnes autorisées."),
+    button("Ouvrir le profil d’une autre personne",()=>Wallet.linkProfile(),"primary"));
+  if(p.link){
+    main.append(el("h2",p.name),el("p",canEdit(p)?"Lecture et modification autorisées":"Lecture seule"),
+      button("Actualiser ce profil",()=>Wallet.refreshFamily(p.link)));
+  }else{
+    const rights=select([["read","Lecture seule"],["write","Lecture et modification"]],Wallet.sharedPolicy(p.id)?"write":"read");
+    main.append(el("h2","Partager mon profil : "+p.name),field("Droits dans l’application",rights),
+      el("p","Dans Google Drive, donne les mêmes droits au fichier : lecteur ou éditeur. Un fichier partagé en lecture seule dans Drive ne peut pas être modifié dans l’application."),
+      button(Wallet.hasSharedFile(p.id)?"Enregistrer les droits et synchroniser":"Créer le fichier de partage dans Drive",()=>Wallet.publishFamily(p.id,backupData(p),rights.value==="write"),"primary"));
+  }
+  main.append(el("p","Les changements sont synchronisés lorsque le fichier est accessible. En cas de modifications concurrentes, aucune copie n’est écrasée automatiquement.","money-hint"));
 }
 function prefs() {
   page("settings", "Paramètres");
@@ -604,7 +666,7 @@ function prefs() {
     ),
     ...(!p.link ? [backupSettings(p)] : []),
     el("h2","Export complet des données"),
-    el("p","Export JSON de tous les profils personnels, cartes de fidélité et cadeaux, favoris, commentaires et préférences. Les profils familiaux reçus et les autorisations Drive ne sont pas exportés. Le fichier contient des codes privés : conserve-le dans un emplacement sécurisé."),
+    el("p","Export JSON de tous les profils personnels, cartes de fidélité, cadeaux et bons d’achat, favoris, commentaires et préférences. Les profils familiaux reçus et les autorisations Drive ne sont pas exportés. Le fichier contient des codes privés : conserve-le dans un emplacement sécurisé."),
     button("Exporter toutes mes données",()=>Wallet.exportAll(fullExport())),
     button("Restaurer une sauvegarde complète",()=>Wallet.importProfile()),
     el("h2", "Sauvegarde du profil"),
@@ -618,22 +680,8 @@ function prefs() {
       ),
     ),
     button("Importer un profil", () => Wallet.importProfile()),
-    el("h2", "Partage familial"),
-    el(
-      "p",
-      "Le propriétaire publie les changements dans un fichier Drive et gère les accès dans Drive. Les proches peuvent consulter le profil et actualiser leur copie hors ligne.",
-    ),
-    button("Ouvrir un profil familial", () => Wallet.linkProfile()),
-    p.link
-      ? button("Actualiser le profil familial", () =>
-          Wallet.refreshFamily(p.link),
-        )
-      : button("Publier mon profil familial", () =>
-          Wallet.publishFamily(
-            p.id,
-            JSON.stringify({ version: 1, name: p.name, cards: p.cards }),
-          ),
-        ),
+    el("h2","Partage des profils"),
+    button("Partager mon profil / accéder aux profils reçus",shareSettings),
     el("h2", "Bibliothèque intégrée"),
     el(
       "p",
@@ -642,7 +690,8 @@ function prefs() {
     ),
   );
 }
-function decodeProfile(data) {
+function decodeProfile(data,preserveIds=false) {
+  const ids=new Set();
   if (
         data.version !== 1 ||
         typeof data.name !== "string" ||
@@ -661,8 +710,10 @@ function decodeProfile(data) {
           !formats.includes(c.format)
         )
           throw Error();
+        const id=preserveIds&&typeof c.id==="string"&&c.id.length<=100&&c.id&&!ids.has(c.id)?c.id:uid();
+        ids.add(id);
         return {
-          id: uid(),
+          id,
           name: c.name.slice(0, 150),
           brand: typeof c.brand === "string" ? c.brand : "",
           value: c.value,
@@ -675,7 +726,24 @@ function decodeProfile(data) {
 
   return p;
 }
-window.walletEvent = (type, a, b) => {
+window.walletEvent = (type, a, b, c, d) => {
+  if(type==="shared-remote"){
+    try{
+      const current=state.profiles.find(p=>p.id===a);
+      if(!current)return;
+      const incoming=JSON.parse(b),expected=JSON.parse(c);
+      if(current.name!==expected.name||JSON.stringify(current.cards)!==JSON.stringify(expected.cards))return;
+      const next=decodeProfile(incoming,true);
+      next.id=current.id;
+      if(current.link){next.link=current.link;next.sharedEditable=incoming.sharingEditable===true;}
+      const before=state.profiles;
+      state.profiles=before.map(p=>p.id===a?next:p);
+      if(!Wallet.acceptShared(a,b,c,JSON.stringify(state))){state.profiles=before;return;}
+      if(state.active===a && screen==="home")home(false);
+      else if(state.active===a&&screen==="sharing")shareSettings();
+    }catch{notice("Profil partagé invalide. Copie locale conservée.");}
+    return;
+  }
   if (type === "notice") return notice(a);
   if (type === "backup-configured") {
     if (screen === "setup") { state.setupDone = true; save(); home(); }
@@ -721,8 +789,9 @@ window.walletEvent = (type, a, b) => {
         state.setupDone=true;giftMode=false;save();applyTheme();home();
         notice("Sauvegarde restaurée. Reconfigure Drive si nécessaire.");return;
       }
-      const p=decodeProfile(data);
+      const p=decodeProfile(data,type==="linked");
       if (type === "linked") {
+        p.sharedEditable=data.sharingEditable===true;
         p.link = b;
         const idx = state.profiles.findIndex((existing) => existing.link === b);
         if (idx >= 0) {
@@ -735,7 +804,9 @@ window.walletEvent = (type, a, b) => {
       }
       state.setupDone = true;
       state.active = p.id;
-      save();
+      if(type==="linked"){
+        if(!Wallet.acceptNewShared(p.id,b,a,JSON.stringify(state)))throw Error();
+      }else save();
       home();
       notice(
         type === "linked" ? "Profil familial actualisé" : "Profil importé",
@@ -748,6 +819,7 @@ window.walletEvent = (type, a, b) => {
 window.goBack = () => {
   if (screen === "home" || screen === "setup") Wallet.close();
   else if (screen === "edit") draft.id ? detail(draft.id) : picker();
+  else if(screen==="picker"&&giftMode)giftType();
   else if (screen === "delete") detail(selected);
   else home();
 };
