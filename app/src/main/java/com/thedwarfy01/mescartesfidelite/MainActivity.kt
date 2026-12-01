@@ -116,6 +116,7 @@ class MainActivity : ComponentActivity() {
             val oldRemote = prefs.getString("sync-remote:$namespace",if(owner)prefs.getString("hash:$key",null) else null)
             val oldLocal = prefs.getString("sync-local:$namespace",null)
             val editable = if(owner)prefs.getBoolean("share-edit:$key",false) else remotePolicy(remote)
+            if(!owner)prefs.edit().putBoolean("reader-edit:$link",editable).apply()
             val label = if(owner) "Partage" else "Drive · Profil partagé"
             if(oldRemote==null || oldLocal==null) {
                 // Older shared files require an explicit reload if their contents differ.
@@ -399,7 +400,8 @@ class MainActivity : ComponentActivity() {
             import.launch(shareTypes)
         }
         @JavascriptInterface fun canEditShared(link: String): Boolean =
-            prefs.getString("reader:$link",null)?.let { writeGrant(Uri.parse(it)) } ?: false
+            prefs.getBoolean("reader-edit:$link",false) &&
+                (prefs.getString("reader:$link",null)?.let { writeGrant(Uri.parse(it)) } ?: false)
         @JavascriptInterface fun sharedPolicy(key: String): Boolean = prefs.getBoolean("share-edit:$key",false)
         @JavascriptInterface fun hasSharedFile(key: String): Boolean = prefs.contains("owner:$key")
         @JavascriptInterface fun acceptNewShared(key: String, link: String, remote: String, data: String): Boolean {
@@ -407,7 +409,8 @@ class MainActivity : ComponentActivity() {
             if(!prefs.edit().putString("data",data).commit())return false
             val local=snapshot(key,true) ?: return false
             return prefs.edit().putString("sync-remote:reader:$link",digest(remote))
-                .putString("sync-local:reader:$link",digest(local)).commit()
+                .putString("sync-local:reader:$link",digest(local))
+                .putBoolean("reader-edit:$link",remotePolicy(remote)).commit()
         }
         @JavascriptInterface fun acceptShared(key: String, remote: String, expected: String, data: String): Boolean {
             if(snapshot(key,true)!=expected)return false

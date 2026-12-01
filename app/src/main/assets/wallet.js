@@ -603,7 +603,8 @@ function shareSettings(){
     button("Ouvrir le profil d’une autre personne",()=>Wallet.linkProfile(),"primary"));
   if(p.link){
     main.append(el("h2",p.name),el("p",canEdit(p)?"Lecture et modification autorisées":"Lecture seule"),
-      button("Actualiser ce profil",()=>Wallet.refreshFamily(p.link)));
+      button("Actualiser ce profil",()=>Wallet.refreshFamily(p.link)),
+      button("Exporter une copie locale du profil",()=>Wallet.exportProfile(backupData(p))));
   }else{
     const rights=select([["read","Lecture seule"],["write","Lecture et modification"]],Wallet.sharedPolicy(p.id)?"write":"read");
     main.append(el("h2","Partager mon profil : "+p.name),field("Droits dans l’application",rights),
@@ -731,6 +732,8 @@ window.walletEvent = (type, a, b, c, d) => {
     try{
       const current=state.profiles.find(p=>p.id===a);
       if(!current)return;
+      // Do not replace cards underneath an open editor or a detail button callback.
+      if(state.active===a && screen!=="home" && screen!=="sharing")return;
       const incoming=JSON.parse(b),expected=JSON.parse(c);
       if(current.name!==expected.name||JSON.stringify(current.cards)!==JSON.stringify(expected.cards))return;
       const next=decodeProfile(incoming,true);
@@ -788,6 +791,14 @@ window.walletEvent = (type, a, b, c, d) => {
         }
         state.setupDone=true;giftMode=false;save();applyTheme();home();
         notice("Sauvegarde restaurée. Reconfigure Drive si nécessaire.");return;
+      }
+      if(type==="linked"){
+        const existing=state.profiles.find(p=>p.link===b);
+        if(existing){
+          state.active=existing.id;
+          save();home();Wallet.refreshFamily(b);
+          return;
+        }
       }
       const p=decodeProfile(data,type==="linked");
       if (type === "linked") {
