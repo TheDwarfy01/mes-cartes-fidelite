@@ -91,6 +91,21 @@ class WalletDeviceTest {
             js(scenario, "state.theme='system';applyTheme();save()")
         }
     }
+    @Test fun giftCardsAndFullBackupRoundTrip() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            js(scenario,"document.querySelector('#gift-tab').click();edit({kind:'gift',brand:'',name:'Cadeau test',value:'',format:'CODE_128',note:'',fav:false,initialCents:5000,balanceCents:3000,expiry:'2030-12-31'});document.querySelector('.primary').click()")
+            assertEquals("true", js(scenario,"profile().cards.some(c=>c.kind==='gift' && c.initialCents===5000 && c.balanceCents===3000 && c.expiry==='2030-12-31')"))
+            scenario.recreate()
+            waitHome(scenario)
+            js(scenario,"document.querySelector('#gift-tab').click()")
+            assertEquals("true",js(scenario,"[...document.querySelectorAll('.row')].some(r=>r.textContent.includes('Cadeau test'))"))
+            js(scenario,"window.walletEvent('imported',fullExport())")
+            assertEquals("true",js(scenario,"profile().cards.some(c=>c.kind==='gift' && c.initialCents===5000 && c.balanceCents===3000 && c.expiry==='2030-12-31')"))
+            js(scenario,"document.querySelector('#loyalty-tab').click()")
+            assertEquals("true",js(scenario,"![...document.querySelectorAll('.row')].some(r=>r.textContent.includes('Cadeau test'))"))
+        }
+    }
     @Test fun offlineCardPersistsAndCodesDecode() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

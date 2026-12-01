@@ -240,3 +240,5 @@ body[data-screen="setup"],body[data-screen="home"]{background-image:radial-gradi
 .home-status button{border-radius:14px;min-height:48px;box-shadow:0 4px 12px #3524660c}
 #home-actions{background:transparent}
 @media(max-width:350px){.welcome-hero{background-size:auto 62%,cover}.welcome-hero h1{max-width:55%}.setup-panel{padding:14px}}
+
+.wallet-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.wallet-tabs button{font-weight:650;font-size:14px;min-width:0;padding:10px 6px}.wallet-tabs button[aria-pressed="true"]{background:var(--action);color:#112d32;border-color:transparent}.gift-balance{padding:18px;border:1px solid var(--line);border-radius:20px;background:var(--panel);margin:14px 0}.gift-balance h2{font-size:32px;margin:4px 0;color:var(--accent)}.gift-balance p{margin:6px 0}.gift-balance button{margin-top:10px}.money-hint{font-size:13px;opacity:.8}

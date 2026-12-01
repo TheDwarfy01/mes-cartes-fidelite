@@ -307,6 +307,14 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun scanCode() = runOnUiThread {
             scan.launch(ScanOptions().setPrompt("Cadrez le code de la carte").setBeepEnabled(false).setOrientationLocked(false))
         }
+        @JavascriptInterface fun exportAll(data: String) = runOnUiThread {
+            if (data.toByteArray().size > 2_000_000) {
+                event("notice", "Sauvegarde trop volumineuse. Exporte les profils séparément.")
+                return@runOnUiThread
+            }
+            prefs.edit().putString("pending", data).remove("pendingOwner").apply()
+            export.launch("mes-cartes-sauvegarde-complete.json")
+        }
         @JavascriptInterface fun exportProfile(data: String) = runOnUiThread {
             prefs.edit().putString("pending", data).remove("pendingOwner").apply()
             export.launch("profil-fidelite.json")
