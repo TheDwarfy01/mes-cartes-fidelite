@@ -95,6 +95,5 @@ jobs:
             [[ "$previous_tag" == "test-46277571390" ]] || { echo "::error::Signature différente après migration."; exit 1; }
             migration=" Migration unique de signature : sauvegarder les cartes éventuelles, désinstaller l’ancienne version de test puis installer la nouvelle."
           fi
-          # Preserve old installed clients and permanent links during the name transition.
-          cp "$apk" Cartes-Fidelite-Famille-test.apk
-          gh release create "$tag" "$apk" Cartes-Fidelite-Famille-test.apk --target "$sha" --title "Mes Cartes Fidélité" --notes "Version Android. Compilation vérifiée : $RUN_ID. versionCode:$new_code.$migration Le fichier au nom historique est un alias de compatibilité." --latest
+          # Publish one official APK; keep the legacy filename only for reading historical releases.
+          gh release create "$tag" "$apk" --target "$sha" --title "Mes Cartes Fidélité" --notes "Version Android. Compilation vérifiée : $RUN_ID. versionCode:$new_code.$migration" --latest
