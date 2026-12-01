@@ -132,6 +132,15 @@ class WalletDeviceTest {
             assertEquals("true",js(scenario,"shoppingList()[0].done===true&&JSON.parse(Wallet.load()).shoppingLists[profile().id][0].qty===3.5"))
         }
     }
+    @Test fun shoppingHistoryRestoresQuantitiesWithoutOverwritingCurrentList() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true",js(scenario,"(()=>{state.shoppingLists={};state.shoppingHistory={};shoppingAdd('Lait','Frais');shoppingChange(shoppingList()[0],3);shoppingList()[0].unit='L';shoppingList()[0].done=true;finishShopping();const previous=shoppingHistory()[0];shoppingAdd('Pain','Boulangerie');restoreShopping(previous);return shoppingHistory().length===2&&shoppingHistory()[0].items[0].name==='Pain'&&shoppingList()[0].name==='Lait'&&shoppingList()[0].qty===3&&shoppingList()[0].unit==='L'&&!shoppingList()[0].done&&previous.items[0].done;})()"))
+            js(scenario,"shoppingHistoryPage()")
+            assertEquals("true",js(scenario,"screen==='shopping-history'&&document.querySelectorAll('.shopping-history-card').length===2&&JSON.parse(Wallet.load()).shoppingHistory[profile().id].length===2"))
+            assertEquals("true",js(scenario,"JSON.parse(fullExport()).profiles.some(p=>p.shoppingHistory?.length===2)"))
+        }
+    }
     @Test fun vouchersRoundTripWithPercentageDatesAndUsage() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

@@ -167,7 +167,7 @@ function fullExport() {
   const own=state.profiles.filter(p=>!p.link);
   return JSON.stringify({version:2,type:"wallet-backup",exportedAt:new Date().toISOString(),
     preferences:{theme:state.theme,links:state.links},
-    profiles:own.map(p=>({version:1,name:p.name,cards:p.cards,shopping:shoppingList(p)})),
+    profiles:own.map(p=>({version:1,name:p.name,cards:p.cards,shopping:shoppingList(p),shoppingHistory:shoppingHistory(p)})),
     activeIndex:Math.max(0,own.findIndex(p=>p.id===state.active))});
 }
 function backupData(p) {
@@ -292,6 +292,64 @@ function shoppingList(p=profile()){
   if(!Array.isArray(state.shoppingLists[p.id]))state.shoppingLists[p.id]=[];
   return state.shoppingLists[p.id];
 }
+const shoppingHistoryLimit=100;
+function shoppingHistory(p=profile()){
+  if(!state.shoppingHistory||typeof state.shoppingHistory!=="object"||Array.isArray(state.shoppingHistory))state.shoppingHistory={};
+  if(!Array.isArray(state.shoppingHistory[p.id]))state.shoppingHistory[p.id]=[];
+  return state.shoppingHistory[p.id];
+}
+function cleanShoppingItems(rows){
+  if(!Array.isArray(rows))return [];
+  const result=[],seen=new Set();
+  for(const x of rows.slice(0,1000)){
+    if(typeof x?.name!=="string"||!x.name.trim()||!Number.isFinite(x.qty)||x.qty<=0||x.qty>999)continue;
+    const name=x.name.trim().slice(0,150),key=shoppingKey(name);
+    if(seen.has(key))continue;seen.add(key);
+    result.push({id:uid(),name,category:typeof x.category==="string"?x.category.slice(0,80):"Autres",qty:x.qty,unit:shoppingUnits.some(u=>u[0]===x.unit)?x.unit:"",done:x.done===true});
+  }
+  return result;
+}
+function shoppingSignature(items){
+  return JSON.stringify(items.map(x=>[shoppingKey(x.name),x.category,x.qty,x.unit||""]).sort((a,b)=>a[0].localeCompare(b[0],"fr")));
+}
+function archiveShopping(p=profile()){
+  const items=shoppingList(p);
+  if(!items.length)return false;
+  const history=shoppingHistory(p),signature=shoppingSignature(items);
+  if(history[0]&&shoppingSignature(history[0].items)===signature)return false;
+  history.unshift({id:uid(),date:new Date().toISOString(),items:items.map(x=>({...x}))});
+  if(history.length>shoppingHistoryLimit)history.length=shoppingHistoryLimit;
+  return true;
+}
+function finishShopping(p=profile()){
+  if(!shoppingList(p).length)return false;
+  archiveShopping(p);state.shoppingLists[p.id]=[];save();return true;
+}
+function restoreShopping(entry,p=profile()){
+  if(!entry||!Array.isArray(entry.items)||!entry.items.length)return false;
+  const copy=cleanShoppingItems(entry.items).map(x=>({...x,done:false}));
+  if(!copy.length)return false;
+  archiveShopping(p);state.shoppingLists[p.id]=copy;save();return true;
+}
+function shoppingHistoryDate(entry){
+  const date=new Date(entry.date);
+  return Number.isNaN(date.getTime())?"Date inconnue":date.toLocaleString("fr-FR",{dateStyle:"medium",timeStyle:"short"});
+}
+function shoppingHistoryPage(){
+  page("shopping-history","Historique des courses");
+  const p=profile(),history=shoppingHistory(p);
+  main.append(el("h1","Anciennes listes"),el("p","Reprends une liste avec ses quantités. Toutes les cases seront décochées. Ta liste actuelle est conservée dans l’historique avant remplacement.","money-hint"));
+  if(!history.length){main.append(el("p","Aucune liste enregistrée pour le moment."));return;}
+  for(const [index,entry] of history.entries()){
+    const section=el("section",undefined,"shopping-history-card"),top=el("div",undefined,"shopping-history-top");
+    top.append(el("b",index===0?"Dernière liste · "+shoppingHistoryDate(entry):shoppingHistoryDate(entry)),el("small",entry.items.length+" article(s)"));
+    const preview=el("details"),summary=el("summary","Voir les articles"),list=el("ul");
+    for(const x of entry.items)list.append(el("li",x.name+" · "+x.qty.toLocaleString("fr-FR")+(x.unit?" "+x.unit:"")));
+    preview.append(summary,list);
+    section.append(top,preview,button("Réutiliser cette liste",()=>{if(restoreShopping(entry,p))shoppingPage();},"primary shopping-main"));
+    main.append(section);
+  }
+}
 function shoppingAdd(name,category="Autres"){
   name=String(name||"").trim().slice(0,150);
   if(!name)return false;
@@ -315,13 +373,17 @@ function shoppingPage(){
   const manualAdd=()=>{if(shoppingAdd(manual.value)){manual.value="";draw();}};
   manual.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();manualAdd();}};
   const manualRow=el("div",undefined,"shopping-manual");manualRow.append(manual,button("Ajouter",manualAdd));
-  main.append(add,manualRow);
+  const historyActions=el("div",undefined,"shopping-history-actions");
+  const latest=button("Reprendre la dernière liste",()=>{const entry=shoppingHistory(p)[0];if(restoreShopping(entry,p))shoppingPage();});
+  const historyButton=button("Historique des listes",shoppingHistoryPage);
+  historyActions.append(latest,historyButton);main.append(historyActions,add,manualRow);
   const list=el("div",undefined,"shopping-list");
-  const clear=button("Retirer les articles cochés",()=>{state.shoppingLists[p.id]=shoppingList(p).filter(x=>!x.done);save();draw();});
+  const clear=button("Retirer les articles cochés",()=>{archiveShopping(p);state.shoppingLists[p.id]=shoppingList(p).filter(x=>!x.done);save();draw();});
+  const finish=button("Terminer et archiver la liste",()=>{if(finishShopping(p)){notice("Liste archivée. Tu peux la réutiliser à tout moment.");shoppingPage();}},"primary shopping-main");
   function draw(){
     const current=shoppingList(p), done=current.filter(x=>x.done).length;
     summary.textContent=(current.length-done)+" article(s) à acheter · "+done+" coché(s)";
-    clear.hidden=!done;list.replaceChildren();
+    clear.hidden=!done;finish.hidden=!current.length;latest.disabled=!shoppingHistory(p).length;historyButton.textContent="Historique des listes ("+shoppingHistory(p).length+")";list.replaceChildren();
     if(!current.length){list.append(el("p","Ta liste est vide. Choisis des articles dans le catalogue ou ajoute les tiens."));return;}
     const ordered=current.slice().sort((a,b)=>Number(a.done)-Number(b.done)||a.category.localeCompare(b.category,"fr")||a.name.localeCompare(b.name,"fr"));
     let section="";
@@ -329,7 +391,7 @@ function shoppingPage(){
       const label=i.done?"Déjà dans le panier":i.category;
       if(section!==label){section=label;list.append(el("h2",label,"shopping-heading"));}
       const row=el("div",undefined,"shopping-item");
-      const check=button(i.done?"✓":"○",()=>{i.done=!i.done;save();draw();},"shopping-check");
+      const check=button(i.done?"✓":"○",()=>{i.done=!i.done;if(shoppingList(p).every(x=>x.done))archiveShopping(p);save();draw();},"shopping-check");
       check.setAttribute("aria-label",(i.done?"Décocher ":"Cocher ")+i.name);check.setAttribute("aria-pressed",String(i.done));
       const name=el("b",i.name);if(i.done)name.className="shopping-done";
       const top=el("div",undefined,"shopping-item-top");const remove=button("×",()=>{state.shoppingLists[p.id]=shoppingList(p).filter(x=>x.id!==i.id);save();draw();},"shopping-remove");remove.setAttribute("aria-label","Supprimer "+i.name);
@@ -345,7 +407,7 @@ function shoppingPage(){
       list.append(row);
     }
   }
-  main.append(list,clear);draw();
+  main.append(list,clear,finish);draw();
 }
 function shoppingPicker(){
   page("shopping-picker","Choisir des articles");
@@ -993,7 +1055,17 @@ window.walletEvent = (type, a, b, c, d) => {
       if(data.version===2&&data.type==="wallet-backup"){
         if(type!=="imported"||!Array.isArray(data.profiles)||!data.profiles.length||data.profiles.length>100)throw Error();
         const restored=data.profiles.map((x)=>decodeProfile(x));
-        data.profiles.forEach((source,index)=>{if(!Array.isArray(source.shopping))return;const target=shoppingList(restored[index]);for(const x of source.shopping.slice(0,1000)){if(typeof x?.name!=="string"||!x.name.trim()||!Number.isFinite(x.qty)||x.qty<=0||x.qty>999)continue;target.push({id:uid(),name:x.name.trim().slice(0,150),category:typeof x.category==="string"?x.category.slice(0,80):"Autres",qty:x.qty,unit:shoppingUnits.some(u=>u[0]===x.unit)?x.unit:"",done:x.done===true});}});
+        data.profiles.forEach((source,index)=>{
+          const p=restored[index];shoppingList(p).push(...cleanShoppingItems(source.shopping));
+          if(Array.isArray(source.shoppingHistory)){
+            const history=shoppingHistory(p);
+            for(const x of source.shoppingHistory.slice(0,shoppingHistoryLimit)){
+              if(!x||typeof x.date!=="string"||!Number.isFinite(Date.parse(x.date)))continue;
+              const items=cleanShoppingItems(x.items);
+              if(items.length)history.push({id:uid(),date:x.date,items});
+            }
+          }
+        });
         const first=!state.setupDone&&state.profiles.length===1&&!profile().cards.length;
         state.profiles=first?restored:[...state.profiles,...restored];
         state.active=(restored[data.activeIndex]||restored[0]).id;
@@ -1041,7 +1113,7 @@ window.walletEvent = (type, a, b, c, d) => {
 };
 window.goBack = () => {
   if (screen === "home" || screen === "setup") Wallet.close();
-  else if (screen === "shopping-picker") shoppingPage();
+  else if (screen === "shopping-picker" || screen === "shopping-history") shoppingPage();
   else if (screen === "edit") draft.id ? detail(draft.id) : picker();
   else if(screen==="picker"&&giftMode)giftType();
   else if (screen === "delete") detail(selected);
