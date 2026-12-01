@@ -74,6 +74,7 @@ function button(label, fn, cls) {
 }
 function page(id, title) {
   screen = id;
+  document.body.dataset.screen = id;
   main.replaceChildren();
   const footer = document.querySelector("#home-actions");
   footer.replaceChildren();
@@ -130,7 +131,7 @@ function backupData(p) {
   return JSON.stringify({version:1, name:p.name, cards:p.cards});
 }
 function setup() {
-  page("setup", "Bienvenue");
+  page("setup", "Mes Cartes Fidélité");
   const p = profile(), name = input(p.name === "Mon profil" ? "" : p.name);
   name.maxLength = 100;
   name.placeholder = "Ex. Mon portefeuille";
@@ -141,9 +142,14 @@ function setup() {
     save();
     return true;
   };
-  main.append(el("h1", "Configurer mon profil"),
+  const welcome = el("section", undefined, "welcome-hero");
+  welcome.append(el("small", "TON PORTEFEUILLE NUMÉRIQUE"), el("h1", "Toutes tes cartes, au même endroit"), el("p", "Bienvenue !"));
+  const form = el("section", undefined, "setup-panel");
+  form.append(el("h2", "Configurer mon profil"),
     el("p", "Tes cartes restent disponibles hors connexion. Tu peux aussi les sauvegarder automatiquement sur Google Drive."),
-    field("Nom du profil", name),
+    field("Nom du profil", name));
+  const actions = el("div", undefined, "setup-actions");
+  actions.append(
     button("Créer le profil et choisir Google Drive", () => {
       if (keep()) Wallet.configureBackup(p.id, backupData(p));
     }, "primary"),
@@ -153,6 +159,9 @@ function setup() {
     }),
     button("Restaurer un profil existant", () => Wallet.importProfile())
   );
+  form.append(actions);
+  main.append(welcome, form, el("small", "Version installée : " + Wallet.installedVersion(), "installed-version"));
+  if (!lastReleaseRequest) { lastReleaseRequest = Date.now(); Wallet.checkLatestVersion(); }
 }
 function backupSettings(p) {
   const panel = el("section");
@@ -197,7 +206,7 @@ function checkHomeStatus(force = false) {
   }
 }
 function home() {
-  page("home", "Mon portefeuille");
+  page("home", "Mes Cartes Fidélité");
   const p = profile(),
     hero = el("section", undefined, "hero");
   hero.append(

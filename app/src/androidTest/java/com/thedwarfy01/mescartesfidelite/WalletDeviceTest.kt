@@ -48,6 +48,7 @@ class WalletDeviceTest {
             waitHome(scenario)
             js(scenario,"state.setupDone=false;save();setup()")
             assertEquals("true", js(scenario,"screen==='setup' && document.querySelector('#main .primary').textContent.includes('Google Drive')"))
+            assertEquals("true", js(scenario,"(()=>{const a=[...document.querySelectorAll('.setup-actions button')],r=a.map(b=>b.getBoundingClientRect());return !!document.querySelector('.welcome-hero') && a.length===3 && r.every(x=>Math.abs(x.width-r[0].width)<1) && r[1].top-r[0].bottom>=8 && r[2].top-r[1].bottom>=8})()"))
             js(scenario,"document.querySelector('#main input').value='Mon test';Array.from(document.querySelectorAll('#main button')).find(b=>b.textContent.startsWith('Continuer sans')).click()")
             scenario.recreate()
             waitHome(scenario)

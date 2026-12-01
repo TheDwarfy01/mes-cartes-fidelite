@@ -236,6 +236,7 @@ class MainActivity : ComponentActivity() {
                         "css" -> "text/css"
                         "html" -> "text/html"
                         "webp" -> "image/webp"
+                        "svg" -> "image/svg+xml"
                         else -> "application/octet-stream"
                     }
                     runCatching { assets.open(path) }.getOrNull()?.let { return WebResourceResponse(type, null, it) }
