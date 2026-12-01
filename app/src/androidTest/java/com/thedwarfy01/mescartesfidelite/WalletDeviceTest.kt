@@ -122,6 +122,16 @@ class WalletDeviceTest {
             assertEquals("true",js(scenario,"[...document.querySelectorAll('button')].some(b=>b.textContent.includes('À proximité'))"))
         }
     }
+    @Test fun shoppingListAddsQuantitiesAndPersists() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true",js(scenario,"(()=>{state.shoppingLists={};shoppingAdd('Papier toilette','DPH');shoppingAdd('papier toilette','DPH');const i=shoppingList()[0];return shoppingList().length===1&&i.qty===2&&shoppingChange(i,3.5)&&i.qty===3.5;})()"))
+            js(scenario,"document.querySelector('#shopping-entry').click()")
+            assertEquals("true",js(scenario,"screen==='shopping'&&document.querySelector('.shopping-item').textContent.includes('Papier toilette')"))
+            js(scenario,"document.querySelector('.shopping-check').click()")
+            assertEquals("true",js(scenario,"shoppingList()[0].done===true&&JSON.parse(Wallet.load()).shoppingLists[profile().id][0].qty===3.5"))
+        }
+    }
     @Test fun vouchersRoundTripWithPercentageDatesAndUsage() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
