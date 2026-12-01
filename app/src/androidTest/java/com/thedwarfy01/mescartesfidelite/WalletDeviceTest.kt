@@ -107,7 +107,7 @@ class WalletDeviceTest {
                 assertEquals(android.content.Intent.ACTION_SEND,intent.action)
                 assertEquals("text/plain",intent.type)
                 val message=intent.getStringExtra(android.content.Intent.EXTRA_TEXT).orEmpty()
-                assertTrue(message.contains("/releases/latest/download/Cartes-Fidelite-Famille-test.apk"))
+                assertTrue(message.contains("/releases/latest/download/Mes-Cartes-Fidelite.apk"))
                 assertTrue(message.contains("lecture et modification") && message.contains("profil.json"))
                 assertTrue(message.contains("https://drive.google.com/file/d/test123/view"))
                 assertFalse(intent.hasExtra(android.content.Intent.EXTRA_STREAM))

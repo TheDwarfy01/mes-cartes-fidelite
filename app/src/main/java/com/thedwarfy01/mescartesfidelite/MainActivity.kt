@@ -228,7 +228,7 @@ class MainActivity : ComponentActivity() {
                     val release = JSONObject(payload)
                     check(!release.optBoolean("draft") && !release.optBoolean("prerelease"))
                     val assets = release.getJSONArray("assets")
-                    check((0 until assets.length()).any { assets.getJSONObject(it).optString("name") == "Cartes-Fidelite-Famille-test.apk" })
+                    check((0 until assets.length()).any { assets.getJSONObject(it).optString("name") in setOf("Mes-Cartes-Fidelite.apk","Cartes-Fidelite-Famille-test.apk") })
                     val tag = release.optString("tag_name")
                     val published = if (tag == "test-46277571390") 2L else
                         Regex("versionCode:([0-9]+)").find(release.optString("body"))?.groupValues?.get(1)?.toLongOrNull()
@@ -236,7 +236,7 @@ class MainActivity : ComponentActivity() {
                     when {
                         published > installed -> status("available", "Version · Mise à jour disponible")
                         published == installed -> status("ok", "Version · À jour ($installedName)")
-                        else -> status("neutral", "Version · Test plus récent ($installedName)")
+                        else -> status("neutral", "Version · Installation plus récente ($installedName)")
                     }
                 } finally { conn.disconnect() }
                 event("release-check", result)
@@ -364,7 +364,7 @@ class MainActivity : ComponentActivity() {
         val text = buildString {
             append("Je t’invite à utiliser Mes Cartes Fidélité, pour retrouver tes cartes, cadeaux et bons d’achat.\n\n")
             append("Découvrir l’application Android : https://thedwarfy01.github.io/mes-cartes-fidelite/\n")
-            append("Télécharger le dernier APK : https://github.com/TheDwarfy01/mes-cartes-fidelite/releases/latest/download/Cartes-Fidelite-Famille-test.apk")
+            append("Télécharger le dernier APK : https://github.com/TheDwarfy01/mes-cartes-fidelite/releases/latest/download/Mes-Cartes-Fidelite.apk")
             if (profileName != null) {
                 append("\n\nProfil partagé : ").append(profileName.take(100))
                 append("\nMode prévu : ").append(if (editable) "lecture et modification" else "lecture seule")

@@ -1,4 +1,4 @@
-name: Publier le dernier APK de test
+name: Publier le dernier APK
 on:
   workflow_run:
     workflows: ['Android CI']
@@ -42,7 +42,7 @@ jobs:
           sha=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '.head_sha')
           head=$(gh api "repos/$GH_REPO/commits/main" --jq '.sha')
           [[ "$head" == "$sha" ]] || exit 0
-          tag="test-$RUN_ID"
+          tag="android-$RUN_ID"
           if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
           # Select exactly one artifact from the successful CI run; verify the archive digest.
           artifacts=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "mes-cartes-fidelite-debug" and .expired == false)]')
@@ -55,11 +55,13 @@ jobs:
           mkdir -p build
           unzip -q artifact.zip -d build
           (cd build && sha256sum -c app-debug.apk.sha256)
-          mv build/app-debug.apk Cartes-Fidelite-Famille-test.apk
-          sha256sum Cartes-Fidelite-Famille-test.apk
+          mv build/app-debug.apk Mes-Cartes-Fidelite.apk
+          sha256sum Mes-Cartes-Fidelite.apk
           previous=$(mktemp -d)
           previous_tag=$(gh release view --json tagName --jq '.tagName')
-          gh release download "$previous_tag" --pattern Cartes-Fidelite-Famille-test.apk --dir "$previous"
+          previous_asset=$(gh release view "$previous_tag" --json assets --jq '.assets[].name' | grep -Fx 'Mes-Cartes-Fidelite.apk' || true)
+          if [[ -z "$previous_asset" ]]; then previous_asset=Cartes-Fidelite-Famille-test.apk; fi
+          gh release download "$previous_tag" --pattern "$previous_asset" --dir "$previous"
           sdk="$ANDROID_HOME/build-tools/35.0.0"
           test -x "$sdk/apksigner"
           "$sdk/apksigner" version
@@ -74,10 +76,10 @@ jobs:
             [[ "$cert" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Empreinte du certificat illisible." >&2; return 1; }
             printf '%s\n' "$cert"
           }
-          apk=Cartes-Fidelite-Famille-test.apk
-          read -r old_id old_code <<< "$(identity "$previous/$apk")"
+          apk=Mes-Cartes-Fidelite.apk
+          read -r old_id old_code <<< "$(identity "$previous/$previous_asset")"
           read -r new_id new_code <<< "$(identity "$apk")"
-          old_cert=$(signer "$previous/$apk")
+          old_cert=$(signer "$previous/$previous_asset")
           new_cert=$(signer "$apk")
           [[ "$old_id" == com.thedwarfy01.mescartesfidelite.debug && "$new_id" == "$old_id" ]]
           [[ "$old_code" =~ ^[0-9]+$ && "$new_code" =~ ^[0-9]+$ && "$new_code" -gt "$old_code" ]]
@@ -93,4 +95,6 @@ jobs:
             [[ "$previous_tag" == "test-46277571390" ]] || { echo "::error::Signature différente après migration."; exit 1; }
             migration=" Migration unique de signature : sauvegarder les cartes éventuelles, désinstaller l’ancienne version de test puis installer la nouvelle."
           fi
-          gh release create "$tag" Cartes-Fidelite-Famille-test.apk --target "$sha" --title "Mes cartes de fidélité – APK de test" --notes "Version Android de test. Compilation vérifiée : $RUN_ID. versionCode:$new_code.$migration" --latest
+          # Preserve old installed clients and permanent links during the name transition.
+          cp "$apk" Cartes-Fidelite-Famille-test.apk
+          gh release create "$tag" "$apk" Cartes-Fidelite-Famille-test.apk --target "$sha" --title "Mes Cartes Fidélité" --notes "Version Android. Compilation vérifiée : $RUN_ID. versionCode:$new_code.$migration Le fichier au nom historique est un alias de compatibilité." --latest
