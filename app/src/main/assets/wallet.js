@@ -595,6 +595,7 @@ function detail(id) {
     );
   main.append(actions);
 }
+const invitationLinks = new Map();
 function shareSettings(){
   page("sharing","Partage des profils");
   const p=profile();
@@ -612,11 +613,15 @@ function shareSettings(){
       el("p","Dans Google Drive, donne les mêmes droits au fichier : lecteur ou éditeur. Un fichier partagé en lecture seule dans Drive ne peut pas être modifié dans l’application."),
       button(Wallet.hasSharedFile(p.id)?"Enregistrer les droits et synchroniser":"Créer le fichier de partage dans Drive",()=>Wallet.publishFamily(p.id,backupData(p),rights.value==="write"),"primary"));
     if(Wallet.hasSharedFile(p.id)){
-      const link=input("","url");link.placeholder="https://drive.google.com/…";link.maxLength=500;
+      const link=input(invitationLinks.get(p.id)||"","url");link.placeholder="https://drive.google.com/…";link.maxLength=500;link.id="invitation-drive-link";
+      link.oninput=()=>invitationLinks.set(p.id,link.value);
       const invitation=el("section",undefined,"invitation-panel");
       invitation.append(el("h2","Inviter un proche à mon profil"),
-        el("p","Dans Google Drive, partage d’abord le fichier avec ton proche en tant que lecteur ou éditeur. Tu peux ensuite copier son lien Drive ici (facultatif). L’invitation ne donne pas de droits supplémentaires."),
+        el("p","Ouvre Google Drive, sélectionne le fichier partagé de ton profil, règle ses droits puis choisis Copier le lien. Reviens ici et récupère le lien en un clic."),
+        button("Ouvrir Google Drive",()=>Wallet.openInvitationDrive(),"primary"),
+        button("Récupérer le lien copié",()=>Wallet.pasteInvitationLink(p.id)),
         field("Lien de partage Drive (facultatif)",link),
+        button("Ouvrir le lien sélectionné",()=>Wallet.openInvitationLink(link.value.trim())),
         button("Envoyer l’invitation au profil",()=>Wallet.shareInvitation(p.id,link.value.trim()),"primary"));
       main.append(invitation);
     }else main.append(el("p","Crée d’abord le fichier partagé pour envoyer une invitation à ce profil.","money-hint"));
@@ -739,6 +744,14 @@ function decodeProfile(data,preserveIds=false) {
   return p;
 }
 window.walletEvent = (type, a, b, c, d) => {
+  if(type==="invitation-link"){
+    invitationLinks.set(a,b);
+    if(screen==="sharing" && profile().id===a){
+      const link=document.querySelector("#invitation-drive-link");
+      if(link){link.value=b;notice("Lien Drive récupéré.");}
+    }
+    return;
+  }
   if(type==="shared-remote"){
     try{
       const current=state.profiles.find(p=>p.id===a);
