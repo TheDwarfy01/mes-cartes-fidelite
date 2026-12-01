@@ -40,7 +40,19 @@ class WalletDeviceTest {
             waitHome(scenario)
             assertEquals("true", js(scenario, "!!document.querySelector('#drive-status') && !!document.querySelector('#version-status')"))
             js(scenario, "window.walletEvent('release-check',JSON.stringify({kind:'available',text:'Version · Mise à jour disponible'}))")
-            assertEquals("true", js(scenario, "document.querySelector('#version-status').textContent.includes('Mise à jour disponible')"))
+            assertEquals("true", js(scenario, "document.querySelector('#version-status').dataset.kind==='available' && document.querySelector('#version-status').getAttribute('aria-label').includes('Mise à jour disponible')"))
+        }
+    }
+    @Test fun dashboardUsesCounterAndFiveNavigationTabs() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true", js(scenario,"homeView==='dashboard' && !!document.querySelector('.wallet-counter') && document.querySelectorAll('.wallet-nav-item').length===5 && !document.querySelector('.home-status')"))
+            js(scenario,"document.querySelector('.wallet-counter').click()")
+            assertEquals("true", js(scenario,"homeView==='cards' && !document.querySelector('.wallet-counter') && !!document.querySelector('#loyalty-tab[aria-current=page]')"))
+            js(scenario,"window.goBack()")
+            assertEquals("true", js(scenario,"homeView==='dashboard' && !!document.querySelector('.wallet-counter')"))
+            js(scenario,"document.querySelector('#gift-tab').click()")
+            assertEquals("true", js(scenario,"homeView==='gifts' && giftMode && !document.querySelector('.wallet-counter')"))
         }
     }
     @Test fun setupAllowsOfflineProfileAndPersists() {
@@ -73,7 +85,7 @@ class WalletDeviceTest {
                 assertTrue(webPosition[0] >= rootPosition[0] + insets.left)
                 assertTrue(webPosition[0] + web.width <= rootPosition[0] + safeRoot.width - insets.right)
             }
-            assertEquals("true", js(scenario, "(()=>{const f=document.querySelector('.fab'),h=document.querySelector('header').getBoundingClientRect(),r=f.getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect();return f.parentElement.id==='home-actions' && h.top>=0 && r.bottom<=innerHeight-20 && r.top>=m.bottom && r.right<=innerWidth-16 && !!document.querySelector('.installed-version')})()"))
+            assertEquals("true", js(scenario, "(()=>{const f=document.querySelector('.fab'),h=document.querySelector('header').getBoundingClientRect(),r=f.getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect();const n=document.querySelector('#home-actions').getBoundingClientRect();return f.parentElement.id==='main' && h.top>=0 && r.bottom<=m.bottom && r.top>=m.top && r.right<=innerWidth-12 && n.top>=m.bottom && n.bottom<=innerHeight && document.querySelectorAll('.wallet-nav-item').length===5 && !document.querySelector('.home-status')})()"))
             js(scenario, "document.querySelector('.fab').click()")
             assertEquals("true", js(scenario, "document.querySelector('#home-actions').hidden && !document.querySelector('.fab')"))
         }
@@ -81,7 +93,7 @@ class WalletDeviceTest {
     @Test fun blackThemePersistsAndAddButtonStaysInsideViewport() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
-            assertEquals("true", js(scenario, "(()=>{const r=document.querySelector('.fab').getBoundingClientRect();return r.bottom <= innerHeight-20 && r.top>=0 && r.right<=innerWidth-16})()"))
+            assertEquals("true", js(scenario, "(()=>{const r=document.querySelector('.fab').getBoundingClientRect();return r.bottom <= innerHeight-20 && r.top>=0 && r.right<=innerWidth-12})()"))
             js(scenario, "prefs();const t=document.querySelector('select option[value=dark]').parentElement;t.value='dark';t.onchange();")
             assertEquals("\"rgb(0, 0, 0)\"", js(scenario, "getComputedStyle(document.body).backgroundColor"))
             scenario.recreate()
