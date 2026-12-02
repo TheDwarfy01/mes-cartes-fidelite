@@ -26,6 +26,30 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 
 class MainActivity : ComponentActivity() {
+    private val shoppingAi by lazy { ShoppingAssistant(this) }
+    private val shoppingAiIo = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val shoppingAiBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var shoppingSpeech: android.speech.tts.TextToSpeech? = null
+    private var shoppingSpeechReady = false
+    private val shoppingVoice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val text = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!text.isNullOrBlank()) event("shopping-voice",text)
+    }
+    private fun configureShoppingAi() {
+        val entry = android.widget.EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            hint = "Clé API Gemini personnelle"
+        }
+        android.app.AlertDialog.Builder(this).setTitle("Assistant courses – Gemini")
+            .setMessage("Clé stockée chiffrée sur ce téléphone. Les demandes, stocks et historiques sélectionnés sont envoyés à Google. Des frais ou quotas peuvent s’appliquer.")
+            .setView(entry).setPositiveButton("Enregistrer") { _, _ ->
+                runCatching { shoppingAi.store(entry.text.toString().trim()) }
+                    .onSuccess { event("shopping-ai-config","Clé mise à jour") }
+                    .onFailure { event("shopping-ai-config","Clé invalide ou stockage indisponible") }
+            }.setNegativeButton("Annuler",null).setNeutralButton("Effacer la clé") { _, _ ->
+                runCatching { shoppingAi.store("") }; event("shopping-ai-config","Clé supprimée")
+            }.show()
+    }
     private lateinit var web: WebView
     private lateinit var safeRoot: FrameLayout
     private fun applyTheme(theme: String) {
@@ -99,6 +123,8 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         nearbyCancel?.cancel()
         nearbyIo.shutdownNow()
+        shoppingAiIo.shutdownNow()
+        shoppingSpeech?.stop(); shoppingSpeech?.shutdown()
         super.onDestroy()
     }
     private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -438,6 +464,44 @@ class MainActivity : ComponentActivity() {
         }
     }
     inner class Bridge {
+        @JavascriptInterface fun shoppingAiConfigured(): Boolean = shoppingAi.configured()
+        @JavascriptInterface fun shoppingAiSettings() = runOnUiThread { configureShoppingAi() }
+        @JavascriptInterface fun shoppingAiAsk(id: String, data: String) {
+            if (!shoppingAi.configured()) { event("shopping-ai-error",id,"Configure d’abord ta clé Gemini."); return }
+            if (!shoppingAiBusy.compareAndSet(false,true)) { event("shopping-ai-error",id,"Une réponse est déjà en cours."); return }
+            shoppingAiIo.execute {
+                try { val response = shoppingAi.ask(data); if (!isDestroyed) event("shopping-ai-result",id,response) }
+                catch (e: Exception) {
+                    val message = when(e.message) {
+                        "API_HTTP_401","API_HTTP_403" -> "Clé API refusée ou accès non autorisé."
+                        "API_HTTP_429" -> "Quota Gemini atteint. Réessaie plus tard."
+                        else -> "Assistant indisponible : vérifie la connexion, la clé et le modèle Gemini."
+                    }
+                    if (!isDestroyed) event("shopping-ai-error",id,message)
+                } finally { shoppingAiBusy.set(false) }
+            }
+        }
+        @JavascriptInterface fun shoppingVoiceInput() = runOnUiThread {
+            val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"fr-FR")
+                .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Dis ce que tu veux ajouter ou cuisiner")
+            runCatching { shoppingVoice.launch(intent) }.onFailure { event("notice","Dictée indisponible sur cet appareil.") }
+        }
+        @JavascriptInterface fun shoppingSpeak(text: String) = runOnUiThread {
+            fun speak() { shoppingSpeech?.speak(text.take(3500),android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"shopping-ai") }
+            if (shoppingSpeechReady) speak()
+            else {
+                shoppingSpeech?.shutdown()
+                shoppingSpeech = android.speech.tts.TextToSpeech(this@MainActivity) { status ->
+                    if (status == android.speech.tts.TextToSpeech.SUCCESS) {
+                        val lang = shoppingSpeech?.setLanguage(java.util.Locale.FRANCE) ?: -1
+                        shoppingSpeechReady = lang >= 0
+                        if (shoppingSpeechReady) speak() else event("notice","Voix française indisponible.")
+                    } else event("notice","Lecture vocale indisponible.")
+                }
+            }
+        }
         @JavascriptInterface fun findNearby() = runOnUiThread {
             if (nearbyBusy) return@runOnUiThread
             if (nearbyLastRequest != 0L && android.os.SystemClock.elapsedRealtime()-nearbyLastRequest < 60000L) {

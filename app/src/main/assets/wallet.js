@@ -365,12 +365,130 @@ function shoppingChange(item,amount){
   if(!Number.isFinite(amount)||amount<=0||amount>999)return false;
   item.qty=Math.round(amount*100)/100;save();return true;
 }
+
+// Assistant courses: local profile context; no card, account or Drive identifiers sent.
+const shoppingAiSessions=new Map();
+let shoppingAiRequest=null, shoppingAiInput=null, shoppingAiDraft="";
+function shoppingAiSession(p=profile()){
+  if(!shoppingAiSessions.has(p.id))shoppingAiSessions.set(p.id,{messages:[],proposal:[],pending:false,status:""});
+  return shoppingAiSessions.get(p.id);
+}
+function shoppingAiPrefs(p=profile()){
+  if(!state.shoppingAi||typeof state.shoppingAi!=="object")state.shoppingAi={};
+  if(!state.shoppingAi[p.id])state.shoppingAi[p.id]={stock:"",people:4,days:7,preferences:"",history:true};
+  return state.shoppingAi[p.id];
+}
+function shoppingAiNormalize(rows){
+  if(!Array.isArray(rows))return [];
+  const out=[];
+  for(const x of rows.slice(0,100)){
+    if(typeof x?.name!=="string"||!x.name.trim()||typeof x.qty!=="number"||!Number.isFinite(x.qty)||x.qty<0.01||x.qty>999)continue;
+    const name=x.name.trim().slice(0,150);
+    const unit=shoppingUnits.some(u=>u[0]===x.unit)?x.unit:"";
+    const category=shoppingCatalog.find(c=>shoppingKey(c.name)===shoppingKey(name))?.category||String(x.category||"Autres").slice(0,80);
+    out.push({name,qty:Math.round(x.qty*100)/100,unit,category,selected:true});
+  }
+  return out;
+}
+function shoppingAiApply(p,rows){
+  if(profile().id!==p.id)return false;
+  const before=shoppingList(p).map(x=>({...x})), next=before.map(x=>({...x}));
+  for(const x of rows.filter(x=>x.selected)){
+    const old=next.find(i=>shoppingKey(i.name)===shoppingKey(x.name)&&i.unit===x.unit);
+    if(old){const amount=(old.done?0:old.qty)+x.qty;if(amount>999){notice("Quantité maximale dépassée.");return false;}old.qty=Math.round(amount*100)/100;old.done=false;}
+    else {
+      if(next.some(i=>shoppingKey(i.name)===shoppingKey(x.name))){notice("Unité différente pour "+x.name+" : modifie la ligne avant ajout.");return false;}
+      if(next.length>=1000){notice("Liste limitée à 1 000 lignes.");return false;}
+      next.push({id:uid(),name:x.name,qty:x.qty,unit:x.unit,category:x.category,done:false});
+    }
+  }
+  state.shoppingLists[p.id]=next;
+  try{save();return true;}catch{state.shoppingLists[p.id]=before;notice("Enregistrement impossible.");return false;}
+}
+function shoppingAiSend(text){
+  const p=profile(),s=shoppingAiSession(p),cfg=shoppingAiPrefs(p);
+  text=String(text||"").trim().slice(0,2000);
+  if(!text||s.pending||shoppingAiRequest)return;
+  if(!Wallet.shoppingAiConfigured()){Wallet.shoppingAiSettings();return;}
+  const items=xs=>xs.map(({name,qty,unit,done})=>({name,qty,unit,done}));
+  const payload={request:text,stock:cfg.stock,people:cfg.people,days:cfg.days,preferences:cfg.preferences,
+    list:items(shoppingList(p).slice(0,150)),history:cfg.history?shoppingHistory(p).slice(0,5).map(e=>({date:e.date,items:items(e.items.slice(0,80))})):[],
+    conversation:s.messages.slice(-8).map(x=>({role:x.role,text:x.text.slice(0,2500)}))};
+  // Keep the request bounded without silently transmitting unrelated data.
+  while(JSON.stringify(payload).length>46000&&payload.history.length)payload.history.pop();
+  while(JSON.stringify(payload).length>46000&&payload.conversation.length)payload.conversation.shift();
+  if(JSON.stringify(payload).length>46000){s.status="Contexte trop volumineux.";shoppingAiPage();return;}
+  s.messages.push({role:"user",text});s.pending=true;s.status="Analyse en cours…";s.proposal=[];
+  shoppingAiRequest={id:uid(),profile:p.id};shoppingAiDraft="";
+  Wallet.shoppingAiAsk(shoppingAiRequest.id,JSON.stringify(payload));shoppingAiPage();
+}
+function shoppingAiPage(){
+  page("shopping-ai","Assistant courses");
+  const p=profile(),s=shoppingAiSession(p),cfg=shoppingAiPrefs(p);
+  const intro=el("section",undefined,"shopping-ai-panel");
+  intro.append(el("h1","✨ Mon assistant courses"),el("p","Parle-moi de ton frigo, de tes menus ou des produits à ajouter."));
+  const settingsBox=el("details");settingsBox.append(el("summary","Mon foyer et mon frigo"));
+  const stock=el("textarea");stock.rows=4;stock.maxLength=5000;stock.value=cfg.stock;stock.placeholder="Ex. 6 œufs, 500 g de poulet, 2 courgettes, riz…";
+  const people=input(String(cfg.people),"number");people.min="1";people.max="30";
+  const days=input(String(cfg.days),"number");days.min="1";days.max="14";
+  const pref=el("textarea");pref.rows=2;pref.maxLength=1500;pref.value=cfg.preferences;pref.placeholder="Allergies, aliments à éviter, budget, temps de cuisine…";
+  const history=el("input");history.type="checkbox";history.checked=cfg.history;
+  const store=()=>{cfg.stock=stock.value.slice(0,5000);cfg.people=Math.max(1,Math.min(30,Math.round(Number(people.value)||1)));cfg.days=Math.max(1,Math.min(14,Math.round(Number(days.value)||7)));cfg.preferences=pref.value.slice(0,1500);cfg.history=history.checked;save();};
+  for(const e of [stock,people,days,pref,history])e.onchange=store;
+  settingsBox.append(field("Contenu du frigo et des placards",stock),field("Nombre de personnes",people),field("Nombre de jours",days),field("Préférences",pref),field("Utiliser les 5 dernières listes de courses",history));
+  intro.append(settingsBox,el("p","Les demandes et les données de courses sélectionnées sont envoyées à Gemini uniquement lorsque tu envoies un message. La clé reste sur ce téléphone.","money-hint"),
+    button(Wallet.shoppingAiConfigured()?"Configurer la clé Gemini":"Activer Gemini avec ma clé",()=>Wallet.shoppingAiSettings()));
+  main.append(intro);
+  const quick=el("div",undefined,"shopping-ai-actions");
+  quick.append(button("Produits manquants",()=>{store();shoppingAiSend("Quels produits me manquent en tenant compte de mon stock et de mes habitudes ?");}),
+    button("Menus de la semaine",()=>{store();shoppingAiSend("Propose des repas pour "+cfg.days+" jours pour "+cfg.people+" personnes, recettes, quantités et achats manquants.");}),
+    button("Recettes avec mon frigo",()=>{store();shoppingAiSend("Propose des recettes avec mon stock pour "+cfg.people+" personnes et indique les éventuels produits manquants.");}));
+  main.append(quick);
+  for(const m of s.messages.slice(-16)){
+    const bubble=el("section",undefined,"shopping-ai-message "+(m.role==="user"?"shopping-ai-user":""));
+    bubble.append(el("b",m.role==="user"?"Toi":"Assistant"),el("p",m.text));
+    if(m.role!=="user")bubble.append(button("🔊 Écouter",()=>Wallet.shoppingSpeak(m.text)));
+    main.append(bubble);
+  }
+  if(s.proposal.length){
+    const panel=el("section",undefined,"shopping-ai-panel");panel.append(el("h2","Produits proposés – à vérifier"));
+    for(const x of s.proposal){
+      const row=el("div",undefined,"shopping-ai-item"), check=el("input");check.type="checkbox";check.checked=x.selected;check.onchange=()=>x.selected=check.checked;
+      const name=input(x.name);name.maxLength=150;name.onchange=()=>{x.name=name.value.trim().slice(0,150)||x.name;};
+      const qty=input(String(x.qty),"number");qty.min="0.01";qty.max="999";qty.step="any";qty.onchange=()=>{const v=Number(qty.value);if(Number.isFinite(v)&&v>=0.01&&v<=999)x.qty=Math.round(v*100)/100;else qty.value=String(x.qty);};
+      const unit=select(shoppingUnits,x.unit);unit.onchange=()=>x.unit=unit.value;
+      row.append(check,name,qty,unit);panel.append(row);
+    }
+    panel.append(button("Ajouter les produits sélectionnés",()=>{if(shoppingAiApply(p,s.proposal)){s.proposal=[];s.status="Produits ajoutés à ta liste.";shoppingAiPage();}},"primary"));
+    main.append(panel);
+  }
+  if(s.status)main.append(el("p",s.status,"money-hint"));
+  const compose=el("textarea");compose.rows=3;compose.maxLength=2000;compose.placeholder="Ex. Ajoute 2 litres de lait, 6 œufs et du pain…";compose.value=shoppingAiDraft;compose.oninput=()=>shoppingAiDraft=compose.value;shoppingAiInput=compose;
+  const buttons=el("div",undefined,"shopping-ai-actions");
+  const send=button("Envoyer",()=>{store();shoppingAiSend(compose.value);},"primary");
+  send.disabled=s.pending||!!shoppingAiRequest;
+  buttons.append(button("🎙 Parler",()=>Wallet.shoppingVoiceInput()),send);
+  main.append(compose,buttons,button("Effacer la conversation",()=>{if(s.pending)return;s.messages=[];s.proposal=[];s.status="";shoppingAiDraft="";shoppingAiPage();}),button("Retour à ma liste",shoppingPage));
+}
+function shoppingAiEvent(type,a,b){
+  if(type==="shopping-voice"){if(screen==="shopping-ai"&&shoppingAiInput){shoppingAiInput.value=(shoppingAiInput.value+" "+a).trim().slice(0,2000);shoppingAiDraft=shoppingAiInput.value;}return;}
+  if(type==="shopping-ai-config"){if(screen==="shopping-ai")shoppingAiPage();notice(a);return;}
+  if(!shoppingAiRequest||shoppingAiRequest.id!==a)return;
+  const p=state.profiles.find(p=>p.id===shoppingAiRequest.profile);shoppingAiRequest=null;
+  if(!p)return;
+  const s=shoppingAiSession(p);s.pending=false;
+  if(type==="shopping-ai-result"){
+    try{const data=JSON.parse(b);if(typeof data.answer!=="string")throw Error();s.messages.push({role:"assistant",text:data.answer.slice(0,20000)});s.proposal=shoppingAiNormalize(data.items);s.status="";}catch{s.status="Réponse invalide, réessaie.";}
+  }else s.status=b;
+  if(screen==="shopping-ai"&&profile().id===p.id)shoppingAiPage();
+}
+
 function shoppingPage(){
   page("shopping","Liste de courses");
   const p=profile(), items=shoppingList(p);
   const title=el("section",undefined,"shopping-summary");
   title.append(el("small",p.name),el("h1","Mes courses"),el("p","Liste personnelle sur ce téléphone","money-hint"));
-  const summary=el("p");title.append(summary);main.append(title);
+  const summary=el("p");title.append(summary);main.append(title,button("✨ Assistant IA – Courses et recettes",shoppingAiPage,"primary shopping-main"));
   const add=button("＋ Choisir des articles",()=>{shoppingSearch="";shoppingCategory="";shoppingLimit=80;shoppingPicker();},"primary shopping-main");
   const manual=input();manual.placeholder="Ex. fromage de chèvre";manual.maxLength=150;manual.setAttribute("aria-label","Article personnalisé");
   const manualAdd=()=>{if(shoppingAdd(manual.value)){manual.value="";draw();}};
@@ -1055,6 +1173,7 @@ function decodeProfile(data,preserveIds=false) {
   return p;
 }
 window.walletEvent = (type, a, b, c, d) => {
+  if(type.startsWith("shopping-ai-")||type==="shopping-voice")return shoppingAiEvent(type,a,b);
   if(type==="nearby-result"){
     nearbyBusy=false;
     try{
@@ -1188,7 +1307,7 @@ window.walletEvent = (type, a, b, c, d) => {
 window.goBack = () => {
   if (screen === "home" && homeView!=="dashboard") openWallet("dashboard");
   else if (screen === "home" || screen === "setup") Wallet.close();
-  else if (screen === "shopping-picker" || screen === "shopping-history") shoppingPage();
+  else if (screen === "shopping-picker" || screen === "shopping-history" || screen === "shopping-ai") shoppingPage();
   else if (screen === "edit") draft.id ? detail(draft.id) : picker();
   else if(screen==="picker"&&giftMode)giftType();
   else if (screen === "delete") detail(selected);
