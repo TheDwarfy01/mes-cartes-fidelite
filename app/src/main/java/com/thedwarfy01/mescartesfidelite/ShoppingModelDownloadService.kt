@@ -74,7 +74,7 @@ class ShoppingModelDownloadService : Service() {
     private fun notification(message: String, percent: Int? = null): Notification {
         val builder = Notification.Builder(this, if (percent == null) RESULT_CHANNEL else CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Fidélia · Gemma 4 E4B")
+            .setContentTitle("Fidélia · Gemma 4")
             .setContentText(message)
             .setStyle(Notification.BigTextStyle().bigText(message))
             .setContentIntent(openApp())
@@ -91,7 +91,7 @@ class ShoppingModelDownloadService : Service() {
         notifications.createNotificationChannel(NotificationChannel(CHANNEL, "Téléchargement de l’IA", NotificationManager.IMPORTANCE_LOW))
         notifications.createNotificationChannel(NotificationChannel(RESULT_CHANNEL, "Résultat de l’installation de l’IA", NotificationManager.IMPORTANCE_DEFAULT))
         notifications.cancel(RESULT_ID)
-        startForeground(NOTIFICATION_ID, notification("Téléchargement de 3,66 Go…", 0))
+        startForeground(NOTIFICATION_ID, notification("Téléchargement du modèle IA…", 0))
         active = true
         worker = Thread({
             var result = "Téléchargement interrompu ou indisponible. Relance l’installation, de préférence en Wi-Fi."
@@ -106,7 +106,7 @@ class ShoppingModelDownloadService : Service() {
                         else "$RUNNING_PREFIX : $percent %"
                     runCatching { notifications.notify(NOTIFICATION_ID, notification(liveStatus, percent)) }
                 }, target, intent?.getBooleanExtra("force",false) == true)
-                result = "Gemma 4 E4B installé et vérifié. L’IA est prête hors connexion."
+                result = "Gemma 4 ${target.variant} installé et vérifié. L’IA est prête hors connexion."
             } catch (e: Exception) {
                 result = when (e.message) {
                     "SPACE" -> "Espace libre insuffisant. Prévois au moins 4,5 Go libres."

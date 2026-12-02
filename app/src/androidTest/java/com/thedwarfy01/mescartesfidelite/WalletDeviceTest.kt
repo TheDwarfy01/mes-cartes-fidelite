@@ -144,6 +144,20 @@ class WalletDeviceTest {
             assertEquals("true",js(scenario,"shoppingList()[0].done===true&&JSON.parse(Wallet.load()).shoppingLists[profile().id][0].qty===3.5"))
         }
     }
+    @Test fun shoppingAssistantModelChoiceAndBasicVoiceRemainAvailable() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            scenario.onActivity { activity ->
+                val assistant = ShoppingAssistant(activity)
+                val light = assistant.initialRevision("E2B")
+                assertEquals("E2B",light.variant)
+                assertEquals(2588147712L,light.size)
+                assertEquals(light,assistant.parseRevision(light.json()))
+                assertEquals("E4B",assistant.initialRevision().variant)
+            }
+            assertEquals("true",js(scenario,"(()=>{shoppingAiPage();return !document.querySelector('[data-basic-assistant]').disabled&&shoppingAiQuickReply('bonjour').length>0;})()"))
+        }
+    }
     @Test fun shoppingAssistantAnswersSimpleGreetingWithoutLoadingModel() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

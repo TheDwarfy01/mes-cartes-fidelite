@@ -39,11 +39,11 @@ internal class ShoppingInferenceService : Service() {
                 body = ShoppingAssistant(applicationContext).ask(payload)
             } catch (e: OutOfMemoryError) {
                 code = ERROR
-                body = "Mémoire insuffisante pour Gemma E4B. Ferme les autres applications puis réessaie."
+                body = "Mémoire insuffisante pour Gemma. Essaie le modèle léger E2B dans les paramètres ou ferme les autres applications."
                 android.util.Log.e("ShoppingInference","Model memory exhausted",e)
             } catch (e: Exception) {
                 code = ERROR
-                body = if (e.message == "LOW_MEMORY") "Mémoire insuffisante pour Gemma E4B. Ferme les autres applications puis réessaie."
+                body = if (e.message == "LOW_MEMORY") "Mémoire insuffisante pour Gemma. Essaie le modèle léger E2B dans les paramètres ou ferme les autres applications."
                     else "Réponse locale indisponible. Réessaie ou reformule ta demande."
                 android.util.Log.e("ShoppingInference","Model request failed",e)
             } finally {

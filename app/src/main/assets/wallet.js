@@ -457,16 +457,21 @@ function shoppingAiSend(text,approvedWebQuery=""){
     if(s.voiceMode)Wallet.shoppingSpeak(quickReply);
     return;
   }
-  if(!Wallet.shoppingAiConfigured()){Wallet.shoppingAiSettings();return;}
+  if(!Wallet.shoppingAiConfigured()){s.status="Installe Gemma E2B ou E4B pour une conversation libre. Les salutations restent accessibles.";shoppingAiPage();return;}
   const items=xs=>xs.map(({name,qty,unit,done})=>({name,qty,unit,done}));
-  const payload={request:text,approvedWebQuery:String(approvedWebQuery).trim().slice(0,120),stock:cfg.stock,people:cfg.people,days:cfg.days,preferences:cfg.preferences,
+  const payload={request:text,voiceMode:s.voiceMode,approvedWebQuery:String(approvedWebQuery).trim().slice(0,120),stock:cfg.stock,people:cfg.people,days:cfg.days,preferences:cfg.preferences,
     list:items(shoppingList(p).slice(0,100)),favorites:shoppingFavorites(p).slice(0,60),history:cfg.history?shoppingHistory(p).slice(0,5).map(e=>({date:e.date,items:items(e.items.slice(0,50))})):[],
-    conversation:s.messages.slice(-8).map(x=>({role:x.role,text:x.text.slice(0,2500)}))};
+    conversation:s.messages.slice(-6).map(x=>({role:x.role,text:x.text.slice(0,700)}))};
   // Keep the request bounded without silently transmitting unrelated data.
-  while(JSON.stringify(payload).length>15000&&payload.history.length)payload.history.pop();
-  while(JSON.stringify(payload).length>15000&&payload.conversation.length)payload.conversation.shift();
-  if(JSON.stringify(payload).length>15000){s.status="Contexte trop volumineux.";shoppingAiPage();return;}
-  s.messages.push({role:"user",text});s.pending=true;s.status="Analyse en cours…";s.proposal=[];s.favoriteProposal=[];s.webQuery="";
+  const budget=s.voiceMode?5000:6500;
+  let compact=false;
+  while(JSON.stringify(payload).length>budget&&payload.history.length){payload.history.pop();compact=true;}
+  while(JSON.stringify(payload).length>budget&&payload.favorites.length){payload.favorites.pop();compact=true;}
+  while(JSON.stringify(payload).length>budget&&payload.list.length){payload.list.pop();compact=true;}
+  while(JSON.stringify(payload).length>budget&&payload.conversation.length>2){payload.conversation.shift();compact=true;}
+  if(JSON.stringify(payload).length>budget){s.status="Contexte trop volumineux. Raccourcis le stock ou les préférences dans Mon foyer et mon frigo.";shoppingAiPage();return;}
+  if(compact)payload.contextPartial=true;
+  s.messages.push({role:"user",text});s.pending=true;s.status="Gemma prépare sa réponse…";s.proposal=[];s.favoriteProposal=[];s.webQuery="";
   shoppingAiRequest={id:uid(),profile:p.id};s.draft="";
   try{Wallet.shoppingAiAsk(shoppingAiRequest.id,JSON.stringify(payload));}catch(e){shoppingAiRequest=null;s.pending=false;s.status="Impossible de lancer le moteur local. Réessaie.";}
   shoppingAiPage();
@@ -475,7 +480,7 @@ function shoppingAiPage(){
   page("shopping-ai","Assistant courses");
   const p=profile(),s=shoppingAiSession(p),cfg=shoppingAiPrefs(p);
   const intro=el("section",undefined,"shopping-ai-panel");
-  intro.classList.add("shopping-ai-intro");intro.append(el("h1","Mon assistant courses"),el("p","Ton frigo, tes repas, tes courses."));
+  intro.classList.add("shopping-ai-intro");intro.append(el("h1","Mon assistant courses"),el("p","Ton frigo, tes repas, tes courses."),el("small",Wallet.shoppingAiModel()?"Gemma 4 "+Wallet.shoppingAiModel()+" · modèle local":"Mode léger · modèle IA facultatif","money-hint"));
   const settingsBox=el("details");settingsBox.append(el("summary","Mon foyer et mon frigo"));settingsBox.className="shopping-ai-household";
   const stock=el("textarea");stock.rows=4;stock.maxLength=5000;stock.value=cfg.stock;stock.placeholder="Ex. 6 œufs, 500 g de poulet, 2 courgettes, riz…";
   const people=input(String(cfg.people),"number");people.min="1";people.max="30";
@@ -487,8 +492,8 @@ function shoppingAiPage(){
   settingsBox.append(field("Contenu du frigo et des placards",stock),button("🎙 Dicter le contenu de mon frigo",()=>{store();shoppingAiVoiceTarget="stock";Wallet.shoppingVoiceInput();}),field("Nombre de personnes",people),field("Nombre de jours",days),field("Préférences",pref),field("Utiliser les 5 dernières listes de courses",history));
   intro.append(settingsBox);
   const modelPanel=el("section",undefined,"shopping-ai-panel");modelPanel.id="shopping-model-panel";
-  modelPanel.append(el("h2","Installer l’IA locale"),el("p","Gemma 4 E4B fonctionne hors connexion, sans clé API. Téléchargement initial de 3,66 Go.","money-hint"));
-  const modelButton=button("Installer Gemma 4 E4B (3,66 Go)",()=>Wallet.shoppingAiSettings());modelButton.id="shopping-model-button";
+  modelPanel.append(el("h2","Choisir une IA locale"),el("p","Gemma 4 E2B (2,59 Go) pour la voix et E4B (3,66 Go) pour les demandes complexes. Sans connexion ni clé API après installation.","money-hint"));
+  const modelButton=button("Choisir Gemma E2B ou E4B",()=>Wallet.shoppingAiSettings());modelButton.id="shopping-model-button";
   const modelProgress=el("p","","money-hint");modelProgress.id="shopping-model-status";modelProgress.setAttribute("aria-live","polite");
   modelPanel.append(modelButton,modelProgress);
   main.append(modelPanel,intro);
@@ -549,6 +554,7 @@ function shoppingAiPage(){
   });
   const speak=button("🎙 Parler",()=>{shoppingAiVoiceTarget="message";Wallet.shoppingVoiceInput();});
   speak.dataset.requiresShoppingAi="true";mode.dataset.requiresShoppingAi="true";compose.dataset.requiresShoppingAi="true";
+  for(const control of [send,speak,mode,compose])control.dataset.basicAssistant="true";
   speak.replaceChildren(walletIcon("mic"),el("span","Parler"));send.replaceChildren(walletIcon("send"),el("span","Envoyer"));mode.prepend(walletIcon("audio"));
   const stop=button("Arrêter la voix",()=>{s.voiceMode=false;Wallet.shoppingStopVoice();shoppingAiPage();});stop.prepend(walletIcon("stop"));buttons.append(speak,send,mode,stop);
   main.append(compose,buttons,button("Effacer la conversation",()=>{if(s.pending)return;s.messages=[];s.proposal=[];s.webQuery="";s.status="";s.draft="";shoppingAiPage();}),button("Retour à ma liste",shoppingPage));
@@ -560,11 +566,11 @@ function refreshShoppingModelDownload(){
   if(!btn||!status||!panel)return;
   const active=Wallet.shoppingAiDownloadActive(), installed=Wallet.shoppingAiConfigured();
   panel.hidden=installed;
-  btn.textContent=active?"Téléchargement en arrière-plan…":"Installer Gemma 4 E4B (3,66 Go)";
+  btn.textContent=active?"Téléchargement en arrière-plan…":"Choisir Gemma E2B ou E4B";
   btn.disabled=active;
   const message=Wallet.shoppingAiDownloadStatus();
   if(status.textContent!==message)status.textContent=message;
-  document.querySelectorAll("[data-requires-shopping-ai]").forEach(b=>b.disabled=!installed||active||!!shoppingAiRequest||shoppingAiSession().pending);
+  document.querySelectorAll("[data-requires-shopping-ai]").forEach(b=>b.disabled=!!shoppingAiRequest||shoppingAiSession().pending||(!b.dataset.basicAssistant&&(!installed||active)));
 }
 setInterval(refreshShoppingModelDownload,1500);
 function shoppingAiEvent(type,a,b){

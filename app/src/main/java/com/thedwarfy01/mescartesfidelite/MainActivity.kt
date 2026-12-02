@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
     private fun startShoppingInference(id: String, payload: String) {
         if (isDestroyed || isFinishing) return
         if (ShoppingModelDownloadService.isActive()) { event("shopping-ai-error",id,"Installation du modèle en cours."); return }
-        if (!shoppingAi.configured()) { event("shopping-ai-error",id,"Installe d’abord le modèle Gemma 4 local."); return }
+        if (!shoppingAi.configured()) { event("shopping-ai-error",id,"Installe d’abord un modèle Gemma local."); return }
         if (!shoppingAiBusy.compareAndSet(false,true)) { event("shopping-ai-error",id,"Une réponse est déjà en cours."); return }
         lateinit var connection: android.content.ServiceConnection
         fun finish(type: String, body: String) {
@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
                 }.onFailure { finish("shopping-ai-error","Impossible de démarrer le moteur local.") }
             }
             override fun onServiceDisconnected(name: android.content.ComponentName) {
-                finish("shopping-ai-error","Le moteur IA s’est arrêté. Tes cartes et ta liste sont conservées. Ferme les autres applications puis réessaie.")
+                finish("shopping-ai-error","Le moteur IA s’est arrêté. Tes cartes et ta liste sont conservées. Essaie le modèle léger E2B ou ferme les autres applications.")
             }
             override fun onBindingDied(name: android.content.ComponentName) = onServiceDisconnected(name)
             override fun onNullBinding(name: android.content.ComponentName) = onServiceDisconnected(name)
@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
             bindService(Intent(this,ShoppingInferenceService::class.java),connection,android.content.Context.BIND_AUTO_CREATE)
         }.getOrDefault(false)
         if (!shoppingInferenceBound) { finish("shopping-ai-error","Impossible de lancer le moteur IA local."); return }
-        val timeout = Runnable { finish("shopping-ai-error","Le moteur local met trop de temps à répondre. Réessaie avec une demande plus courte.") }
+        val timeout = Runnable { finish("shopping-ai-error","Le moteur local met trop de temps à répondre. Essaie le modèle léger E2B ou une demande plus courte.") }
         shoppingInferenceTimeout = timeout
         shoppingInferenceHandler.postDelayed(timeout,120_000L)
     }
@@ -158,29 +158,36 @@ class MainActivity : ComponentActivity() {
 
     private fun offerShoppingDownload(target: ShoppingAssistant.ModelRevision? = null, force: Boolean = false) {
         val installed = shoppingAi.configured()
-        val gb = if (target != null && target.size > 0) String.format(java.util.Locale.FRANCE,"%.2f",target.size/1e9) else "3,66"
-        val title = if (force) "Réinstaller Gemma 4 E4B" else if (installed) "Mettre à jour Gemma 4 E4B" else "Installer Gemma 4 E4B"
+        val selected = target ?: shoppingAi.initialRevision()
+        val gb = if (selected.size > 0) String.format(java.util.Locale.FRANCE,"%.2f",selected.size/1e9) else "3,66"
+        val title = if (force) "Réinstaller Gemma 4 ${selected.variant}" else "Installer Gemma 4 ${selected.variant}"
         android.app.AlertDialog.Builder(this).setTitle(title)
             .setMessage("Téléchargement de $gb Go, de préférence en Wi-Fi. Tu peux quitter l’écran. Un fichier incomplet est supprimé en cas d’échec." +
-                if (installed) " Le modèle actuel reste installé jusqu’à la validation du nouveau fichier. Il faut assez de place pour les deux." else "")
-            .setPositiveButton("Télécharger") { _, _ -> startShoppingDownload(target,force) }
+                if (installed) " Le modèle actuel reste installé jusqu’à la validation du nouveau fichier, puis est remplacé. Il faut assez de place pour les deux." else "")
+            .setPositiveButton("Télécharger") { _, _ -> startShoppingDownload(selected,force) }
             .setNegativeButton("Annuler",null).show()
     }
 
     private fun configureShoppingAi() {
         if (ShoppingModelDownloadService.isActive()) { event("notice",ShoppingModelDownloadService.status(this)); return }
         if (shoppingAi.configured()) { manageShoppingAi(); return }
-        offerShoppingDownload()
+        chooseShoppingModel()
+    }
+    private fun chooseShoppingModel() {
+        android.app.AlertDialog.Builder(this).setTitle("Choisir le modèle IA local")
+            .setItems(arrayOf("Gemma 4 E2B · 2,59 Go · recommandé pour la voix","Gemma 4 E4B · 3,66 Go · réponses plus élaborées")) { _, choice ->
+                offerShoppingDownload(shoppingAi.initialRevision(if(choice==0) "E2B" else "E4B"))
+            }.setNegativeButton("Annuler",null).show()
     }
 
     private fun manageShoppingAi() {
         val installed = shoppingAi.installedRevision()
         val active = ShoppingModelDownloadService.isActive()
         val actions = if (active) arrayOf("Fermer") else if (installed != null)
-            arrayOf("Rechercher une mise à jour","Réinstaller le modèle","Supprimer le modèle") else
-            arrayOf("Installer Gemma","Rechercher la dernière révision")
+            arrayOf("Rechercher une mise à jour","Réinstaller le modèle","Supprimer le modèle","Changer de modèle E2B / E4B") else
+            arrayOf("Choisir un modèle Gemma","Rechercher la dernière révision")
         val status = ShoppingModelDownloadService.status(this)
-        val description = if (installed == null) "IA non installée" else "Gemma 4 E4B · IA locale\nRévision : ${installed.revision.take(12)}\nStockage : ${String.format(java.util.Locale.FRANCE,"%.2f",installed.size/1e9)} Go"
+        val description = if (installed == null) "IA non installée" else "Gemma 4 ${installed.variant} · IA locale\nRévision : ${installed.revision.take(12)}\nStockage : ${String.format(java.util.Locale.FRANCE,"%.2f",installed.size/1e9)} Go"
         android.app.AlertDialog.Builder(this).setTitle("Paramètres de l’assistant")
             .setItems(actions) { _, choice ->
                 if (active) return@setItems
@@ -198,6 +205,7 @@ class MainActivity : ComponentActivity() {
                                 .onSuccess { event("shopping-ai-config","Modèle supprimé.") }
                                 .onFailure { event("notice","Suppression incomplète. Vérifie le stockage.") }
                         }.setNegativeButton("Annuler",null).show()
+                    3 -> chooseShoppingModel()
                 }
             }
             .setTitle(description + if (status.isNotBlank()) "\n$status" else "")
@@ -226,7 +234,7 @@ class MainActivity : ComponentActivity() {
                         if (changed && announce) {
                             shoppingUpdatePrefs.edit().putString("lastNotified",latest.sha).apply()
                             offerShoppingDownload(latest)
-                        } else if (manual) event("notice","Gemma 4 E4B est à jour.")
+                        } else if (manual) event("notice","Gemma 4 est à jour.")
                     }
                 }
             } catch (e: Exception) {
@@ -667,6 +675,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         @JavascriptInterface fun shoppingAiConfigured(): Boolean = shoppingAi.configured()
+        @JavascriptInterface fun shoppingAiModel(): String = shoppingAi.installedRevision()?.variant.orEmpty()
         @JavascriptInterface fun shoppingAiDownloadStatus(): String = ShoppingModelDownloadService.status(applicationContext)
         @JavascriptInterface fun shoppingAiDownloadActive(): Boolean = ShoppingModelDownloadService.isActive()
         @JavascriptInterface fun shoppingAiSettings() = runOnUiThread { configureShoppingAi() }
