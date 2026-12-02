@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/discover-favicons.py'
+      - 'scripts/catalogue.py'
       - '.github/workflows/recherche-logos.yml'
   workflow_dispatch:
 
@@ -18,7 +19,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - run: python3 -m pip install Pillow==11.3.0
+      - run: python3 -m pip install Pillow==11.3.0 CairoSVG==2.8.2
+      - run: python3 -m py_compile scripts/discover-favicons.py scripts/catalogue.py
       - run: python3 scripts/catalogue.py /tmp/catalogue-cache /tmp/catalogue
       - run: python3 scripts/discover-favicons.py /tmp/catalogue/catalogue.json /tmp/icon-candidates
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

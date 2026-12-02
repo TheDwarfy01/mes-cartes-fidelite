@@ -12,7 +12,9 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageChops
+from defusedxml.ElementTree import fromstring
+from cairosvg.surface import PNGSurface
 
 MAX_BYTES = 1024 * 1024
 Image.MAX_IMAGE_PIXELS = 4_000_000
@@ -43,20 +45,45 @@ class Icons(HTMLParser):
     def __init__(self):
         super().__init__()
         self.links = []
+        self.manifests = []
+        self.logos = []
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         rel = (a.get('rel') or '').lower().split()
         href = a.get('href')
         if tag == 'link' and href and ('icon' in rel or 'apple-touch-icon' in rel or 'apple-touch-icon-precomposed' in rel):
             self.links.append((0 if any('apple-touch' in x for x in rel) else 1, href))
+        if tag == 'link' and href and 'manifest' in rel:
+            self.manifests.append(href)
+        if tag == 'link' and href and 'mask-icon' in rel:
+            self.links.append((2, href))
+        if tag == 'img':
+            src = a.get('src') or a.get('data-src')
+            alt = (a.get('alt') or '').lower()
+            if src and ('logo' in alt or 'logo' in urlsplit(src).path.lower()):
+                self.logos.append(src)
+
+def reject_svg_resource(*args, **kwargs):
+    raise ValueError('External SVG resources disabled')
 
 def image_bytes(data):
+    if data.lstrip().startswith(b'<'):
+        root = fromstring(data)
+        if root.tag not in ('svg', '{http://www.w3.org/2000/svg}svg'):
+            raise ValueError('Not SVG')
+        if len(list(root.iter())) > 1500:
+            raise ValueError('Complex SVG')
+        data = PNGSurface.convert(bytestring=data, output_width=128,
+                                  output_height=128, unsafe=False,
+                                  url_fetcher=reject_svg_resource)
     with warnings.catch_warnings():
         warnings.simplefilter('error', Image.DecompressionBombWarning)
         with Image.open(io.BytesIO(data)) as raw:
             img = ImageOps.exif_transpose(raw).convert('RGBA')
             if min(img.size) < 16 or img.getbbox() is None:
                 raise ValueError('Empty or tiny icon')
+            if all(low == high for low, high in img.getextrema()):
+                raise ValueError('Uniform icon')
             img.thumbnail((128, 128), Image.Resampling.LANCZOS)
             out = io.BytesIO()
             img.save(out, 'WEBP', quality=88)
@@ -65,28 +92,48 @@ def image_bytes(data):
 def discover(site):
     root = site
     links = []
+    logos = []
     try:
         root, html = fetch(site)
         parser = Icons()
         parser.feed(html.decode('utf-8', errors='replace'))
-        links = [urljoin(root, href) for _, href in sorted(parser.links)]
+        links = [(urljoin(root, href), 'html-icon') for _, href in sorted(parser.links)]
+        logos = [(urljoin(root, href), 'html-logo') for href in parser.logos[:6]]
+        for href in parser.manifests[:2]:
+            try:
+                manifest_url, body = fetch(urljoin(root, href))
+                manifest = json.loads(body)
+                for icon in manifest.get('icons', [])[:15]:
+                    if icon.get('src'):
+                        links.append((urljoin(manifest_url, icon['src']), 'manifest-icon'))
+            except Exception:
+                continue
     except Exception:
         pass
-    links += [urljoin(root, '/apple-touch-icon.png'), urljoin(root, '/favicon.ico')]
+    links += [(urljoin(root, '/' + path), 'root-icon') for path in (
+        'apple-touch-icon.png', 'apple-touch-icon-precomposed.png',
+        'favicon.ico', 'favicon.svg', 'favicon.png', 'favicon-32x32.png',
+        'favicon-96x96.png', 'android-chrome-192x192.png')]
     candidates = []
-    for url in list(dict.fromkeys(links))[:7]:
+    seen = set()
+    for url, kind in (links + logos)[:35]:
+        if url in seen:
+            continue
+        seen.add(url)
         try:
             final, data = fetch(url)
             blob, size = image_bytes(data)
-            candidates.append((size[0]*size[1], final, blob))
-            if min(size) >= 96:
+            # A header logo is a fallback, not an automatically validated brand match.
+            score = (min(size) >= 64, kind != 'html-logo', min(size), size[0]*size[1])
+            candidates.append((score, final, blob, kind, size))
+            if min(size) >= 96 and kind in ('html-icon', 'manifest-icon'):
                 break
         except Exception:
             continue
     if not candidates:
         return None
-    _, url, blob = max(candidates, key=lambda x: x[0])
-    return url, blob
+    _, url, blob, kind, size = max(candidates, key=lambda x: x[0])
+    return url, blob, kind, size
 
 def fold(s):
     return ''.join(c for c in unicodedata.normalize('NFKD', s.casefold()) if c.isalnum())
@@ -121,14 +168,14 @@ def main():
             except Exception:
                 result = None
             if result:
-                url, blob = result
+                url, blob, kind, size = result
                 filename = hashlib.sha256(blob).hexdigest()[:24] + '.webp'
                 (icons / filename).write_bytes(blob)
                 for r in group:
-                    records[r['id']] = {'name':r['name'], 'website':site, 'source':url, 'file':filename, 'status':'candidate_unreviewed', 'license':'unknown'}
+                    records[r['id']] = {'name':r['name'], 'website':site, 'source':url, 'source_kind':kind, 'dimensions':list(size), 'file':filename, 'status':'candidate_unreviewed', 'license':'unknown'}
             else:
                 failed.extend({'id':r['id'], 'name':r['name'], 'website':site} for r in group)
-    summary = {'total':len(rows), 'existing_logos':len(rows)-len(missing), 'missing':len(missing), 'missing_with_site':len(eligible), 'attempted':len(selected), 'candidate_count':len(records), 'not_found':len(failed), 'missing_without_site':len(missing)-len(eligible), 'goal_99_percent':(99*len(rows)+99)//100}
+    summary = {'total':len(rows), 'existing_logos':len(rows)-len(missing), 'missing':len(missing), 'missing_with_site':len(eligible), 'attempted':len(selected), 'candidate_count':len(records), 'not_found':len(failed), 'missing_without_site':len(missing)-len(eligible), 'goal_99_percent':(99*len(rows)+99)//100, 'fr_total':sum(bool(r.get('fr')) for r in rows), 'fr_existing':sum(bool(r.get('fr') and r.get('logo')) for r in rows), 'fr_candidates':sum(bool(r.get('fr') and r['id'] in records) for r in rows), 'potential_coverage_percent':round(100*(len(rows)-len(missing)+len(records))/max(1,len(rows)),2)}
     for name, data in [('summary',summary), ('candidates',records), ('not-found',failed), ('without-site',[r for r in missing if not (r.get('website') or '').startswith('https://')])]:
         (args.out / (name+'.json')).write_text(json.dumps(data, ensure_ascii=False, indent=2))
     print(json.dumps(summary, ensure_ascii=False))

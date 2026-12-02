@@ -93,6 +93,12 @@ def build(cache, out):
             logo = matched.get(entry['id']) or (slug + '.png' if slug else '')
             if logo and not row['logo'] and (repo/'xx/stores'/logo).is_file():
                 row['logo'] = logo
+    # Exact French brand names with independently checked official sites.
+    official_fr = {'atol': 'https://www.atol.fr/', 'arkose': 'https://arkose.com/',
+                   'aroma-zone': 'https://www.aroma-zone.com/'}
+    for row in rows.values():
+        if row['fr'] and not row['logo'] and fold(row['name']) in official_fr:
+            row['website'] = official_fr[fold(row['name'])]
     out.mkdir(parents=True,exist_ok=True)
     logos = out / 'logos'
     logos.mkdir(exist_ok=True)
