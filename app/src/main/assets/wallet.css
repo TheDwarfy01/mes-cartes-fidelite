@@ -316,3 +316,6 @@ body[data-screen="shopping-ai"] textarea{width:100%;box-sizing:border-box;font:i
 .shopping-ai-item{display:grid;grid-template-columns:24px minmax(0,1fr) 64px 78px;align-items:center;gap:6px;margin:10px 0}
 .shopping-ai-item input,.shopping-ai-item select{min-width:0;width:100%;box-sizing:border-box;padding:8px}
 .shopping-ai-item input[type="checkbox"]{width:20px}
+
+#shopping-model-panel[hidden]{display:none!important}
+body[data-screen='shopping-ai'] [data-requires-shopping-ai]:disabled{opacity:.42;cursor:default}

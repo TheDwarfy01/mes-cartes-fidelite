@@ -69,23 +69,103 @@ class MainActivity : ComponentActivity() {
                 .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true))
         }.onFailure { event("notice","Impossible de démarrer la dictée locale.") }
     }
-    private fun configureShoppingAi() {
-        if (shoppingAi.configured()) { event("shopping-ai-config","Gemma 4 E4B est installé sur ce téléphone."); return }
-        if (ShoppingModelDownloadService.isActive()) { event("notice","Téléchargement de Gemma déjà en cours. Tu peux quitter cet écran."); return }
-        android.app.AlertDialog.Builder(this).setTitle("Installer Gemma 4 E4B")
-            .setMessage("Téléchargement unique d’environ 3,66 Go. Prévois au moins 4,5 Go libres et de préférence le Wi-Fi. Tu peux utiliser d’autres applications ou verrouiller ton téléphone pendant l’installation. En cas d’échec, le fichier incomplet est supprimé.")
-            .setPositiveButton("Télécharger") { _, _ ->
-                runCatching { ShoppingModelDownloadService.request(this) }
-                    .onSuccess {
-                        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-                            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 941)
-                        }
-                        event("notice","Téléchargement en arrière-plan lancé.")
-                    }
-                    .onFailure { event("notice","Impossible de lancer le téléchargement. Réessaie depuis cet écran.") }
-            }.setNegativeButton("Annuler",null).show()
+    private var shoppingActivityResumed = false
+    private val shoppingUpdateChecking = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val shoppingUpdatePrefs by lazy { getSharedPreferences("shopping_model_updates", MODE_PRIVATE) }
+
+    private fun startShoppingDownload(target: ShoppingAssistant.ModelRevision? = null, force: Boolean = false) {
+        if (shoppingAiBusy.get() || ShoppingModelDownloadService.isActive()) {
+            event("notice","Une réponse ou installation est déjà en cours."); return
+        }
+        runCatching { ShoppingModelDownloadService.request(this,target,force) }
+            .onSuccess {
+                if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 941)
+                }
+                event("notice","Téléchargement en arrière-plan lancé.")
+            }.onFailure { event("notice","Impossible de lancer le téléchargement.") }
     }
+
+    private fun offerShoppingDownload(target: ShoppingAssistant.ModelRevision? = null, force: Boolean = false) {
+        val installed = shoppingAi.configured()
+        val gb = if (target != null && target.size > 0) String.format(java.util.Locale.FRANCE,"%.2f",target.size/1e9) else "3,66"
+        val title = if (force) "Réinstaller Gemma 4 E4B" else if (installed) "Mettre à jour Gemma 4 E4B" else "Installer Gemma 4 E4B"
+        android.app.AlertDialog.Builder(this).setTitle(title)
+            .setMessage("Téléchargement de $gb Go, de préférence en Wi-Fi. Tu peux quitter l’écran. Un fichier incomplet est supprimé en cas d’échec." +
+                if (installed) " Le modèle actuel reste installé jusqu’à la validation du nouveau fichier. Il faut assez de place pour les deux." else "")
+            .setPositiveButton("Télécharger") { _, _ -> startShoppingDownload(target,force) }
+            .setNegativeButton("Annuler",null).show()
+    }
+
+    private fun configureShoppingAi() {
+        if (ShoppingModelDownloadService.isActive()) { event("notice",ShoppingModelDownloadService.status(this)); return }
+        if (shoppingAi.configured()) { manageShoppingAi(); return }
+        offerShoppingDownload()
+    }
+
+    private fun manageShoppingAi() {
+        val installed = shoppingAi.installedRevision()
+        val active = ShoppingModelDownloadService.isActive()
+        val actions = if (active) arrayOf("Fermer") else if (installed != null)
+            arrayOf("Rechercher une mise à jour","Réinstaller le modèle","Supprimer le modèle") else
+            arrayOf("Installer Gemma","Rechercher la dernière révision")
+        val status = ShoppingModelDownloadService.status(this)
+        val description = if (installed == null) "IA non installée" else "Gemma 4 E4B · IA locale\nRévision : ${installed.revision.take(12)}\nStockage : ${String.format(java.util.Locale.FRANCE,"%.2f",installed.size/1e9)} Go"
+        android.app.AlertDialog.Builder(this).setTitle("Paramètres de l’assistant")
+            .setItems(actions) { _, choice ->
+                if (active) return@setItems
+                if (installed == null) {
+                    if (choice == 0) configureShoppingAi() else checkShoppingModelUpdate(true)
+                } else when(choice) {
+                    0 -> checkShoppingModelUpdate(true)
+                    1 -> offerShoppingDownload(installed,true)
+                    2 -> android.app.AlertDialog.Builder(this).setTitle("Supprimer Gemma ?")
+                        .setMessage("Libère le stockage de l’IA. Tes cartes, listes et préférences sont conservées.")
+                        .setPositiveButton("Supprimer") { _, _ ->
+                            if (shoppingAiBusy.get() || ShoppingModelDownloadService.isActive()) {
+                                event("notice","Attends la fin de l’opération en cours.")
+                            } else runCatching { shoppingAi.deleteModel(); ShoppingModelDownloadService.clearStatus(this) }
+                                .onSuccess { event("shopping-ai-config","Modèle supprimé.") }
+                                .onFailure { event("notice","Suppression incomplète. Vérifie le stockage.") }
+                        }.setNegativeButton("Annuler",null).show()
+                }
+            }
+            .setTitle(description + if (status.isNotBlank()) "\n$status" else "")
+            .setNegativeButton("Fermer",null).show()
+    }
+
+    private fun checkShoppingModelUpdate(manual: Boolean) {
+        if (ShoppingModelDownloadService.isActive()) return
+        if (!manual && !shoppingAi.configured()) return
+        val now = System.currentTimeMillis()
+        if (!manual && now-shoppingUpdatePrefs.getLong("lastAttempt",0L)<24L*60*60*1000) return
+        if (!shoppingUpdateChecking.compareAndSet(false,true)) {
+            if (manual) event("notice","Recherche déjà en cours.")
+            return
+        }
+        shoppingUpdatePrefs.edit().putLong("lastAttempt",now).apply()
+        if (manual) event("notice","Recherche de mises à jour Gemma…")
+        Thread({
+            try {
+                val latest = shoppingAi.checkPublishedUpdate()
+                val current = shoppingAi.installedRevision()
+                val changed = latest.sha != current?.sha
+                val announce = manual || shoppingUpdatePrefs.getString("lastNotified","") != latest.sha
+                runOnUiThread {
+                    if (!isDestroyed && !isFinishing && shoppingActivityResumed && !ShoppingModelDownloadService.isActive()) {
+                        if (changed && announce) {
+                            shoppingUpdatePrefs.edit().putString("lastNotified",latest.sha).apply()
+                            offerShoppingDownload(latest)
+                        } else if (manual) event("notice","Gemma 4 E4B est à jour.")
+                    }
+                }
+            } catch (e: Exception) {
+                if (manual && !isDestroyed) event("notice","Vérification indisponible. Réessaie plus tard.")
+            } finally { shoppingUpdateChecking.set(false) }
+        },"gemma-update-check").start()
+    }
+
     private lateinit var web: WebView
     private lateinit var safeRoot: FrameLayout
     private fun applyTheme(theme: String) {
@@ -466,8 +546,14 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() { web.evaluateJavascript("window.goBack?.()", null) }
         })
     }
+    override fun onPause() {
+        shoppingActivityResumed = false
+        super.onPause()
+    }
     override fun onResume() {
         super.onResume()
+        shoppingActivityResumed = true
+        checkShoppingModelUpdate(false)
         retryBackups()
         event("resume-check")
     }
@@ -511,7 +597,9 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun shoppingAiDownloadStatus(): String = ShoppingModelDownloadService.status(applicationContext)
         @JavascriptInterface fun shoppingAiDownloadActive(): Boolean = ShoppingModelDownloadService.isActive()
         @JavascriptInterface fun shoppingAiSettings() = runOnUiThread { configureShoppingAi() }
+        @JavascriptInterface fun shoppingAiManage() = runOnUiThread { manageShoppingAi() }
         @JavascriptInterface fun shoppingAiAsk(id: String, data: String) {
+            if (ShoppingModelDownloadService.isActive()) { event("shopping-ai-error",id,"Installation du modèle en cours."); return }
             if (!shoppingAi.configured()) { event("shopping-ai-error",id,"Installe d’abord le modèle Gemma 4 local."); return }
             if (!shoppingAiBusy.compareAndSet(false,true)) { event("shopping-ai-error",id,"Une réponse est déjà en cours."); return }
             shoppingAiIo.execute {

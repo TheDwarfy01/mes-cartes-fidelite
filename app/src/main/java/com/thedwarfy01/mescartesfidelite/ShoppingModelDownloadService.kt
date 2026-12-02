@@ -24,6 +24,13 @@ class ShoppingModelDownloadService : Service() {
         @Volatile private var liveStatus = ""
         private fun prefs(context: Context) = context.getSharedPreferences("shopping_model_download", Context.MODE_PRIVATE)
         fun isActive() = active
+        fun clearStatus(context: Context) {
+            if (!active) {
+                liveStatus = ""
+                prefs(context).edit().remove("status").apply()
+                context.getSystemService(NotificationManager::class.java).cancel(RESULT_ID)
+            }
+        }
         fun status(context: Context): String {
             if (active) return liveStatus
             val stored = prefs(context).getString("status", "").orEmpty()
@@ -38,14 +45,15 @@ class ShoppingModelDownloadService : Service() {
             }
             return stored
         }
-        @Synchronized fun request(context: Context) {
+        @Synchronized internal fun request(context: Context, target: ShoppingAssistant.ModelRevision? = null, force: Boolean = false) {
             if (active) return
             status(context)
             liveStatus = "$RUNNING_PREFIX : 0 %"
             active = true
             prefs(context).edit().putString("status", liveStatus).apply()
             try {
-                context.startForegroundService(Intent(context, ShoppingModelDownloadService::class.java))
+                context.startForegroundService(Intent(context, ShoppingModelDownloadService::class.java)
+                    .putExtra("revision",target?.json()).putExtra("force",force))
             } catch (e: Exception) {
                 val message = "Impossible de démarrer le téléchargement."
                 prefs(context).edit().putString("status", message).apply()
@@ -91,17 +99,20 @@ class ShoppingModelDownloadService : Service() {
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MesCartesFidelite:GemmaDownload")
             try {
                 wakeLock.acquire(6 * 60 * 60 * 1000L)
-                ShoppingAssistant(applicationContext).download { percent ->
+                val assistant = ShoppingAssistant(applicationContext)
+                val target = intent?.getStringExtra("revision")?.let { assistant.parseRevision(it) } ?: assistant.initialRevision()
+                assistant.download({ percent ->
                     liveStatus = if (percent == 100) "$RUNNING_PREFIX : vérification terminée"
                         else "$RUNNING_PREFIX : $percent %"
                     runCatching { notifications.notify(NOTIFICATION_ID, notification(liveStatus, percent)) }
-                }
+                }, target, intent?.getBooleanExtra("force",false) == true)
                 result = "Gemma 4 E4B installé et vérifié. L’IA est prête hors connexion."
             } catch (e: Exception) {
                 result = when (e.message) {
                     "SPACE" -> "Espace libre insuffisant. Prévois au moins 4,5 Go libres."
                     "HASH", "SIZE" -> "Intégrité du modèle non confirmée. Téléchargement rejeté."
                     "CLEANUP" -> "Impossible de supprimer le fichier incomplet. Vérifie le stockage."
+                    "COMPATIBILITY" -> "Nouvelle révision incompatible avec le moteur actuel. L’ancien modèle est conservé."
                     else -> result
                 }
             } finally {

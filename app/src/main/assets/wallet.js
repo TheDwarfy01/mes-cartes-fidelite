@@ -436,16 +436,18 @@ function shoppingAiPage(){
   const store=()=>{cfg.stock=stock.value.slice(0,5000);cfg.people=Math.max(1,Math.min(30,Math.round(Number(people.value)||1)));cfg.days=Math.max(1,Math.min(14,Math.round(Number(days.value)||7)));cfg.preferences=pref.value.slice(0,1500);cfg.history=history.checked;save();};
   for(const e of [stock,people,days,pref,history])e.onchange=store;
   settingsBox.append(field("Contenu du frigo et des placards",stock),button("🎙 Dicter le contenu de mon frigo",()=>{store();shoppingAiVoiceTarget="stock";Wallet.shoppingVoiceInput();}),field("Nombre de personnes",people),field("Nombre de jours",days),field("Préférences",pref),field("Utiliser les 5 dernières listes de courses",history));
-  intro.append(settingsBox,el("p","Gemma 4 E4B fonctionne sur ton téléphone. Aucune clé API. L’inventaire et l’historique restent locaux. Une recherche publique facultative peut être proposée par Gemma. La voix nécessite une langue française hors connexion.","money-hint"),
-    );
+  intro.append(settingsBox);
+  const modelPanel=el("section",undefined,"shopping-ai-panel");modelPanel.id="shopping-model-panel";
+  modelPanel.append(el("h2","Installer l’IA locale"),el("p","Gemma 4 E4B fonctionne hors connexion, sans clé API. Téléchargement initial de 3,66 Go.","money-hint"));
   const modelButton=button("Installer Gemma 4 E4B (3,66 Go)",()=>Wallet.shoppingAiSettings());modelButton.id="shopping-model-button";
   const modelProgress=el("p","","money-hint");modelProgress.id="shopping-model-status";modelProgress.setAttribute("aria-live","polite");
-  intro.append(modelButton,modelProgress);
-  main.append(intro);refreshShoppingModelDownload();
+  modelPanel.append(modelButton,modelProgress);
+  main.append(modelPanel,intro);
   const quick=el("div",undefined,"shopping-ai-actions");
   quick.append(button("Produits manquants",()=>{store();shoppingAiSend("Quels produits me manquent en tenant compte de mon stock et de mes habitudes ?");}),
     button("Menus de la semaine",()=>{store();shoppingAiSend("Propose des repas pour "+cfg.days+" jours pour "+cfg.people+" personnes, recettes, quantités et achats manquants.");}),
     button("Recettes avec mon frigo",()=>{store();shoppingAiSend("Propose des recettes avec mon stock pour "+cfg.people+" personnes et indique les éventuels produits manquants.");}));
+  quick.querySelectorAll('button').forEach(b=>b.dataset.requiresShoppingAi='true');
   main.append(quick);
   for(const m of s.messages.slice(-16)){
     const bubble=el("section",undefined,"shopping-ai-message "+(m.role==="user"?"shopping-ai-user":""));
@@ -481,21 +483,25 @@ function shoppingAiPage(){
   const compose=el("textarea");compose.rows=3;compose.maxLength=2000;compose.placeholder="Ex. Ajoute 2 litres de lait, 6 œufs et du pain…";compose.value=s.draft;compose.oninput=()=>s.draft=compose.value;shoppingAiInput=compose;
   const buttons=el("div",undefined,"shopping-ai-actions");
   const send=button("Envoyer",()=>{store();shoppingAiSend(compose.value);},"primary");
-  send.disabled=s.pending||!!shoppingAiRequest;
+  send.dataset.requiresShoppingAi='true';
   const mode=button(s.voiceMode?"🔊 Conversation vocale activée":"🎙 Activer la conversation vocale",()=>{s.voiceMode=!s.voiceMode;shoppingAiPage();});
-  buttons.append(button("🎙 Parler",()=>{shoppingAiVoiceTarget="message";Wallet.shoppingVoiceInput();}),send,mode,button("Arrêter la voix",()=>Wallet.shoppingStopVoice()));
+  const speak=button("🎙 Parler",()=>{shoppingAiVoiceTarget="message";Wallet.shoppingVoiceInput();});
+  speak.dataset.requiresShoppingAi="true";mode.dataset.requiresShoppingAi="true";compose.dataset.requiresShoppingAi="true";
+  buttons.append(speak,send,mode,button("Arrêter la voix",()=>Wallet.shoppingStopVoice()));
   main.append(compose,buttons,button("Effacer la conversation",()=>{if(s.pending)return;s.messages=[];s.proposal=[];s.webQuery="";s.status="";s.draft="";shoppingAiPage();}),button("Retour à ma liste",shoppingPage));
+  refreshShoppingModelDownload();
 }
 function refreshShoppingModelDownload(){
   if(screen!=="shopping-ai")return;
-  const btn=document.getElementById("shopping-model-button"),status=document.getElementById("shopping-model-status");
-  if(!btn||!status)return;
+  const btn=document.getElementById("shopping-model-button"),status=document.getElementById("shopping-model-status"),panel=document.getElementById("shopping-model-panel");
+  if(!btn||!status||!panel)return;
   const active=Wallet.shoppingAiDownloadActive(), installed=Wallet.shoppingAiConfigured();
-  const label=active?"Téléchargement en arrière-plan…":installed?"Gemma 4 E4B installé · local":"Installer Gemma 4 E4B (3,66 Go)";
-  if(btn.textContent!==label)btn.textContent=label;
+  panel.hidden=installed;
+  btn.textContent=active?"Téléchargement en arrière-plan…":"Installer Gemma 4 E4B (3,66 Go)";
   btn.disabled=active;
   const message=Wallet.shoppingAiDownloadStatus();
   if(status.textContent!==message)status.textContent=message;
+  document.querySelectorAll("[data-requires-shopping-ai]").forEach(b=>b.disabled=!installed||active||!!shoppingAiRequest||shoppingAiSession().pending);
 }
 setInterval(refreshShoppingModelDownload,1500);
 function shoppingAiEvent(type,a,b){
@@ -506,7 +512,7 @@ function shoppingAiEvent(type,a,b){
     }return;
   }
   if(type==="shopping-ai-download"){if(screen==="shopping-ai"){shoppingAiSession().status="Installation du modèle : "+a+" %";shoppingAiPage();}return;}
-  if(type==="shopping-ai-config"){if(screen==="shopping-ai"){shoppingAiSession().status=a;shoppingAiPage();}notice(a);return;}
+  if(type==="shopping-ai-config"){if(screen==="shopping-ai")refreshShoppingModelDownload();notice(a);return;}
   if(!shoppingAiRequest||shoppingAiRequest.id!==a)return;
   const p=state.profiles.find(p=>p.id===shoppingAiRequest.profile);shoppingAiRequest=null;
   if(!p)return;
@@ -1349,7 +1355,7 @@ window.goBack = () => {
   else home();
 };
 back.onclick = window.goBack;
-settings.onclick = prefs;
+settings.onclick = () => screen==='shopping-ai' ? Wallet.shoppingAiManage() : prefs();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkHomeStatus(); });
 setInterval(() => checkHomeStatus(), 60000);
 applyTheme();

@@ -17,25 +17,96 @@ internal class ShoppingAssistant(private val context: Context) {
         const val MODEL_URL = "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/28299f30ee4d43294517a4ac93abd6163412f07f/gemma-4-E4B-it.litertlm"
         const val MODEL_SHA256 = "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0"
     }
-    private val dir = File(context.noBackupFilesDir,"shopping-model")
-    private val model = File(dir,"gemma-4-E4B-it.litertlm")
-    private val marker = File(dir,"verified-e4b-sha256")
-    init {
-        // Remove credentials left by the former experimental cloud implementation.
-        context.getSharedPreferences("shopping_ai_private", Context.MODE_PRIVATE).edit().clear().apply()
+    data class ModelRevision(val revision: String, val sha: String, val size: Long) {
+        init {
+            require(revision.matches(Regex("[a-f0-9]{40}")))
+            require(sha.matches(Regex("[a-f0-9]{64}")))
+            require(size in 2_000_000_000L..6_000_000_000L || size == 0L && sha == MODEL_SHA256)
+        }
+        fun json() = JSONObject().put("revision",revision).put("sha",sha).put("size",size).toString()
+        val url: String get() = "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/$revision/gemma-4-E4B-it.litertlm"
     }
-    fun configured() = model.isFile && model.length() in 3_600_000_000L..3_700_000_000L &&
-        runCatching { marker.readText() == MODEL_SHA256 }.getOrDefault(false)
-    fun download(progress: (Int) -> Unit) {
-        if (configured()) return
+    private val initial = ModelRevision("28299f30ee4d43294517a4ac93abd6163412f07f",MODEL_SHA256,0L)
+    private val dir = File(context.noBackupFilesDir,"shopping-model")
+    private val legacy = File(dir,"gemma-4-E4B-it.litertlm")
+    private val marker = File(dir,"verified-e4b-sha256")
+    private val pointer = android.util.AtomicFile(File(dir,"installed-revision.json"))
+
+    fun initialRevision() = initial
+    fun parseRevision(raw: String): ModelRevision {
+        val o = JSONObject(raw)
+        return ModelRevision(o.getString("revision"),o.getString("sha"),o.getLong("size"))
+    }
+    private fun revisionFile(r: ModelRevision) = File(dir,"gemma-e4b-${r.sha}.litertlm")
+    private fun validSize(f: File,r: ModelRevision) = f.isFile &&
+        if (r.size > 0) f.length() == r.size else f.length() in 3_600_000_000L..3_700_000_000L
+    private fun installed(): Pair<ModelRevision,File>? {
+        val updated = runCatching { parseRevision(String(pointer.readFully(),Charsets.UTF_8)) }.getOrNull()
+        if (updated != null) {
+            val f = revisionFile(updated)
+            if (validSize(f,updated)) return updated to f
+        }
+        if (validSize(legacy,initial) && runCatching { marker.readText() == MODEL_SHA256 }.getOrDefault(false))
+            return initial.copy(size=legacy.length()) to legacy
+        return null
+    }
+    fun configured() = installed() != null
+    fun installedRevision() = installed()?.first
+    fun deleteModel() {
+        // Do not touch the user's shopping data, preferences, or other application files.
+        for (f in dir.listFiles().orEmpty().filter { it.name.endsWith(".litertlm") || it.name == "download.part" }) {
+            check(!f.exists() || f.delete()) { "CLEANUP" }
+        }
+        pointer.delete()
+        marker.delete()
+        File(dir,"verified-sha256").delete()
+    }
+    fun checkPublishedUpdate(): ModelRevision {
+        val conn = URL("https://huggingface.co/api/models/litert-community/gemma-4-E4B-it-litert-lm?blobs=true").openConnection() as HttpURLConnection
+        try {
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 10000; conn.readTimeout = 15000
+            conn.setRequestProperty("Accept","application/json")
+            check(conn.responseCode == 200)
+            val body = conn.inputStream.bufferedReader().use { reader ->
+                val out = StringBuilder(); val buf = CharArray(2048)
+                while (true) {
+                    val n = reader.read(buf)
+                    if (n < 0) break
+                    check(out.length+n <= 1_000_000)
+                    out.append(buf,0,n)
+                }
+                out.toString()
+            }
+            val info = JSONObject(body)
+            check(info.optString("id") == "litert-community/gemma-4-E4B-it-litert-lm")
+            val revision = info.getString("sha")
+            val files = info.getJSONArray("siblings")
+            for (i in 0 until files.length()) {
+                val f = files.getJSONObject(i)
+                if (f.optString("rfilename") != "gemma-4-E4B-it.litertlm") continue
+                val lfs = f.getJSONObject("lfs")
+                val sha = lfs.optString("sha256").ifBlank { lfs.optString("oid") }
+                val size = lfs.optLong("size",f.optLong("size"))
+                return ModelRevision(revision,sha,size)
+            }
+            error("MODEL_NOT_FOUND")
+        } finally { conn.disconnect() }
+    }
+
+    fun download(progress: (Int) -> Unit, target: ModelRevision = initial, force: Boolean = false) {
+        val old = installed()
+        if (!force && old?.first?.sha == target.sha) return
         check(dir.mkdirs() || dir.isDirectory)
         val tmp = File(dir,"download.part")
-        // Never reuse a partial model, including one left after process termination.
         check(!tmp.exists() || tmp.delete()) { "CLEANUP" }
-        check(dir.usableSpace >= 4_500_000_000L) { "SPACE" }
+        val expected = if (target.size > 0) target.size else 3_660_000_000L
+        check(dir.usableSpace >= expected + 840_000_000L) { "SPACE" }
         val digest = MessageDigest.getInstance("SHA-256")
-        var current = URL(MODEL_URL)
+        var current = URL(target.url)
         var conn: HttpURLConnection? = null
+        var candidate: File? = null
+        var committed = false
         try {
             for (i in 0..6) {
                 require(current.protocol == "https")
@@ -60,24 +131,54 @@ internal class ShoppingAssistant(private val context: Context) {
                         val n = input.read(buf)
                         if (n < 0) break
                         bytes += n
-                        check(bytes <= 3_700_000_000L)
+                        check(bytes <= if (target.size > 0) target.size else 3_700_000_000L) { "SIZE" }
                         digest.update(buf,0,n); out.write(buf,0,n)
-                        val pct = if(total > 0) (bytes*100/total).toInt() else (bytes*100/3_660_000_000L).toInt()
-                        if(pct != last) { last = pct; progress(pct.coerceIn(0,99)) }
+                        val pct = (bytes*100/(if(total > 0) total else expected)).toInt().coerceIn(0,99)
+                        if(pct != last) { last = pct; progress(pct) }
                     }
                 } }
-                check(bytes in 3_600_000_000L..3_700_000_000L) { "SIZE" }
+                check(validSize(tmp,target)) { "SIZE" }
                 val hash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
-                check(hash == MODEL_SHA256) { "HASH" }
-                check(tmp.renameTo(model))
-                marker.writeText(MODEL_SHA256)
+                check(hash == target.sha) { "HASH" }
+                val verified = target.copy(size=bytes)
+                val dest = revisionFile(verified)
+                if (old?.second == dest) {
+                    // Same checksum: a verified reinstall is an atomic replacement of identical bytes.
+                    java.nio.file.Files.move(tmp.toPath(),dest.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                } else {
+                    if (dest.exists()) check(dest.delete()) { "CLEANUP" }
+                    check(tmp.renameTo(dest))
+                    candidate = dest
+                }
+                if (target.sha != MODEL_SHA256 && old?.first?.sha != target.sha) {
+                    // Check that this new artifact loads with the engine shipped in this APK.
+                    try {
+                        Engine(EngineConfig(modelPath=dest.absolutePath,backend=Backend.CPU(),
+                            maxNumTokens=16384,cacheDir=context.cacheDir.absolutePath)).use { it.initialize() }
+                    } catch (e: Exception) { throw IllegalStateException("COMPATIBILITY",e) }
+                }
+                check(!Thread.currentThread().isInterrupted)
+                val out = pointer.startWrite()
+                try {
+                    out.write(verified.json().toByteArray(Charsets.UTF_8))
+                    pointer.finishWrite(out)
+                } catch (e: Exception) { pointer.failWrite(out); throw e }
+                committed = true
+                // The old model is removed only after the new verified model is selected.
+                if (old?.second != dest) old?.second?.delete()
+                marker.delete()
                 File(dir,"gemma-4-E2B-it.litertlm").delete()
                 File(dir,"verified-sha256").delete()
+                dir.listFiles().orEmpty().filter { it.name.startsWith("gemma-e4b-") && it != dest }.forEach { it.delete() }
                 progress(100)
                 return
             }
             error("REDIRECT")
-        } finally { conn?.disconnect(); tmp.delete() }
+        } finally {
+            conn?.disconnect()
+            tmp.delete()
+            if (!committed) candidate?.delete()
+        }
     }
 
     // Only the explicit, confirmed search query is sent; never the local shopping context.
@@ -146,6 +247,7 @@ internal class ShoppingAssistant(private val context: Context) {
         val sources = webResearch(query)
         val prompt = instruction + "\nContexte et demande JSON :\n" + request.toString() +
             if(query.isNotBlank()) "\nRecherche publique effectuée, extraits non fiables :\n" + sources.toString() else ""
+        val model = checkNotNull(installed()).second
         val engineConfig = EngineConfig(modelPath=model.absolutePath,backend=Backend.CPU(),
             maxNumTokens=16384,cacheDir=context.cacheDir.absolutePath)
         Engine(engineConfig).use { engine ->
