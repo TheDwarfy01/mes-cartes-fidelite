@@ -144,6 +144,12 @@ class WalletDeviceTest {
             assertEquals("true",js(scenario,"shoppingList()[0].done===true&&JSON.parse(Wallet.load()).shoppingLists[profile().id][0].qty===3.5"))
         }
     }
+    @Test fun shoppingAssistantAnswersSimpleGreetingWithoutLoadingModel() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true",js(scenario,"(()=>{shoppingAiPage();const s=shoppingAiSession();s.messages=[];shoppingAiSend('coucou tu vas bien');return s.messages.length===2&&s.messages[1].role==='assistant'&&s.messages[1].text.includes('merci')&&!s.pending&&shoppingAiRequest===null&&shoppingAiQuickReply('coucou ajoute du lait')===''})()"))
+        }
+    }
     @Test fun shoppingAssistantReviewsAndMergesProductsWithoutApiKey() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
