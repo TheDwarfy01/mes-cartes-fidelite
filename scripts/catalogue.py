@@ -58,6 +58,72 @@ def get_data(cache, relative, name):
         path.write_bytes(urlopen(url, timeout=120).read())
     return json.loads(path.read_bytes())
 
+# Individually reviewed logo sources, by exact Wikidata identifier.
+# Trademark rights remain with their owners; image credits are displayed in Settings.
+REVIEWED_LOGOS = {
+    'Q2818601': {
+        'name': '8 à Huit', 'author': 'Groupe Carrefour', 'license': 'PD-textlogo',
+        'page': 'https://commons.wikimedia.org/wiki/File:Logo_8_A_Huit.svg',
+        'source': 'https://upload.wikimedia.org/wikipedia/commons/2/2f/Logo_8_A_Huit.svg',
+        'website': 'https://www.franchises-market.carrefour.fr/nos-enseignes/',
+    },
+    'Q56317220': {
+        'name': 'Aroma-Zone', 'author': 'Aroma-Zone (service marque)', 'license': 'CC BY 3.0',
+        'license_url': 'https://creativecommons.org/licenses/by/3.0/',
+        'page': 'https://commons.wikimedia.org/wiki/File:Logo-aroma-zone.png',
+        'source': 'https://upload.wikimedia.org/wikipedia/commons/4/4d/Logo-aroma-zone.png',
+        'website': 'https://www.aroma-zone.com/',
+    },
+}
+
+def reviewed_logos(rows, cache, logos, out):
+    import io
+    from urllib.request import Request
+    credits = {}
+    for key, record in REVIEWED_LOGOS.items():
+        if key not in rows:
+            raise ValueError('Reviewed logo brand missing: '+key)
+        if rows[key]['logo']:
+            # Prefer the explicitly matched and credited source for these reported brands.
+            pass
+        path = cache / ('reviewed-' + key + ('.svg' if record['source'].endswith('.svg') else '.png'))
+        if not path.exists():
+            req = Request(record['source'], headers={'User-Agent':'MesCartesFidelite/1.0 (github.com/TheDwarfy01/mes-cartes-fidelite)'})
+            with urlopen(req, timeout=30) as response:
+                if urlsplit(response.geturl()).hostname != 'upload.wikimedia.org':
+                    raise ValueError('Unexpected logo host')
+                data = response.read(2*1024*1024+1)
+            if not data or len(data)>2*1024*1024:
+                raise ValueError('Invalid reviewed logo size')
+            path.write_bytes(data)
+        data = path.read_bytes()
+        if path.suffix == '.svg':
+            from cairosvg.surface import PNGSurface
+            from defusedxml.ElementTree import fromstring
+            root = fromstring(data)
+            if root.tag not in ('svg','{http://www.w3.org/2000/svg}svg') or len(list(root.iter()))>1500:
+                raise ValueError('Invalid reviewed SVG')
+            def deny(*args, **kwargs):
+                raise ValueError('External SVG resources disabled')
+            data = PNGSurface.convert(bytestring=data, output_width=240, output_height=80, unsafe=False, url_fetcher=deny)
+        with Image.open(io.BytesIO(data)) as original:
+            if original.width*original.height>4_000_000:
+                raise ValueError('Reviewed logo too large')
+            img = original.convert('RGBA')
+            if img.getbbox() is None:
+                raise ValueError('Empty logo')
+            img.thumbnail((120,120),Image.Resampling.LANCZOS)
+            square = Image.new('RGBA',(128,128),'white')
+            square.alpha_composite(img,((128-img.width)//2,(128-img.height)//2))
+            filename = 'reviewed-'+key+'.webp'
+            square.convert('RGB').save(logos/filename,'WEBP',quality=93)
+        rows[key]['logo'] = filename
+        if not rows[key]['website']:
+            rows[key]['website'] = record['website']
+        credits[key] = {**record,'file':filename,'changes':'Redimensionnement, fond blanc, conversion WebP'}
+    (out/'reviewed-logo-sources.json').write_text(json.dumps(credits,ensure_ascii=False),encoding='utf-8')
+    print('REVIEWED LOGOS PACKAGED:',json.dumps(list(credits),ensure_ascii=False))
+
 def build(cache, out):
     cache.mkdir(parents=True, exist_ok=True)
     nsi = get_data(cache, 'json/nsi.min.json', 'nsi.json')['nsi']
@@ -150,6 +216,10 @@ def build(cache, out):
                 used[key] = credit
             (out/'favicon-sources.json').write_text(json.dumps(used,ensure_ascii=False))
             print(len(used),'favicons candidats intégrés au catalogue de test')
+    # Exact brand identity for sites missing from the secure NSI snapshot.
+    if 'Q110138105' in rows and not rows['Q110138105']['website']:
+        rows['Q110138105']['website'] = 'https://acaiconcept.com/'
+    reviewed_logos(rows, cache, logos, out)
     # Curated links: never assign French offers to a foreign chain with the same name.
     curated = json.loads(Path(__file__).with_name('catalogue-links.json').read_text())
     for row in rows.values():

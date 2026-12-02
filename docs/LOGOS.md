@@ -12,3 +12,9 @@ https://commons.wikimedia.org/wiki/File:Barry%27s_Logo.svg (PD-textlogo, marque 
 Les sites sans favicon raster, sans site identifié ou dont l'accès échoue nécessitent
 une seconde passe (Wikidata P154, Wikimedia Commons, sources officielles, SVG).
 Conserver un compteur séparé : logos vérifiés, candidats, pictogrammes génériques.
+
+## Sources vérifiées individuellement
+
+- 8 à Huit (Q2818601) : [Groupe Carrefour, Logo 8 A Huit.svg](https://commons.wikimedia.org/wiki/File:Logo_8_A_Huit.svg), PD-textlogo. Marque déposée.
+- Aroma-Zone (Q56317220) : [Aroma-Zone (service marque), Logo-aroma-zone.png](https://commons.wikimedia.org/wiki/File:Logo-aroma-zone.png), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- Adaptation des deux fichiers : redimensionnement, fond blanc et conversion WebP. Les logos identifient les enseignes et ne signifient ni partenariat ni approbation.

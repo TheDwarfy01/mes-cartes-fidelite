@@ -94,11 +94,12 @@ def image_bytes(data):
             img.save(out, 'WEBP', quality=88)
             return out.getvalue(), img.size
 
-PRIORITY = {'atol', 'atollesopticiens', 'atolopticiens', 'atolmonopticien', 'arkose', 'aromazone'}
+PRIORITY = {'atol', 'atollesopticiens', 'atolopticiens', 'atolmonopticien', 'arkose', 'aromazone', '8ahuit', 'acaiconcept'}
 ALTERNATE = {
     'atol.fr': ['https://magasins.atol.fr/', 'https://atol.fr/'],
     'arkose.com': ['https://www.arkose.com/'],
     'aroma-zone.com': ['https://aroma-zone.com/'],
+    'acaiconcept.com': ['https://franquiaacaiconcept.com.br/', 'https://acaiconcept.com/country/brasil/'],
 }
 
 def domain(site):
@@ -205,7 +206,8 @@ def main():
     p.add_argument('--priority-only', action='store_true')
     args = p.parse_args()
     rows = json.loads(args.catalogue.read_text())
-    missing = [r for r in rows if not r.get('logo')]
+    all_missing = [r for r in rows if not r.get('logo')]
+    missing = all_missing[:]
     if args.priority_only:
         missing = [r for r in missing if fold(r['name']) in PRIORITY]
     # Prioritize the explicitly reported French brands.
@@ -239,8 +241,8 @@ def main():
                 failed.extend({'id':r['id'], 'name':r['name'], 'website':site} for r in group)
     priority = [{'name':r['name'],'id':r['id'],'website':r.get('website',''),'status':'already-packaged' if r.get('logo') else 'candidate-found' if r['id'] in records else 'not-found'} for r in rows if fold(r['name']) in PRIORITY]
     print('PRIORITY ICON AUDIT:', json.dumps(priority, ensure_ascii=False))
-    summary = {'total':len(rows), 'existing_logos':len(rows)-len(missing), 'missing':len(missing), 'missing_with_site':len(eligible), 'attempted':len(selected), 'candidate_count':len(records), 'not_found':len(failed), 'missing_without_site':len(missing)-len(eligible), 'goal_99_percent':(99*len(rows)+99)//100, 'fr_total':sum(bool(r.get('fr')) for r in rows), 'fr_existing':sum(bool(r.get('fr') and r.get('logo')) for r in rows), 'fr_candidates':sum(bool(r.get('fr') and r['id'] in records) for r in rows), 'potential_coverage_percent':round(100*(len(rows)-len(missing)+len(records))/max(1,len(rows)),2)}
-    for name, data in [('summary',summary), ('priority-audit',priority), ('candidates',records), ('not-found',failed), ('without-site',[r for r in missing if not (r.get('website') or '').startswith('https://')])]:
+    summary = {'total':len(rows), 'existing_logos':len(rows)-len(all_missing), 'missing':len(all_missing), 'missing_with_site':len(eligible), 'attempted':len(selected), 'candidate_count':len(records), 'not_found':len(failed), 'missing_without_site':len(missing)-len(eligible), 'goal_99_percent':(99*len(rows)+99)//100, 'fr_total':sum(bool(r.get('fr')) for r in rows), 'fr_existing':sum(bool(r.get('fr') and r.get('logo')) for r in rows), 'fr_candidates':sum(bool(r.get('fr') and r['id'] in records) for r in rows), 'potential_coverage_percent':round(100*(len(rows)-len(all_missing)+len(records))/max(1,len(rows)),2)}
+    for name, data in [('summary',summary), ('priority-audit',priority), ('candidates',records), ('not-found',failed), ('without-site',[r for r in all_missing if not (r.get('website') or '').startswith('https://')])]:
         (args.out / (name+'.json')).write_text(json.dumps(data, ensure_ascii=False, indent=2))
     print(json.dumps(summary, ensure_ascii=False))
 

@@ -1257,6 +1257,11 @@ function prefs() {
       brands.length.toLocaleString("fr-FR") +
         " enseignes · Name Suggestion Index, Wikidata et logos Open Food Facts. Les programmes de fidélité dépendent des magasins.",
     ),
+    button("Crédits des logos Wikimedia",()=>Wallet.site("https://github.com/TheDwarfy01/mes-cartes-fidelite/blob/main/docs/LOGOS.md")),
+    el("p","8 à Huit : Groupe Carrefour (PD-textlogo). Aroma-Zone : Aroma-Zone (service marque), CC BY 3.0. Images redimensionnées sur fond blanc, converties en WebP. Les marques restent la propriété de leurs titulaires."),
+    button("Source 8 à Huit",()=>Wallet.site("https://commons.wikimedia.org/wiki/File:Logo_8_A_Huit.svg")),
+    button("Source Aroma-Zone",()=>Wallet.site("https://commons.wikimedia.org/wiki/File:Logo-aroma-zone.png")),
+    button("Licence CC BY 3.0",()=>Wallet.site("https://creativecommons.org/licenses/by/3.0/")),
   );
 }
 function decodeProfile(data,preserveIds=false) {
