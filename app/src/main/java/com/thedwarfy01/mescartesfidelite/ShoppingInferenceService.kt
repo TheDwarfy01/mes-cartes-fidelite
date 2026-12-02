@@ -20,6 +20,7 @@ internal class ShoppingInferenceService : Service() {
     }
     private val worker = Executors.newSingleThreadExecutor()
     private val running = AtomicBoolean(false)
+    private val assistant by lazy { ShoppingAssistant(applicationContext) }
     private val endpoint = Messenger(Handler(Looper.getMainLooper()) { message ->
         if (message.what != ASK) return@Handler false
         val reply = message.replyTo ?: return@Handler true
@@ -36,7 +37,7 @@ internal class ShoppingInferenceService : Service() {
                 val memory = android.app.ActivityManager.MemoryInfo()
                 manager.getMemoryInfo(memory)
                 check(!memory.lowMemory) { "LOW_MEMORY" }
-                body = ShoppingAssistant(applicationContext).ask(payload)
+                body = assistant.ask(payload)
             } catch (e: OutOfMemoryError) {
                 code = ERROR
                 body = "Mémoire insuffisante pour Gemma. Essaie le modèle léger E2B dans les paramètres ou ferme les autres applications."
@@ -60,10 +61,10 @@ internal class ShoppingInferenceService : Service() {
     }
     override fun onBind(intent: Intent?): IBinder = endpoint.binder
     override fun onDestroy() {
-        worker.shutdownNow()
-        // The service lives in its own private process. A timed-out native
-        // inference may ignore interruption; terminate only this worker process.
+        // Release cached native memory when the client goes idle or leaves the assistant.
         val unfinished = running.get()
+        if (!unfinished) runCatching { worker.execute { runCatching { assistant.releaseEngine() } } }
+        worker.shutdown()
         super.onDestroy()
         if (unfinished) android.os.Process.killProcess(android.os.Process.myPid())
     }

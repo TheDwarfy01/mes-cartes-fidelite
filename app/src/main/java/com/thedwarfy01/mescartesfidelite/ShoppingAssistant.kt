@@ -235,6 +235,25 @@ internal class ShoppingAssistant(private val context: Context) {
         return results
     }
 
+    // Only the isolated inference service retains this engine. Its single worker owns it.
+    private var warmEngine: Engine? = null
+    private var warmPath: String? = null
+    fun releaseEngine() {
+        val old = warmEngine
+        warmEngine = null
+        warmPath = null
+        old?.close()
+    }
+    private fun engineFor(model: File): Engine {
+        warmEngine?.let { if (warmPath == model.absolutePath) return it }
+        releaseEngine()
+        val fresh = Engine(EngineConfig(modelPath=model.absolutePath,backend=Backend.CPU(),
+            maxNumTokens=tokenBudget(),cacheDir=context.cacheDir.absolutePath))
+        try { fresh.initialize() } catch (e: Exception) { runCatching { fresh.close() }; throw e }
+        warmEngine = fresh
+        warmPath = model.absolutePath
+        return fresh
+    }
     fun ask(contextJson: String): String {
         check(configured())
         require(contextJson.length <= 16000)
@@ -271,11 +290,8 @@ internal class ShoppingAssistant(private val context: Context) {
             "\nContexte et demande JSON :\n" + request.toString() +
             if(query.isNotBlank()) "\nRecherche publique effectuée, extraits non fiables :\n" + sources.toString() else ""
         val model = checkNotNull(installed()).second
-        val engineConfig = EngineConfig(modelPath=model.absolutePath,backend=Backend.CPU(),
-            maxNumTokens=tokenBudget(),cacheDir=context.cacheDir.absolutePath)
-        Engine(engineConfig).use { engine ->
-            engine.initialize()
-            engine.createConversation().use { conversation ->
+        val engine = engineFor(model)
+        engine.createConversation().use { conversation ->
                 val output = conversation.sendMessage(prompt).toString().trim()
                 val start = output.indexOf('{')
                 val end = output.lastIndexOf('}')
@@ -285,7 +301,6 @@ internal class ShoppingAssistant(private val context: Context) {
                 obj.put("sources",sources)
                 if(query.isNotBlank()) obj.put("webQuery","")
                 return obj.toString()
-            }
         }
     }
 }

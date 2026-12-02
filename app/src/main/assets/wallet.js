@@ -75,7 +75,7 @@ function button(label, fn, cls) {
   return b;
 }
 function page(id, title) {
-  if(screen==="shopping-ai"&&id!=="shopping-ai"){shoppingAiSession().voiceMode=false;Wallet.shoppingStopVoice();}
+  if(screen==="shopping-ai"&&id!=="shopping-ai"){shoppingAiSession().voiceMode=false;Wallet.shoppingStopVoice();Wallet.shoppingAiRelease();}
   screen = id;
   document.body.dataset.screen = id;
   main.replaceChildren();
@@ -550,13 +550,13 @@ function shoppingAiPage(){
   send.dataset.requiresShoppingAi='true';
   const mode=button(s.voiceMode?"🔊 Conversation vocale activée":"🎙 Activer la conversation vocale",()=>{
     s.voiceMode=!s.voiceMode;shoppingAiPage();
-    if(s.voiceMode){shoppingAiVoiceTarget="message";Wallet.shoppingVoiceInput();}else Wallet.shoppingStopVoice();
+    if(s.voiceMode){shoppingAiVoiceTarget="message";Wallet.shoppingVoiceInput();}else{Wallet.shoppingStopVoice();Wallet.shoppingAiRelease();}
   });
   const speak=button("🎙 Parler",()=>{shoppingAiVoiceTarget="message";Wallet.shoppingVoiceInput();});
   speak.dataset.requiresShoppingAi="true";mode.dataset.requiresShoppingAi="true";compose.dataset.requiresShoppingAi="true";
   for(const control of [send,speak,mode,compose])control.dataset.basicAssistant="true";
   speak.replaceChildren(walletIcon("mic"),el("span","Parler"));send.replaceChildren(walletIcon("send"),el("span","Envoyer"));mode.prepend(walletIcon("audio"));
-  const stop=button("Arrêter la voix",()=>{s.voiceMode=false;Wallet.shoppingStopVoice();shoppingAiPage();});stop.prepend(walletIcon("stop"));buttons.append(speak,send,mode,stop);
+  const stop=button("Arrêter la voix",()=>{s.voiceMode=false;Wallet.shoppingStopVoice();Wallet.shoppingAiRelease();s.status="";shoppingAiPage();});stop.prepend(walletIcon("stop"));buttons.append(speak,send,mode,stop);
   main.append(compose,buttons,button("Effacer la conversation",()=>{if(s.pending)return;s.messages=[];s.proposal=[];s.webQuery="";s.status="";s.draft="";shoppingAiPage();}),button("Retour à ma liste",shoppingPage));
   refreshShoppingModelDownload();
 }
@@ -574,6 +574,7 @@ function refreshShoppingModelDownload(){
 }
 setInterval(refreshShoppingModelDownload,1500);
 function shoppingAiEvent(type,a,b){
+  if(type==="shopping-ai-voice-state"){if(screen==="shopping-ai"&&!shoppingAiSession().pending){const s=shoppingAiSession();s.status=a;shoppingAiPage();}return;}
   if(type==="shopping-ai-voice-done"){
     if(screen==="shopping-ai"&&shoppingAiSession().voiceMode&&!shoppingAiSession().pending){shoppingAiVoiceTarget="message";Wallet.shoppingVoiceInput();}
     return;
