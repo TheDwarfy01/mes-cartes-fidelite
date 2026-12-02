@@ -338,3 +338,5 @@ body[data-screen='shopping-ai'] [data-requires-shopping-ai]:disabled{opacity:.42
 .shopping-ai-shortcut svg{color:#a990ed;flex:none}
 .shopping-ai-actions button:has(svg){display:flex;align-items:center;justify-content:center;gap:8px}
 .shopping-ai-actions button svg{flex:none;width:21px;height:21px}
+
+.fidelia-brand-intro{padding:4px 2px 9px;margin:0 0 4px}.fidelia-brand-intro small{font-weight:700;font-size:10px;letter-spacing:.13em;color:var(--text);opacity:.7}.fidelia-brand-intro p{font-size:13px;margin:4px 0;color:var(--text);opacity:.9}

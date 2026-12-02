@@ -20,7 +20,7 @@ async function loadVersion() {
     link.className = "button primary";
     link.href = apk.name === "Mes-Cartes-Fidelite.apk" ? permanent : apk.browser_download_url;
     document.querySelectorAll('a[href="'+permanent+'"]').forEach(a => { a.href = link.href; });
-    link.textContent = "Télécharger Mes Cartes Fidélité";
+    link.textContent = "Télécharger Fidélia";
     box.replaceChildren(title,p,link);
   } catch (_) { /* conserver le lien permanent de secours */ }
 }

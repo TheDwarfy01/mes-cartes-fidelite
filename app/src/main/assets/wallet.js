@@ -177,7 +177,7 @@ function backupData(p) {
   return JSON.stringify({version:1, name:p.name, cards:p.cards});
 }
 function setup() {
-  page("setup", "Mes Cartes Fidélité");
+  page("setup", "Fidélia");
   const p = profile(), name = input(p.name === "Mon profil" ? "" : p.name);
   name.maxLength = 100;
   name.placeholder = "Ex. Mon portefeuille";
@@ -189,7 +189,7 @@ function setup() {
     return true;
   };
   const welcome = el("section", undefined, "welcome-hero");
-  welcome.append(el("small", "TON PORTEFEUILLE NUMÉRIQUE"), el("h1", "Toutes tes cartes, au même endroit"), el("p", "Bienvenue !"));
+  welcome.append(el("small", "CARTES & COURSES"), el("h1", "Bienvenue sur Fidélia"), el("p", "Vos cartes, vos courses, votre quotidien."));
   const form = el("section", undefined, "setup-panel");
   form.append(el("h2", "Configurer mon profil"),
     el("p", "Tes cartes restent disponibles hors connexion. Tu peux aussi les sauvegarder automatiquement sur Google Drive."),
@@ -722,7 +722,9 @@ function dashboard(p){
   const hero=button("",()=>openWallet("cards"),"hero wallet-counter");
   hero.setAttribute("aria-label","Voir les "+loyalty.length+" cartes de fidélité");
   hero.append(el("small","Votre portefeuille"),el("strong",loyalty.length+" carte"+(loyalty.length===1?"":"s")),el("span",p.name),walletIcon("chevron"));
-  main.append(hero);
+  const brandIntro=el("section",undefined,"fidelia-brand-intro");
+  brandIntro.append(el("small","CARTES & COURSES"),el("p","Vos cartes, vos courses, votre quotidien."));
+  main.append(brandIntro,hero);
   if(canEdit(p)){
     const add=button("",()=>{giftMode=false;query="";picker();},"primary fab wallet-add");
     add.append(walletIcon("plus"),el("span","Ajouter une carte"));add.setAttribute("aria-label","Ajouter une carte");main.append(add);
@@ -770,7 +772,7 @@ function dashboard(p){
   recent.append(walletIcon("history"),label,walletIcon("chevron"));main.append(recent);
 }
 function home(refresh=true) {
-  page("home", "Mes Cartes Fidélité");
+  page("home", "Fidélia");
   const p=profile();
   walletHeader();
   walletNavigation(homeView);

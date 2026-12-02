@@ -568,7 +568,7 @@ class MainActivity : ComponentActivity() {
         val link = driveLink.trim()
         require(link.isEmpty() || isDriveFileLink(link))
         val text = buildString {
-            append("Je t’invite à utiliser Mes Cartes Fidélité, pour retrouver tes cartes, cadeaux et bons d’achat.\n\n")
+            append("Je t’invite à utiliser Fidélia – Cartes & Courses, pour retrouver tes cartes, tes bons d’achat et organiser tes courses.\n\n")
             append("Découvrir l’application Android : https://thedwarfy01.github.io/mes-cartes-fidelite/\n")
             append("Télécharger le dernier APK : https://github.com/TheDwarfy01/mes-cartes-fidelite/releases/latest/download/Mes-Cartes-Fidelite.apk")
             if (profileName != null) {
@@ -582,7 +582,7 @@ class MainActivity : ComponentActivity() {
         }
         return Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Invitation – Mes Cartes Fidélité")
+            putExtra(Intent.EXTRA_SUBJECT, "Invitation – Fidélia")
             putExtra(Intent.EXTRA_TEXT, text)
         }
     }

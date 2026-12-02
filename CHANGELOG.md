@@ -2,6 +2,13 @@
 
 Les entrées de ce fichier décrivent les changements du code source. Une version n'est distribuée qu'après compilation et validation ; les publications officielles sont sur [GitHub Releases](https://github.com/TheDwarfy01/mes-cartes-fidelite/releases).
 
+## Identité Fidélia — modifications du code
+
+- Nouveau nom : Fidélia – Cartes & Courses.
+- Slogan : Vos cartes, vos courses, votre quotidien.
+- Application, invitations, notifications et site de présentation actualisés.
+- Identifiant Android, signature et lien APK permanent inchangés.
+
 ## 0.1.0 — Socle technique (non publié)
 
 ### Ajouté

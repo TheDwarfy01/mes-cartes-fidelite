@@ -74,7 +74,7 @@ class ShoppingModelDownloadService : Service() {
     private fun notification(message: String, percent: Int? = null): Notification {
         val builder = Notification.Builder(this, if (percent == null) RESULT_CHANNEL else CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Mes Cartes Fidélité · Gemma 4 E4B")
+            .setContentTitle("Fidélia · Gemma 4 E4B")
             .setContentText(message)
             .setStyle(Notification.BigTextStyle().bigText(message))
             .setContentIntent(openApp())

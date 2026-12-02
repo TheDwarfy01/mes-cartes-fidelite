@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="docs/logo.webp" width="96" alt="Logo Mes Cartes Fidélité">
+<img src="docs/logo.webp" width="96" alt="Logo Fidélia – Cartes & Courses">
 
-# Mes Cartes Fidélité
+# Fidélia – Cartes & Courses
 
-**Vos cartes. Vos données. Rien de superflu.**
+**Vos cartes, vos courses, votre quotidien.**
 
 [![Android CI](https://github.com/TheDwarfy01/mes-cartes-fidelite/actions/workflows/android-ci.yml/badge.svg)](https://github.com/TheDwarfy01/mes-cartes-fidelite/actions/workflows/android-ci.yml)
 [![Dernière version](https://img.shields.io/github/v/release/TheDwarfy01/mes-cartes-fidelite?label=Version%20publique&color=0d9488)](https://github.com/TheDwarfy01/mes-cartes-fidelite/releases)
@@ -13,11 +13,11 @@
 
 </div>
 
-> **En développement.** Socle Android 0.1.0 ; aucune version publique installable n'est encore validée. Le site de présentation est préparé dans `docs/` ; son activation GitHub Pages est à effectuer.
+> **En développement.** Les APK publiés et leur état sont disponibles dans GitHub Releases. Les nouvelles fonctionnalités ne sont annoncées comme validées qu’après leurs tests.
 
 ## L'essentiel, sans distraction
 
-Mes Cartes Fidélité est un projet Android indépendant, conçu pour retrouver la simplicité d'un portefeuille de cartes de fidélité. Pas de publicité, d'achat intégré, de paiement ni de marketing imposé. L'objectif est de rendre les cartes accessibles rapidement, y compris sans connexion.
+Fidélia – Cartes & Courses (anciennement Mes Cartes Fidélité) réunit les cartes de fidélité, bons d’achat, listes de courses, favoris et un assistant local pour les menus et recettes. Le projet Android est indépendant, sans publicité, sans paiement intégré ni marketing imposé. Le code est consultable sur GitHub ; les conditions de réutilisation restent à définir.
 
 | Fonction | Objectif | État |
 |---|---|---|
@@ -28,6 +28,9 @@ Mes Cartes Fidélité est un projet Android indépendant, conçu pour retrouver 
 | Catalogues | Liens officiels, entièrement facultatifs | À développer |
 | Mode clair / sombre | Adaptation au thème système | Socle présent, à tester |
 | Compilation automatique | Lint, tests, APK de développement | Configurée, validation en cours |
+| Listes de courses, historique et produits favoris | Catalogue et illustrations locales | Code intégré, couverture visuelle à étendre |
+| Assistant de courses Gemma 4 E4B | IA locale, recettes, menus, commandes vocales | Code intégré ; validation des dernières modifications à poursuivre |
+| Gestion du modèle IA | Téléchargement en arrière-plan, vérification, mise à jour et suppression | Code intégré, tests réels à poursuivre |
 
 Les logos et programmes seront vérifiés selon les sources et droits disponibles ; le nombre de 10 000 est un objectif, pas un décompte actuel.
 
