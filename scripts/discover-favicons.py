@@ -10,7 +10,7 @@ import unicodedata
 import warnings
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit, urlencode
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from PIL import Image, ImageOps, ImageChops
 from defusedxml.ElementTree import fromstring
@@ -94,7 +94,47 @@ def image_bytes(data):
             img.save(out, 'WEBP', quality=88)
             return out.getvalue(), img.size
 
-def discover(site):
+PRIORITY = {'atol', 'atollesopticiens', 'atolopticiens', 'atolmonopticien', 'arkose', 'aromazone'}
+ALTERNATE = {
+    'atol.fr': ['https://magasins.atol.fr/', 'https://atol.fr/'],
+    'arkose.com': ['https://www.arkose.com/'],
+    'aroma-zone.com': ['https://aroma-zone.com/'],
+}
+
+def domain(site):
+    return (urlsplit(site).hostname or '').lower().removeprefix('www.')
+
+def indexed_icon(site):
+    # Fallback candidates from a favicon index, NOT proof of ownership or licence.
+    host = urlsplit(site).hostname
+    if not host:
+        return None
+    for service in ('https://www.google.com/s2/favicons?' + urlencode({'domain':host,'sz':128}),
+                    'https://icons.duckduckgo.com/ip3/' + host + '.ico'):
+        try:
+            final, data = fetch(service)
+            blob, size = image_bytes(data)
+            if min(size) < 32:
+                continue
+            # Reject the index's default icon using a deliberately nonexistent domain.
+            if 'google.com/s2/' in service:
+                control = 'https://www.google.com/s2/favicons?' + urlencode({'domain':'wallet-icon-control.invalid','sz':128})
+            else:
+                control = 'https://icons.duckduckgo.com/ip3/wallet-icon-control.invalid.ico'
+            try:
+                _, default_data = fetch(control)
+                default_blob, _ = image_bytes(default_data)
+                if blob == default_blob:
+                    continue
+            except Exception:
+                # A missing control is not evidence that the candidate is genuine.
+                continue
+            return final, blob, 'indexed-favicon-unreviewed', size
+        except Exception:
+            continue
+    return None
+
+def discover_direct(site):
     root = site
     links = []
     logos = []
@@ -144,6 +184,16 @@ def discover(site):
     _, url, blob, kind, size = max(candidates, key=lambda x: x[0])
     return url, blob, kind, size
 
+def discover(site):
+    direct = discover_direct(site)
+    if direct:
+        return direct
+    for alternate in ALTERNATE.get(domain(site), []):
+        result = discover_direct(alternate)
+        if result:
+            return result
+    return indexed_icon(site)
+
 def fold(s):
     return ''.join(c for c in unicodedata.normalize('NFKD', s.casefold()) if c.isalnum())
 
@@ -152,11 +202,14 @@ def main():
     p.add_argument('catalogue', type=Path)
     p.add_argument('out', type=Path)
     p.add_argument('--limit', type=int, default=0, help='0 means all missing entries with websites')
+    p.add_argument('--priority-only', action='store_true')
     args = p.parse_args()
     rows = json.loads(args.catalogue.read_text())
     missing = [r for r in rows if not r.get('logo')]
-    # Barry's gym: independently verified domain; do not assign to a different Barry's.
-    missing.sort(key=lambda r: (not (fold(r['name']) in ('atol','atollesopticiens','barrys') and r.get('fr')), not r.get('fr'), r['name']))
+    if args.priority_only:
+        missing = [r for r in missing if fold(r['name']) in PRIORITY]
+    # Prioritize the explicitly reported French brands.
+    missing.sort(key=lambda r: (not (fold(r['name']) in PRIORITY or fold(r['name']) == 'barrys'), not r.get('fr'), r['name']))
     eligible = [r for r in missing if (r.get('website') or '').startswith('https://')]
     selected = eligible[:args.limit] if args.limit else eligible
     groups = {}
@@ -184,8 +237,10 @@ def main():
                     records[r['id']] = {'name':r['name'], 'website':site, 'source':url, 'source_kind':kind, 'dimensions':list(size), 'file':filename, 'status':'candidate_unreviewed', 'license':'unknown'}
             else:
                 failed.extend({'id':r['id'], 'name':r['name'], 'website':site} for r in group)
+    priority = [{'name':r['name'],'id':r['id'],'website':r.get('website',''),'status':'already-packaged' if r.get('logo') else 'candidate-found' if r['id'] in records else 'not-found'} for r in rows if fold(r['name']) in PRIORITY]
+    print('PRIORITY ICON AUDIT:', json.dumps(priority, ensure_ascii=False))
     summary = {'total':len(rows), 'existing_logos':len(rows)-len(missing), 'missing':len(missing), 'missing_with_site':len(eligible), 'attempted':len(selected), 'candidate_count':len(records), 'not_found':len(failed), 'missing_without_site':len(missing)-len(eligible), 'goal_99_percent':(99*len(rows)+99)//100, 'fr_total':sum(bool(r.get('fr')) for r in rows), 'fr_existing':sum(bool(r.get('fr') and r.get('logo')) for r in rows), 'fr_candidates':sum(bool(r.get('fr') and r['id'] in records) for r in rows), 'potential_coverage_percent':round(100*(len(rows)-len(missing)+len(records))/max(1,len(rows)),2)}
-    for name, data in [('summary',summary), ('candidates',records), ('not-found',failed), ('without-site',[r for r in missing if not (r.get('website') or '').startswith('https://')])]:
+    for name, data in [('summary',summary), ('priority-audit',priority), ('candidates',records), ('not-found',failed), ('without-site',[r for r in missing if not (r.get('website') or '').startswith('https://')])]:
         (args.out / (name+'.json')).write_text(json.dumps(data, ensure_ascii=False, indent=2))
     print(json.dumps(summary, ensure_ascii=False))
 

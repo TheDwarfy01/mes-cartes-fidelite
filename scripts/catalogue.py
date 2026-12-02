@@ -94,11 +94,16 @@ def build(cache, out):
             if logo and not row['logo'] and (repo/'xx/stores'/logo).is_file():
                 row['logo'] = logo
     # Exact French brand names with independently checked official sites.
-    official_fr = {'atol': 'https://www.atol.fr/', 'atol les opticiens': 'https://www.atol.fr/', 'atol opticiens': 'https://www.atol.fr/', 'arkose': 'https://arkose.com/',
+    official_fr = {'atol mon opticien': 'https://www.atol.fr/', 'atol': 'https://www.atol.fr/', 'atol les opticiens': 'https://www.atol.fr/', 'atol opticiens': 'https://www.atol.fr/', 'arkose': 'https://arkose.com/',
                    'aroma-zone': 'https://www.aroma-zone.com/'}
     for row in rows.values():
-        if row['fr'] and not row['logo'] and fold(row['name']) in official_fr:
-            row['website'] = official_fr[fold(row['name'])]
+        key = fold(row['name']).replace('‑','-').replace('–','-').replace('aroma zone','aroma-zone')
+        if not row['logo'] and key in official_fr:
+            target = official_fr[key]
+            host = (urlsplit(row['website']).hostname or '').removeprefix('www.')
+            target_host = (urlsplit(target).hostname or '').removeprefix('www.')
+            if row['fr'] or host == target_host or (not host and (key.startswith('atol') and row['category'] == 'Mode et beauté' or key in ('arkose','aroma-zone'))):
+                row['website'] = target
     out.mkdir(parents=True,exist_ok=True)
     logos = out / 'logos'
     logos.mkdir(exist_ok=True)
@@ -136,7 +141,10 @@ def build(cache, out):
                 filename = credit['file']
                 assert re.fullmatch(r'fav-[0-9a-f]{24}\.webp',filename)
                 if credit['website'] != rows[key]['website']:
-                    continue
+                    old_host = (urlsplit(credit['website']).hostname or '').removeprefix('www.')
+                    new_host = (urlsplit(rows[key]['website']).hostname or '').removeprefix('www.')
+                    if not old_host or old_host != new_host:
+                        continue
                 (logos/filename).write_bytes(pack.read(filename))
                 rows[key]['logo'] = filename
                 used[key] = credit

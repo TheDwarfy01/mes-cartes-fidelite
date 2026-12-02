@@ -45,7 +45,7 @@ for key, item in sorted(data.items()):
             img.verify()
     except (OSError, ValueError):
         continue
-    if key in accepted:
+    if key in accepted and accepted[key]['website'] == item['website']:
         continue
     name = 'fav-' + file
     images[name] = blob

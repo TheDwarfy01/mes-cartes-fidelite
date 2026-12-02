@@ -28,7 +28,15 @@ jobs:
       - run: python3 -m pip install Pillow==11.3.0 CairoSVG==2.8.2
       - run: python3 -m py_compile scripts/discover-favicons.py scripts/catalogue.py
       - run: python3 scripts/catalogue.py /tmp/catalogue-cache /tmp/catalogue
-      - run: python3 scripts/discover-favicons.py /tmp/catalogue/catalogue.json /tmp/icon-candidates
+      - name: Research missing icons (priority on code updates, full sweep on schedule/manual)
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "push" ]; then
+            python3 scripts/discover-favicons.py /tmp/catalogue/catalogue.json /tmp/icon-candidates --priority-only
+          else
+            python3 scripts/discover-favicons.py /tmp/catalogue/catalogue.json /tmp/icon-candidates
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: candidats-logos
