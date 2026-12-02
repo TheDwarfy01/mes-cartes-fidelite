@@ -16,7 +16,7 @@ concurrency:
 jobs:
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -28,7 +28,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
           gradle-version: '8.11.1'
-          cache-disabled: true
+          cache-disabled: false
+          cache-cleanup: never
+          cache-read-only: ${{ github.ref != 'refs/heads/main' || github.event_name == 'pull_request' }}
       - name: Android SDK
         shell: bash
         run: |
@@ -58,7 +60,21 @@ jobs:
           echo "WALLET_SIGNING_FILE=$store" >> "$GITHUB_ENV"
           echo "Certificat de la clé permanente confirmé : $actual"
       - name: Lint, unit tests and debug APK
-        run: gradle --no-daemon -PwalletBuildNumber="$GITHUB_RUN_NUMBER" :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/wallet-gradle-build.log"
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --build-cache --max-workers=2 -PwalletBuildNumber="$GITHUB_RUN_NUMBER" :app:lintDebug :app:testDebugUnitTest :app:assembleDebug 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if ! grep -Eiq 'status code 429|HTTP[^[:alnum:]]*429|Too Many Requests' "$log" || [[ "$attempt" == 3 ]]; then
+              exit 1
+            fi
+            delay=$((attempt * 60))
+            echo "::warning::Maven rate limit; retry in ${delay}s (attempt $((attempt + 1))/3)."
+            sleep "$delay"
+          done
       - name: Verify APK permanent signing certificate
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         shell: bash
@@ -96,4 +112,4 @@ jobs:
           timeout 120 adb wait-for-device
           timeout 300 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
           adb shell input keyevent 82
-          gradle --no-daemon -PwalletBuildNumber="$GITHUB_RUN_NUMBER" :app:connectedDebugAndroidTest
+          gradle --no-daemon --build-cache --max-workers=2 -PwalletBuildNumber="$GITHUB_RUN_NUMBER" :app:connectedDebugAndroidTest
