@@ -290,6 +290,33 @@ const shoppingSeed=[{"name":"Pommes","category":"Fruits et légumes"},{"name":"P
 let shoppingCatalog=shoppingSeed.slice(), shoppingSearch="", shoppingCategory="", shoppingLimit=80, shoppingExtendedCount=0;
 const shoppingUnits=[["",""],["kg","kg"],["g","g"],["L","L"],["mL","mL"],["paquet","paquet(s)"],["boîte","boîte(s)"],["bouteille","bouteille(s)"],["rouleau","rouleau(x)"]];
 const shoppingKey=s=>norm(String(s||"")).trim().replace(/\s+/g," ").replace(/[’‘]/g,"'");
+function productVisual(name,category){return productVisuals.render(name,category);}
+function shoppingFavorites(p=profile()){
+  if(!state.shoppingFavorites||typeof state.shoppingFavorites!=="object"||Array.isArray(state.shoppingFavorites))state.shoppingFavorites={};
+  if(!Array.isArray(state.shoppingFavorites[p.id]))state.shoppingFavorites[p.id]=[];
+  return state.shoppingFavorites[p.id];
+}
+function isShoppingFavorite(name,p=profile()){return shoppingFavorites(p).some(x=>shoppingKey(x.name)===shoppingKey(name));}
+function favoriteShopping(name,category="Autres",p=profile()){
+  const items=shoppingFavorites(p);name=String(name||"").trim().slice(0,150);
+  if(!name||isShoppingFavorite(name,p))return false;
+  if(items.length>=1000){notice("Favoris limités à 1 000 produits.");return false;}
+  const canonical=shoppingCatalog.find(x=>shoppingKey(x.name)===shoppingKey(name));
+  items.push({name:canonical?.name||name,category:canonical?.category||category});try{save();return true;}catch{items.pop();notice("Enregistrement impossible.");return false;}
+}
+function favoriteButton(item){
+ const b=button("",()=>{const p=profile(),rows=shoppingFavorites(p),idx=rows.findIndex(x=>shoppingKey(x.name)===shoppingKey(item.name));if(idx>=0){const old=rows.splice(idx,1)[0];try{save();}catch{rows.splice(idx,0,old);notice("Enregistrement impossible.");}}else favoriteShopping(item.name,item.category,p);paint();},"shopping-favorite");
+ function paint(){const selected=isShoppingFavorite(item.name);b.textContent=selected?"★":"☆";b.setAttribute("aria-pressed",String(selected));b.setAttribute("aria-label",(selected?"Retirer des favoris : ":"Ajouter aux favoris : ")+item.name);}
+ paint();return b;
+}
+function shoppingFavoritesPage(){
+ page("shopping-favorites","Produits favoris");
+ const rows=shoppingFavorites().slice().sort((a,b)=>a.name.localeCompare(b.name,"fr"));
+ main.append(el("h1","Mes produits favoris"),el("p","Retrouve tes produits habituels et ajoute-les à ta liste en un geste.","money-hint"));
+ if(!rows.length)main.append(el("p","Aucun favori. Utilise l’étoile du catalogue ou demande à Gemma."));
+ for(const item of rows){const row=el("div",undefined,"shopping-picker-row"),labels=el("div");labels.append(el("b",item.name),el("small",item.category));const star=favoriteButton(item);star.addEventListener("click",()=>shoppingFavoritesPage());row.append(productVisual(item.name,item.category),labels,star,button("+",()=>{if(shoppingAdd(item.name,item.category))notice(item.name+" ajouté à la liste.");},"shopping-add"));main.append(row);}
+ main.append(button("Retour à ma liste",shoppingPage,"shopping-main"));
+}
 function shoppingList(p=profile()){
   if(!state.shoppingLists||typeof state.shoppingLists!=="object"||Array.isArray(state.shoppingLists))state.shoppingLists={};
   if(!Array.isArray(state.shoppingLists[p.id]))state.shoppingLists[p.id]=[];
@@ -347,7 +374,7 @@ function shoppingHistoryPage(){
     const section=el("section",undefined,"shopping-history-card"),top=el("div",undefined,"shopping-history-top");
     top.append(el("b",index===0?"Dernière liste · "+shoppingHistoryDate(entry):shoppingHistoryDate(entry)),el("small",entry.items.length+" article(s)"));
     const preview=el("details"),summary=el("summary","Voir les articles"),list=el("ul");
-    for(const x of entry.items)list.append(el("li",x.name+" · "+x.qty.toLocaleString("fr-FR")+(x.unit?" "+x.unit:"")));
+    for(const x of entry.items){const li=el("li",undefined,"shopping-history-product");li.append(productVisual(x.name,x.category),el("span",x.name+" · "+x.qty.toLocaleString("fr-FR")+(x.unit?" "+x.unit:"")));list.append(li);}
     preview.append(summary,list);
     section.append(top,preview,button("Réutiliser cette liste",()=>{if(restoreShopping(entry,p))shoppingPage();},"primary shopping-main"));
     main.append(section);
@@ -370,7 +397,7 @@ function shoppingChange(item,amount){
 const shoppingAiSessions=new Map();
 let shoppingAiRequest=null, shoppingAiInput=null, shoppingAiVoiceTarget="message";
 function shoppingAiSession(p=profile()){
-  if(!shoppingAiSessions.has(p.id))shoppingAiSessions.set(p.id,{messages:[],proposal:[],pending:false,status:"",draft:"",voiceMode:false});
+  if(!shoppingAiSessions.has(p.id))shoppingAiSessions.set(p.id,{messages:[],proposal:[],favoriteProposal:[],pending:false,status:"",draft:"",voiceMode:false});
   return shoppingAiSessions.get(p.id);
 }
 function shoppingAiPrefs(p=profile()){
@@ -389,6 +416,10 @@ function shoppingAiNormalize(rows){
     out.push({name,qty:Math.round(x.qty*100)/100,unit,category,selected:true});
   }
   return out;
+}
+function shoppingAiNormalizeFavorites(rows){
+ if(!Array.isArray(rows))return [];const seen=new Set(),out=[];
+ for(const x of rows.slice(0,100)){if(typeof x?.name!=="string"||!x.name.trim())continue;const name=x.name.trim().slice(0,150),key=shoppingKey(name);if(seen.has(key))continue;seen.add(key);out.push({name,category:shoppingCatalog.find(c=>shoppingKey(c.name)===key)?.category||String(x.category||"Autres").slice(0,80),selected:true});}return out;
 }
 function shoppingAiApply(p,rows){
   if(profile().id!==p.id)return false;
@@ -412,13 +443,13 @@ function shoppingAiSend(text,approvedWebQuery=""){
   if(!Wallet.shoppingAiConfigured()){Wallet.shoppingAiSettings();return;}
   const items=xs=>xs.map(({name,qty,unit,done})=>({name,qty,unit,done}));
   const payload={request:text,approvedWebQuery:String(approvedWebQuery).trim().slice(0,120),stock:cfg.stock,people:cfg.people,days:cfg.days,preferences:cfg.preferences,
-    list:items(shoppingList(p).slice(0,100)),history:cfg.history?shoppingHistory(p).slice(0,5).map(e=>({date:e.date,items:items(e.items.slice(0,50))})):[],
+    list:items(shoppingList(p).slice(0,100)),favorites:shoppingFavorites(p).slice(0,60),history:cfg.history?shoppingHistory(p).slice(0,5).map(e=>({date:e.date,items:items(e.items.slice(0,50))})):[],
     conversation:s.messages.slice(-8).map(x=>({role:x.role,text:x.text.slice(0,2500)}))};
   // Keep the request bounded without silently transmitting unrelated data.
   while(JSON.stringify(payload).length>15000&&payload.history.length)payload.history.pop();
   while(JSON.stringify(payload).length>15000&&payload.conversation.length)payload.conversation.shift();
   if(JSON.stringify(payload).length>15000){s.status="Contexte trop volumineux.";shoppingAiPage();return;}
-  s.messages.push({role:"user",text});s.pending=true;s.status="Analyse en cours…";s.proposal=[];s.webQuery="";
+  s.messages.push({role:"user",text});s.pending=true;s.status="Analyse en cours…";s.proposal=[];s.favoriteProposal=[];s.webQuery="";
   shoppingAiRequest={id:uid(),profile:p.id};s.draft="";
   Wallet.shoppingAiAsk(shoppingAiRequest.id,JSON.stringify(payload));shoppingAiPage();
 }
@@ -426,8 +457,8 @@ function shoppingAiPage(){
   page("shopping-ai","Assistant courses");
   const p=profile(),s=shoppingAiSession(p),cfg=shoppingAiPrefs(p);
   const intro=el("section",undefined,"shopping-ai-panel");
-  intro.append(el("h1","✨ Mon assistant courses"),el("p","Parle-moi de ton frigo, de tes menus ou des produits à ajouter."));
-  const settingsBox=el("details");settingsBox.append(el("summary","Mon foyer et mon frigo"));
+  intro.classList.add("shopping-ai-intro");intro.append(el("h1","Mon assistant courses"),el("p","Ton frigo, tes repas, tes courses."));
+  const settingsBox=el("details");settingsBox.append(el("summary","Mon foyer et mon frigo"));settingsBox.className="shopping-ai-household";
   const stock=el("textarea");stock.rows=4;stock.maxLength=5000;stock.value=cfg.stock;stock.placeholder="Ex. 6 œufs, 500 g de poulet, 2 courgettes, riz…";
   const people=input(String(cfg.people),"number");people.min="1";people.max="30";
   const days=input(String(cfg.days),"number");days.min="1";days.max="14";
@@ -447,6 +478,7 @@ function shoppingAiPage(){
   quick.append(button("Produits manquants",()=>{store();shoppingAiSend("Quels produits me manquent en tenant compte de mon stock et de mes habitudes ?");}),
     button("Menus de la semaine",()=>{store();shoppingAiSend("Propose des repas pour "+cfg.days+" jours pour "+cfg.people+" personnes, recettes, quantités et achats manquants.");}),
     button("Recettes avec mon frigo",()=>{store();shoppingAiSend("Propose des recettes avec mon stock pour "+cfg.people+" personnes et indique les éventuels produits manquants.");}));
+  ["cart","calendar","chef"].forEach((icon,i)=>{const b=quick.children[i];b.prepend(walletIcon(icon));b.classList.add("shopping-ai-shortcut");});
   quick.querySelectorAll('button').forEach(b=>b.dataset.requiresShoppingAi='true');
   main.append(quick);
   for(const m of s.messages.slice(-16)){
@@ -474,10 +506,19 @@ function shoppingAiPage(){
       const name=input(x.name);name.maxLength=150;name.onchange=()=>{x.name=name.value.trim().slice(0,150)||x.name;};
       const qty=input(String(x.qty),"number");qty.min="0.01";qty.max="999";qty.step="any";qty.onchange=()=>{const v=Number(qty.value);if(Number.isFinite(v)&&v>=0.01&&v<=999)x.qty=Math.round(v*100)/100;else qty.value=String(x.qty);};
       const unit=select(shoppingUnits,x.unit);unit.onchange=()=>x.unit=unit.value;
-      row.append(check,name,qty,unit);panel.append(row);
+      const picture=productVisual(x.name,x.category);
+      name.addEventListener("change",()=>picture.replaceWith(productVisual(x.name,x.category)));
+      const head=el("div",undefined,"shopping-ai-product-head");head.append(check,picture,name,favoriteButton(x));
+      const quantity=el("div",undefined,"shopping-ai-product-quantity");quantity.append(qty,unit);
+      row.append(head,quantity);panel.append(row);
     }
     panel.append(button("Ajouter les produits sélectionnés",()=>{if(shoppingAiApply(p,s.proposal)){s.proposal=[];s.status="Produits ajoutés à ta liste.";shoppingAiPage();}},"primary"));
     main.append(panel);
+  }
+  if(s.favoriteProposal?.length){
+    const panel=el("section",undefined,"shopping-ai-panel");panel.append(el("h2","★ Favoris proposés"));
+    for(const x of s.favoriteProposal){const row=el("div",undefined,"shopping-picker-row"),check=el("input");check.type="checkbox";check.checked=x.selected;check.onchange=()=>x.selected=check.checked;const label=el("div");label.append(el("b",x.name),el("small",x.category));row.append(check,productVisual(x.name,x.category),label);panel.append(row);}
+    panel.append(button("Enregistrer les favoris sélectionnés",()=>{let n=0;for(const x of s.favoriteProposal.filter(x=>x.selected))if(favoriteShopping(x.name,x.category,p))n++;s.favoriteProposal=[];s.status=n+" produit(s) ajouté(s) aux favoris.";shoppingAiPage();},"primary"));main.append(panel);
   }
   if(s.status)main.append(el("p",s.status,"money-hint"));
   const compose=el("textarea");compose.rows=3;compose.maxLength=2000;compose.placeholder="Ex. Ajoute 2 litres de lait, 6 œufs et du pain…";compose.value=s.draft;compose.oninput=()=>s.draft=compose.value;shoppingAiInput=compose;
@@ -487,7 +528,8 @@ function shoppingAiPage(){
   const mode=button(s.voiceMode?"🔊 Conversation vocale activée":"🎙 Activer la conversation vocale",()=>{s.voiceMode=!s.voiceMode;shoppingAiPage();});
   const speak=button("🎙 Parler",()=>{shoppingAiVoiceTarget="message";Wallet.shoppingVoiceInput();});
   speak.dataset.requiresShoppingAi="true";mode.dataset.requiresShoppingAi="true";compose.dataset.requiresShoppingAi="true";
-  buttons.append(speak,send,mode,button("Arrêter la voix",()=>Wallet.shoppingStopVoice()));
+  speak.replaceChildren(walletIcon("mic"),el("span","Parler"));send.replaceChildren(walletIcon("send"),el("span","Envoyer"));mode.prepend(walletIcon("audio"));
+  const stop=button("Arrêter la voix",()=>Wallet.shoppingStopVoice());stop.prepend(walletIcon("stop"));buttons.append(speak,send,mode,stop);
   main.append(compose,buttons,button("Effacer la conversation",()=>{if(s.pending)return;s.messages=[];s.proposal=[];s.webQuery="";s.status="";s.draft="";shoppingAiPage();}),button("Retour à ma liste",shoppingPage));
   refreshShoppingModelDownload();
 }
@@ -518,7 +560,7 @@ function shoppingAiEvent(type,a,b){
   if(!p)return;
   const s=shoppingAiSession(p);s.pending=false;
   if(type==="shopping-ai-result"){
-    try{const data=JSON.parse(b);if(typeof data.answer!=="string")throw Error();s.messages.push({role:"assistant",text:data.answer.slice(0,20000),sources:Array.isArray(data.sources)?data.sources.slice(0,6):[]});s.webQuery=typeof data.webQuery==="string"?data.webQuery.trim().slice(0,120):"";s.proposal=shoppingAiNormalize(data.items);s.status="";if(s.voiceMode&&screen==="shopping-ai"&&profile().id===p.id)Wallet.shoppingSpeak(data.answer);}catch{s.status="Réponse invalide, réessaie.";}
+    try{const data=JSON.parse(b);if(typeof data.answer!=="string")throw Error();s.messages.push({role:"assistant",text:data.answer.slice(0,20000),sources:Array.isArray(data.sources)?data.sources.slice(0,6):[]});s.webQuery=typeof data.webQuery==="string"?data.webQuery.trim().slice(0,120):"";s.proposal=shoppingAiNormalize(data.items);s.favoriteProposal=shoppingAiNormalizeFavorites(data.favoriteItems);s.status="";if(s.voiceMode&&screen==="shopping-ai"&&profile().id===p.id)Wallet.shoppingSpeak(data.answer);}catch{s.status="Réponse invalide, réessaie.";}
   }else s.status=b;
   if(screen==="shopping-ai"&&profile().id===p.id)shoppingAiPage();
 }
@@ -537,7 +579,7 @@ function shoppingPage(){
   const historyActions=el("div",undefined,"shopping-history-actions");
   const latest=button("Reprendre la dernière liste",()=>{const entry=shoppingHistory(p)[0];if(restoreShopping(entry,p))shoppingPage();});
   const historyButton=button("Historique des listes",shoppingHistoryPage);
-  historyActions.append(latest,historyButton);main.append(historyActions,add,manualRow);
+  historyActions.append(latest,historyButton);main.append(button("★ Mes produits favoris ("+shoppingFavorites(p).length+")",shoppingFavoritesPage,"shopping-main"),historyActions,add,manualRow);
   const list=el("div",undefined,"shopping-list");
   const clear=button("Retirer les articles cochés",()=>{archiveShopping(p);state.shoppingLists[p.id]=shoppingList(p).filter(x=>!x.done);save();draw();});
   const finish=button("Terminer et archiver la liste",()=>{if(finishShopping(p)){notice("Liste archivée. Tu peux la réutiliser à tout moment.");shoppingPage();}},"primary shopping-main");
@@ -556,7 +598,7 @@ function shoppingPage(){
       check.setAttribute("aria-label",(i.done?"Décocher ":"Cocher ")+i.name);check.setAttribute("aria-pressed",String(i.done));
       const name=el("b",i.name);if(i.done)name.className="shopping-done";
       const top=el("div",undefined,"shopping-item-top");const remove=button("×",()=>{state.shoppingLists[p.id]=shoppingList(p).filter(x=>x.id!==i.id);save();draw();},"shopping-remove");remove.setAttribute("aria-label","Supprimer "+i.name);
-      top.append(check,name,remove);row.append(top);
+      top.append(check,productVisual(i.name,i.category),name,favoriteButton(i),remove);row.append(top);
       if(!i.done){
         const q=input(String(i.qty),"number");q.min="0.01";q.max="999";q.step="any";q.inputMode="decimal";q.setAttribute("aria-label","Quantité de "+i.name);
         q.onchange=()=>{if(!shoppingChange(i,Number(q.value)))q.value=String(i.qty);};
@@ -591,7 +633,7 @@ function shoppingPicker(){
       labels.append(el("b",item.name),el("small",item.category));
       const selectBtn=button(quantities.has(key)?"+ · "+quantities.get(key):"+",()=>{if(shoppingAdd(item.name,item.category)){const i=shoppingList().find(x=>shoppingKey(x.name)===key);selectBtn.textContent="+ · "+i.qty;done.textContent="Voir ma liste ("+shoppingList().filter(x=>!x.done).length+")";}},"shopping-add");
       selectBtn.setAttribute("aria-label","Ajouter "+item.name);
-      line.append(labels,selectBtn);list.append(line);
+      line.append(productVisual(item.name,item.category),labels,favoriteButton(item),selectBtn);list.append(line);
     }
     if(!matches.length)list.append(el("p","Aucun article trouvé. Tu peux ajouter un produit personnalisé."));
     if(matches.length>shoppingLimit)list.append(button("Afficher davantage",()=>{shoppingLimit+=80;draw();},"shopping-main"));
@@ -616,6 +658,7 @@ shoppingCatalog=shoppingSeed.map(x=>({...x,common:true}));
 
 
 const walletIconPaths={
+  calendar:["M3 5h18v16H3z","M7 2v6m10-6v6M3 10h18M7 14h2m4 0h2m-8 4h2"],chef:["M6 17v-5a4 4 0 1 1 3-7 4 4 0 0 1 6 0 4 4 0 1 1 3 7v5z","M6 20h12"],mic:["M9 4a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z","M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-4 0h8"],send:["m3 3 18 9-18 9 4-9-4-9z","M7 12h14"],audio:["M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4"],stop:["M6 6h12v12H6z"],
   home:["M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"],
   cards:["M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z","M2 10h20","M6 15h4"],
   gift:["M3 8h18v4H3z","M5 12v9h14v-9","M12 8v13","M12 8c-2-7-10-4-6-1 1 1 4 1 6 1zm0 0c2-7 10-4 6-1-1 1-4 1-6 1z"],
@@ -1347,7 +1390,7 @@ window.walletEvent = (type, a, b, c, d) => {
 window.goBack = () => {
   if (screen === "home" && homeView!=="dashboard") openWallet("dashboard");
   else if (screen === "home" || screen === "setup") Wallet.close();
-  else if (screen === "shopping-picker" || screen === "shopping-history" || screen === "shopping-ai") shoppingPage();
+  else if (screen === "shopping-picker" || screen === "shopping-history" || screen === "shopping-favorites" || screen === "shopping-ai") shoppingPage();
   else if (screen === "edit") draft.id ? detail(draft.id) : picker();
   else if(screen==="picker"&&giftMode)giftType();
   else if (screen === "delete") detail(selected);

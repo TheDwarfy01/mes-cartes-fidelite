@@ -319,3 +319,22 @@ body[data-screen="shopping-ai"] textarea{width:100%;box-sizing:border-box;font:i
 
 #shopping-model-panel[hidden]{display:none!important}
 body[data-screen='shopping-ai'] [data-requires-shopping-ai]:disabled{opacity:.42;cursor:default}
+
+.product-visual{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 46px!important;width:46px;height:46px;background:#d7e5ec22;border-radius:12px;font-size:30px;line-height:1;overflow:hidden}
+.product-visual svg{width:44px;height:44px;display:block}
+.shopping-favorite{min-width:36px!important;flex:none;padding:6px!important;font-size:23px;line-height:1;background:transparent;border-color:transparent;color:var(--text)}
+.shopping-favorite[aria-pressed="true"]{color:#e9b64d}
+.shopping-history-product{display:flex;align-items:center;gap:8px;margin:6px 0}
+.shopping-ai-item{display:flex;flex-direction:column;align-items:stretch;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.shopping-ai-product-head{display:flex;align-items:center;gap:7px;min-width:0}
+.shopping-ai-product-head input:not([type="checkbox"]){flex:1;min-width:0}
+.shopping-ai-product-head input[type="checkbox"]{flex:0 0 20px}
+.shopping-ai-product-quantity{display:flex;gap:8px;padding-left:28px}
+.shopping-ai-product-quantity input{max-width:90px}
+.shopping-ai-intro{border:0;background:linear-gradient(130deg,#6946bd24,#46daca13);border-radius:22px}
+.shopping-ai-intro h1{font-size:23px;margin:0 0 6px}
+.shopping-ai-household{border-top:1px solid var(--line);padding-top:10px}
+.shopping-ai-shortcut{display:flex;align-items:center;justify-content:center;gap:8px;min-height:58px;background:var(--panel);border:1px solid var(--line)}
+.shopping-ai-shortcut svg{color:#a990ed;flex:none}
+.shopping-ai-actions button:has(svg){display:flex;align-items:center;justify-content:center;gap:8px}
+.shopping-ai-actions button svg{flex:none;width:21px;height:21px}
