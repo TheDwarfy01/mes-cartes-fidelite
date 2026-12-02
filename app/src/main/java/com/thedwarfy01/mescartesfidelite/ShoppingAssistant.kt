@@ -29,8 +29,10 @@ internal class ShoppingAssistant(private val context: Context) {
     fun download(progress: (Int) -> Unit) {
         if (configured()) return
         check(dir.mkdirs() || dir.isDirectory)
-        check(dir.usableSpace >= 4_500_000_000L) { "SPACE" }
         val tmp = File(dir,"download.part")
+        // Never reuse a partial model, including one left after process termination.
+        check(!tmp.exists() || tmp.delete()) { "CLEANUP" }
+        check(dir.usableSpace >= 4_500_000_000L) { "SPACE" }
         val digest = MessageDigest.getInstance("SHA-256")
         var current = URL(MODEL_URL)
         var conn: HttpURLConnection? = null

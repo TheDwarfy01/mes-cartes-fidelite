@@ -71,22 +71,19 @@ class MainActivity : ComponentActivity() {
     }
     private fun configureShoppingAi() {
         if (shoppingAi.configured()) { event("shopping-ai-config","Gemma 4 E4B est installé sur ce téléphone."); return }
+        if (ShoppingModelDownloadService.isActive()) { event("notice","Téléchargement de Gemma déjà en cours. Tu peux quitter cet écran."); return }
         android.app.AlertDialog.Builder(this).setTitle("Installer Gemma 4 E4B")
-            .setMessage("Téléchargement unique d’environ 3,66 Go. Prévois au moins 4,5 Go libres et une connexion Wi-Fi. Après installation, aucune clé API ni connexion pour les réponses.")
+            .setMessage("Téléchargement unique d’environ 3,66 Go. Prévois au moins 4,5 Go libres et de préférence le Wi-Fi. Tu peux utiliser d’autres applications ou verrouiller ton téléphone pendant l’installation. En cas d’échec, le fichier incomplet est supprimé.")
             .setPositiveButton("Télécharger") { _, _ ->
-                if (!shoppingAiBusy.compareAndSet(false,true)) { event("notice","Installation ou réponse déjà en cours."); return@setPositiveButton }
-                shoppingAiIo.execute {
-                    try {
-                        shoppingAi.download { percent -> if (!isDestroyed) event("shopping-ai-download",percent.toString()) }
-                        if (!isDestroyed) event("shopping-ai-config","Gemma 4 E4B installé et vérifié.")
-                    } catch (e: Exception) {
-                        if (!isDestroyed) event("shopping-ai-config",when(e.message) {
-                            "SPACE" -> "Espace libre insuffisant."
-                            "HASH", "SIZE" -> "Intégrité du modèle non confirmée. Téléchargement rejeté."
-                            else -> "Téléchargement interrompu ou indisponible. Réessaie en Wi-Fi."
-                        })
-                    } finally { shoppingAiBusy.set(false) }
-                }
+                runCatching { ShoppingModelDownloadService.request(this) }
+                    .onSuccess {
+                        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 941)
+                        }
+                        event("notice","Téléchargement en arrière-plan lancé.")
+                    }
+                    .onFailure { event("notice","Impossible de lancer le téléchargement. Réessaie depuis cet écran.") }
             }.setNegativeButton("Annuler",null).show()
     }
     private lateinit var web: WebView
@@ -511,6 +508,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         @JavascriptInterface fun shoppingAiConfigured(): Boolean = shoppingAi.configured()
+        @JavascriptInterface fun shoppingAiDownloadStatus(): String = ShoppingModelDownloadService.status(applicationContext)
+        @JavascriptInterface fun shoppingAiDownloadActive(): Boolean = ShoppingModelDownloadService.isActive()
         @JavascriptInterface fun shoppingAiSettings() = runOnUiThread { configureShoppingAi() }
         @JavascriptInterface fun shoppingAiAsk(id: String, data: String) {
             if (!shoppingAi.configured()) { event("shopping-ai-error",id,"Installe d’abord le modèle Gemma 4 local."); return }

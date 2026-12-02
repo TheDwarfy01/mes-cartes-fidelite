@@ -437,8 +437,11 @@ function shoppingAiPage(){
   for(const e of [stock,people,days,pref,history])e.onchange=store;
   settingsBox.append(field("Contenu du frigo et des placards",stock),button("🎙 Dicter le contenu de mon frigo",()=>{store();shoppingAiVoiceTarget="stock";Wallet.shoppingVoiceInput();}),field("Nombre de personnes",people),field("Nombre de jours",days),field("Préférences",pref),field("Utiliser les 5 dernières listes de courses",history));
   intro.append(settingsBox,el("p","Gemma 4 E4B fonctionne sur ton téléphone. Aucune clé API. L’inventaire et l’historique restent locaux. Une recherche publique facultative peut être proposée par Gemma. La voix nécessite une langue française hors connexion.","money-hint"),
-    button(Wallet.shoppingAiConfigured()?"Gemma 4 E4B installé · local":"Installer Gemma 4 E4B (3,66 Go)",()=>Wallet.shoppingAiSettings()));
-  main.append(intro);
+    );
+  const modelButton=button("Installer Gemma 4 E4B (3,66 Go)",()=>Wallet.shoppingAiSettings());modelButton.id="shopping-model-button";
+  const modelProgress=el("p","","money-hint");modelProgress.id="shopping-model-status";modelProgress.setAttribute("aria-live","polite");
+  intro.append(modelButton,modelProgress);
+  main.append(intro);refreshShoppingModelDownload();
   const quick=el("div",undefined,"shopping-ai-actions");
   quick.append(button("Produits manquants",()=>{store();shoppingAiSend("Quels produits me manquent en tenant compte de mon stock et de mes habitudes ?");}),
     button("Menus de la semaine",()=>{store();shoppingAiSend("Propose des repas pour "+cfg.days+" jours pour "+cfg.people+" personnes, recettes, quantités et achats manquants.");}),
@@ -483,6 +486,18 @@ function shoppingAiPage(){
   buttons.append(button("🎙 Parler",()=>{shoppingAiVoiceTarget="message";Wallet.shoppingVoiceInput();}),send,mode,button("Arrêter la voix",()=>Wallet.shoppingStopVoice()));
   main.append(compose,buttons,button("Effacer la conversation",()=>{if(s.pending)return;s.messages=[];s.proposal=[];s.webQuery="";s.status="";s.draft="";shoppingAiPage();}),button("Retour à ma liste",shoppingPage));
 }
+function refreshShoppingModelDownload(){
+  if(screen!=="shopping-ai")return;
+  const btn=document.getElementById("shopping-model-button"),status=document.getElementById("shopping-model-status");
+  if(!btn||!status)return;
+  const active=Wallet.shoppingAiDownloadActive(), installed=Wallet.shoppingAiConfigured();
+  const label=active?"Téléchargement en arrière-plan…":installed?"Gemma 4 E4B installé · local":"Installer Gemma 4 E4B (3,66 Go)";
+  if(btn.textContent!==label)btn.textContent=label;
+  btn.disabled=active;
+  const message=Wallet.shoppingAiDownloadStatus();
+  if(status.textContent!==message)status.textContent=message;
+}
+setInterval(refreshShoppingModelDownload,1500);
 function shoppingAiEvent(type,a,b){
   if(type==="shopping-voice"){
     if(screen==="shopping-ai"){
