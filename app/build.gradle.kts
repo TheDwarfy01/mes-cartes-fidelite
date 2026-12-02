@@ -50,6 +50,7 @@ kotlin {
     }
 }
 dependencies {
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
