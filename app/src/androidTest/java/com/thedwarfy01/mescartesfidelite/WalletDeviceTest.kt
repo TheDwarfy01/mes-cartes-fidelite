@@ -134,6 +134,16 @@ class WalletDeviceTest {
             assertEquals("true",js(scenario,"[...document.querySelectorAll('button')].some(b=>b.textContent.includes('À proximité'))"))
         }
     }
+    @Test fun brandPickerAlphabetJumpsThroughWholeCatalogue() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            js(scenario,"giftMode=false;query='';picker()")
+            assertEquals("true",js(scenario,"document.querySelectorAll('.brand-picker-letter').length===27&&document.querySelector('.brand-picker-count').textContent.includes(brands.length.toLocaleString('fr-FR'))&&!Array.from(document.querySelectorAll('#main button')).some(b=>b.textContent==='Afficher la suite')"))
+            assertEquals("true",js(scenario,"(()=>{const z=document.querySelector('[data-letter=Z]');if(z.disabled)return false;z.click();const list=document.querySelector('.brand-picker-scroll');return list.scrollTop>0&&z.getAttribute('aria-current')==='true'&&Array.from(document.querySelectorAll('.brand-picker-letter-heading')).some(h=>h.textContent==='Z')&&document.querySelectorAll('.brand-picker-slot').length<100;})()"))
+            assertEquals("true",js(scenario,"(()=>{const search=document.querySelector('.brand-picker-controls input');search.value='8 à Huit';search.dispatchEvent(new Event('input'));return document.querySelector('.brand-picker-count').textContent.startsWith('1 ')&&document.querySelector('[data-letter=Z]').disabled&&document.querySelector('.brand-picker-slot [data-brand-id]').textContent.includes('8 à Huit');})()"))
+            assertEquals("true",js(scenario,"(()=>{document.querySelector('.brand-picker-custom').click();return screen==='edit'&&draft.brand===''&&draft.name==='';})()"))
+        }
+    }
     @Test fun shoppingListAddsQuantitiesAndPersists() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

@@ -17,7 +17,6 @@ let brands = [],
   byId = new Map(),
   screen = "home",
   query = "",
-  limit = 60,
   onlyFav = false,
   giftMode = false,
   homeView = "dashboard",
@@ -75,6 +74,7 @@ function button(label, fn, cls) {
   return b;
 }
 function page(id, title) {
+  if(pickerCleanup){pickerCleanup();pickerCleanup=null;}
   if(screen==="shopping-ai"&&id!=="shopping-ai"){shoppingAiSession().voiceMode=false;Wallet.shoppingStopVoice();Wallet.shoppingAiRelease();}
   screen = id;
   document.body.dataset.screen = id;
@@ -903,89 +903,105 @@ function giftType(){
 function newGift(){
   return !giftMode?{}:giftKind==="voucher"?{kind:"voucher",unit:"eur",amount:0,validFrom:"",expiry:"",used:false}:{kind:"gift",initialCents:0,balanceCents:0,expiry:""};
 }
+// One continuous alphabetical list; render only the visible rows and a small buffer.
+let pickerCleanup=null;
+const pickerLetters=["#","ABCDEFGHIJKLMNOPQRSTUVWXYZ"].flatMap(x=>Array.from(x));
+const pickerCollator=new Intl.Collator("fr",{sensitivity:"base",numeric:true});
+function pickerLetter(name){
+  const first=norm(String(name||"").trim()).charAt(0).toUpperCase();
+  return /^[A-Z]$/.test(first)?first:"#";
+}
 function picker() {
   page("picker", giftMode?"Ajouter une carte cadeau":"Ajouter une carte");
-  main.append(el("h1", "Choisir une enseigne"));
-  const search = input(query, "search");
-  search.placeholder = "Nom de l’enseigne";
-  const list = el("div"),
-    count = el("p");
-  const filters = el("details");
-  filters.append(el("summary", "Filtrer les enseignes"));
-  const places = select(
-    [
-      ["all", "Toutes les enseignes"],
-      ["fr", "Référencées en France"],
-    ],
-    "all",
-  );
-  const categories = [
-    ...new Set(brands.map((b) => b.category).filter(Boolean)),
-  ].sort();
-  const category = select(
-    [["", "Toutes les catégories"], ...categories.map((c) => [c, c])],
-    "",
-  );
-  filters.append(field("Zone", places), field("Catégorie", category));
-  places.onchange = category.onchange = () => {
-    limit = 60;
-    draw();
-  };
-  main.append(
-    field("Rechercher", search),
-    filters,
-    count,
-    button("Autre enseigne", () =>
-      edit({
-        ...newGift(),
-        brand: "",
-        name: "",
-        value: "",
-        format: "CODE_128",
-        note: "",
-        fav: false,
-      }),
-    ),
-    list,
-  );
-  function draw() {
-    const q = norm(query.trim()),
-      hits = brands.filter(
-        (b) =>
-          b.key.includes(q) &&
-          (places.value === "all" || b.fr) &&
-          (!category.value || b.category === category.value),
-      );
-    count.textContent = hits.length.toLocaleString("fr-FR") + " enseignes";
-    list.replaceChildren();
-    for (const b of hits.slice(0, limit))
-      list.append(
-        row(b.name, b, () =>
-          edit({
-            ...newGift(),
-            brand: b.id,
-            name: b.name,
-            value: "",
-            format: "CODE_128",
-            note: "",
-            fav: false,
-          }),
-        ),
-      );
-    if (hits.length > limit)
-      list.append(
-        button("Afficher la suite", () => {
-          limit += 60;
-          draw();
-        }),
-      );
+  const controls=el("section",undefined,"brand-picker-controls");
+  const heading=el("h1","Choisir une enseigne");
+  const search=input(query,"search");search.placeholder="Nom de l’enseigne";search.setAttribute("aria-label","Rechercher une enseigne");
+  const filters=el("details",undefined,"brand-picker-filters");
+  filters.append(el("summary","Filtrer les enseignes"));
+  const places=select([["all","Toutes les enseignes"],["fr","Référencées en France"]],"all");
+  const categories=[...new Set(brands.map(b=>b.category).filter(Boolean))].sort((a,b)=>pickerCollator.compare(a,b));
+  const category=select([["","Toutes les catégories"],...categories.map(c=>[c,c])],"");
+  filters.append(field("Zone",places),field("Catégorie",category));
+  const custom=button("＋ Autre enseigne",()=>edit({...newGift(),brand:"",name:"",value:"",format:"CODE_128",note:"",fav:false}),"brand-picker-custom");
+  const count=el("p",undefined,"brand-picker-count");
+  count.setAttribute("aria-live","polite");
+  const meta=el("div",undefined,"brand-picker-meta");meta.append(count,filters);
+  controls.append(heading,search,custom,meta);
+  const viewport=el("div",undefined,"brand-picker-scroll");viewport.tabIndex=0;
+  viewport.setAttribute("role","region");viewport.setAttribute("aria-label","Liste des enseignes");
+  const track=el("div",undefined,"brand-picker-track");
+  const visible=el("div",undefined,"brand-picker-visible");track.append(visible);viewport.append(track);
+  const alphabet=el("nav",undefined,"brand-picker-alphabet");alphabet.setAttribute("aria-label","Accès alphabétique");
+  const letterButtons=new Map(), anchors=new Map();
+  let entries=[],rowHeight=76,lastStart=-1,lastEnd=-1,frame=0,activeLetter="";
+  function setActive(letter){
+    if(activeLetter===letter)return;
+    activeLetter=letter;
+    for(const [key,btn] of letterButtons){
+      if(key===letter)btn.setAttribute("aria-current","true");else btn.removeAttribute("aria-current");
+    }
   }
-  search.oninput = () => {
-    query = search.value;
-    limit = 60;
-    draw();
-  };
-  limit = 60;
+  function render(){
+    frame=0;
+    if(screen!=="picker"||!viewport.isConnected)return;
+    const top=Math.max(0,Math.floor(viewport.scrollTop/rowHeight));
+    const first=Math.max(0,top-5),last=Math.min(entries.length,top+Math.ceil(Math.max(viewport.clientHeight,76)/rowHeight)+6);
+    setActive(entries[Math.min(top,entries.length-1)]?.letter||"");
+    if(first===lastStart&&last===lastEnd)return;
+    lastStart=first;lastEnd=last;
+    visible.style.transform="translateY("+(first*rowHeight)+"px)";
+    const fragment=document.createDocumentFragment();
+    for(let i=first;i<last;i++){
+      const entry=entries[i],b=entry.brand;
+      const item=el("div",undefined,"brand-picker-slot");
+      if(entry.heading){
+        const label=el("h2",entry.letter==="\u0023"?"Chiffres et autres":entry.letter,"brand-picker-letter-heading");item.classList.add("brand-picker-group");item.append(label);
+      }else{
+        const btn=row(b.name,b,()=>edit({...newGift(),brand:b.id,name:b.name,value:"",format:"CODE_128",note:"",fav:false}));
+        btn.dataset.brandId=b.id;btn.setAttribute("aria-label",b.name);btn.title=b.name;item.append(btn);
+      }
+      fragment.append(item);
+    }
+    visible.replaceChildren(fragment);
+  }
+  function scheduleRender(){if(!frame)frame=requestAnimationFrame(render);}
+  function jump(letter){
+    const index=anchors.get(letter);
+    if(index===undefined)return;
+    viewport.scrollTop=index*rowHeight;
+    render();
+  }
+  for(const letter of pickerLetters){
+    const btn=button(letter,()=>jump(letter),"brand-picker-letter");
+    btn.setAttribute("aria-label",letter==="#"?"Chiffres et autres":"Aller à "+letter);
+    btn.dataset.letter=letter;letterButtons.set(letter,btn);alphabet.append(btn);
+  }
+  const empty=el("p","Aucune enseigne trouvée. Tu peux ajouter une carte personnalisée.","brand-picker-empty");empty.hidden=true;
+  viewport.append(empty);
+  main.append(controls,viewport,alphabet);
+  function draw(){
+    const q=norm(query.trim());
+    const hits=brands.filter(b=>b.key.includes(q)&&(places.value==="all"||b.fr)&&(!category.value||b.category===category.value));
+    hits.sort((a,b)=>pickerLetters.indexOf(pickerLetter(a.name))-pickerLetters.indexOf(pickerLetter(b.name))||pickerCollator.compare(a.name,b.name)||Number(!!b.fr)-Number(!!a.fr)||String(a.id).localeCompare(String(b.id)));
+    entries=[];anchors.clear();let previous=null;
+    for(const b of hits){
+      const letter=pickerLetter(b.name);
+      if(letter!==previous){anchors.set(letter,entries.length);entries.push({letter,heading:true});previous=letter;}
+      entries.push({brand:b,letter});
+    }
+    count.textContent=hits.length.toLocaleString("fr-FR")+" enseignes";
+    for(const [letter,btn] of letterButtons)btn.disabled=!anchors.has(letter);
+    empty.hidden=hits.length!==0;track.hidden=hits.length===0;
+    // Leave room to anchor even the last letter at the top of the viewport.
+    track.style.height=entries.length?(entries.length*rowHeight+Math.max(0,viewport.clientHeight-rowHeight))+"px":"0px";
+    viewport.scrollTop=0;lastStart=-1;lastEnd=-1;activeLetter="";render();
+  }
+  search.oninput=()=>{query=search.value;draw();};
+  places.onchange=category.onchange=draw;
+  viewport.addEventListener("scroll",scheduleRender,{passive:true});
+  const resize=new ResizeObserver(()=>{if(!viewport.isConnected)return;track.style.height=entries.length?(entries.length*rowHeight+Math.max(0,viewport.clientHeight-rowHeight))+"px":"0px";scheduleRender();});
+  resize.observe(viewport);
+  pickerCleanup=()=>{resize.disconnect();if(frame)cancelAnimationFrame(frame);};
   draw();
 }
 function edit(c) {
