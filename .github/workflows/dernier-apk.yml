@@ -4,6 +4,9 @@ on:
     workflows: ['Android CI']
     branches: [main]
     types: [completed]
+  workflow_dispatch:
+  schedule:
+    - cron: '*/15 * * * *'
 
 permissions:
   actions: read
@@ -15,18 +18,30 @@ concurrency:
 
 jobs:
   publier:
-    if: (github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      RUN_ID: ${{ github.event.workflow_run.id }}
     steps:
+      - name: Find a successful Android build for current main
+        id: candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GH_REPO/commits/main" --jq '.sha')
+          runs=$(gh api "repos/$GH_REPO/actions/workflows/android-ci.yml/runs?branch=main&status=success&per_page=100")
+          run=$(jq -r --arg head "$head" --arg repo "$GH_REPO" '[.workflow_runs[] | select(.head_sha == $head and .head_branch == "main" and .status == "completed" and .conclusion == "success" and .head_repository.full_name == $repo and (.event == "push" or .event == "workflow_dispatch"))] | sort_by(.run_number,.run_attempt) | last | .id // empty' <<< "$runs")
+          if [[ -z "$run" ]]; then echo "Aucune compilation réussie pour le commit actuel : nouvelle vérification automatique prévue."; exit 0; fi
+          if gh release view "android-$run" >/dev/null 2>&1; then echo "Version déjà publiée."; exit 0; fi
+          echo "run_id=$run" >> "$GITHUB_OUTPUT"
+          echo "Compilation réussie sélectionnée : $run ($head)"
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        if: steps.candidate.outputs.run_id != ''
         with:
           distribution: temurin
           java-version: '17'
       - name: Install same Android build tools as CI
+        if: steps.candidate.outputs.run_id != ''
         shell: bash
         run: |
           set -euo pipefail
@@ -36,10 +51,15 @@ jobs:
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install 'build-tools;35.0.0'
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
       - name: Publier l’APK validé sous un nom permanent
+        if: steps.candidate.outputs.run_id != ''
+        env:
+          RUN_ID: ${{ steps.candidate.outputs.run_id }}
         shell: bash
         run: |
           set -euo pipefail
-          sha=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '.head_sha')
+          run_info=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")
+          jq -e --arg repo "$GH_REPO" '.status == "completed" and .conclusion == "success" and .head_branch == "main" and .head_repository.full_name == $repo and (.event == "push" or .event == "workflow_dispatch")' <<< "$run_info" >/dev/null
+          sha=$(jq -r '.head_sha' <<< "$run_info")
           head=$(gh api "repos/$GH_REPO/commits/main" --jq '.sha')
           [[ "$head" == "$sha" ]] || exit 0
           tag="android-$RUN_ID"
