@@ -94,7 +94,7 @@ def build(cache, out):
             if logo and not row['logo'] and (repo/'xx/stores'/logo).is_file():
                 row['logo'] = logo
     # Exact French brand names with independently checked official sites.
-    official_fr = {'atol': 'https://www.atol.fr/', 'arkose': 'https://arkose.com/',
+    official_fr = {'atol': 'https://www.atol.fr/', 'atol les opticiens': 'https://www.atol.fr/', 'atol opticiens': 'https://www.atol.fr/', 'arkose': 'https://arkose.com/',
                    'aroma-zone': 'https://www.aroma-zone.com/'}
     for row in rows.values():
         if row['fr'] and not row['logo'] and fold(row['name']) in official_fr:

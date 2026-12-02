@@ -1,10 +1,9 @@
 name: Préparer les nouvelles icônes de test
 on:
-  push:
+  workflow_run:
+    workflows: ["Recherche des logos manquants"]
+    types: [completed]
     branches: [main]
-    paths:
-      - '.github/workflows/import-favicons.yml'
-      - 'scripts/pack-favicons.py'
   workflow_dispatch:
 permissions:
   actions: write
@@ -14,18 +13,27 @@ concurrency:
   cancel-in-progress: false
 jobs:
   import:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: main
-      - name: Retrieve pinned icon candidates
+      - name: Retrieve latest successful icon candidates
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download 46316908266 -n candidats-logos -D /tmp/icon-candidates
+          TRIGGER_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          RUN="$TRIGGER_RUN"
+          if [ -z "$RUN" ]; then
+            RUN=$(gh run list --workflow recherche-logos.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          fi
+          test -n "$RUN" && test "$RUN" != null
+          gh run download "$RUN" -n candidats-logos -D /tmp/icon-candidates
       - run: python3 -m pip install Pillow==11.3.0
       - run: python3 scripts/pack-favicons.py /tmp/icon-candidates scripts/favicon-logos.zip
-      - name: Save candidate assets for reproducible test builds
+      - name: Save accumulated candidates and build
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -34,7 +42,8 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add scripts/favicon-logos.zip
           if ! git diff --cached --quiet; then
-            git commit -m 'Integrate filtered official-site favicon candidates for test builds'
+            git commit -m 'Accumulate filtered official-site icon candidates'
+            git pull --rebase origin main
             git push origin HEAD:main
+            gh workflow run android-ci.yml --ref main
           fi
-          gh workflow run android-ci.yml --ref main

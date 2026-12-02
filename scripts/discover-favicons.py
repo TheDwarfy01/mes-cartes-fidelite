@@ -16,7 +16,7 @@ from PIL import Image, ImageOps, ImageChops
 from defusedxml.ElementTree import fromstring
 from cairosvg.surface import PNGSurface
 
-MAX_BYTES = 1024 * 1024
+MAX_BYTES = 2 * 1024 * 1024
 Image.MAX_IMAGE_PIXELS = 4_000_000
 
 def checked(url):
@@ -34,7 +34,7 @@ class Redirects(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, checked(newurl))
 
 def fetch(url):
-    req = Request(checked(url), headers={'User-Agent': 'WalletIconResearch/1.0 (github.com/TheDwarfy01/mes-cartes-fidelite)', 'Accept': '*/*'})
+    req = Request(checked(url), headers={'User-Agent': 'WalletIconResearch/1.0 (github.com/TheDwarfy01/mes-cartes-fidelite)', 'Accept': '*/*', 'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.7'})
     with build_opener(Redirects()).open(req, timeout=5) as r:
         data = r.read(MAX_BYTES + 1)
         if len(data) > MAX_BYTES:
@@ -47,10 +47,13 @@ class Icons(HTMLParser):
         self.links = []
         self.manifests = []
         self.logos = []
+        self.base = None
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         rel = (a.get('rel') or '').lower().split()
         href = a.get('href')
+        if tag == 'base' and href and not self.base:
+            self.base = href
         if tag == 'link' and href and ('icon' in rel or 'apple-touch-icon' in rel or 'apple-touch-icon-precomposed' in rel):
             self.links.append((0 if any('apple-touch' in x for x in rel) else 1, href))
         if tag == 'link' and href and 'manifest' in rel:
@@ -58,10 +61,12 @@ class Icons(HTMLParser):
         if tag == 'link' and href and 'mask-icon' in rel:
             self.links.append((2, href))
         if tag == 'img':
-            src = a.get('src') or a.get('data-src')
+            src = a.get('src') or a.get('data-src') or a.get('data-lazy-src')
             alt = (a.get('alt') or '').lower()
             if src and ('logo' in alt or 'logo' in urlsplit(src).path.lower()):
                 self.logos.append(src)
+        if tag == 'meta' and a.get('property','').lower() in ('og:logo','og:icon') and a.get('content'):
+            self.logos.append(a['content'])
 
 def reject_svg_resource(*args, **kwargs):
     raise ValueError('External SVG resources disabled')
@@ -97,11 +102,12 @@ def discover(site):
         root, html = fetch(site)
         parser = Icons()
         parser.feed(html.decode('utf-8', errors='replace'))
-        links = [(urljoin(root, href), 'html-icon') for _, href in sorted(parser.links)]
-        logos = [(urljoin(root, href), 'html-logo') for href in parser.logos[:6]]
+        base = urljoin(root, parser.base) if parser.base else root
+        links = [(urljoin(base, href), 'html-icon') for _, href in sorted(parser.links)]
+        logos = [(urljoin(base, href), 'html-logo') for href in parser.logos[:6]]
         for href in parser.manifests[:2]:
             try:
-                manifest_url, body = fetch(urljoin(root, href))
+                manifest_url, body = fetch(urljoin(base, href))
                 manifest = json.loads(body)
                 for icon in manifest.get('icons', [])[:15]:
                     if icon.get('src'):
@@ -113,10 +119,13 @@ def discover(site):
     links += [(urljoin(root, '/' + path), 'root-icon') for path in (
         'apple-touch-icon.png', 'apple-touch-icon-precomposed.png',
         'favicon.ico', 'favicon.svg', 'favicon.png', 'favicon-32x32.png',
-        'favicon-96x96.png', 'android-chrome-192x192.png')]
+        'favicon-96x96.png', 'android-chrome-192x192.png',
+        'assets/favicon.ico', 'assets/favicon.svg', 'images/favicon.ico',
+        'static/favicon.ico', 'static/favicon.svg', 'favicon/favicon.ico', 'favicon/favicon.svg',
+        'favicon/apple-touch-icon.png', 'favicon/favicon-32x32.png', 'site.webmanifest')]
     candidates = []
     seen = set()
-    for url, kind in (links + logos)[:35]:
+    for url, kind in (links + logos)[:60]:
         if url in seen:
             continue
         seen.add(url)
@@ -147,7 +156,7 @@ def main():
     rows = json.loads(args.catalogue.read_text())
     missing = [r for r in rows if not r.get('logo')]
     # Barry's gym: independently verified domain; do not assign to a different Barry's.
-    missing.sort(key=lambda r: (not ('barrys' in fold(r['name']) and 'barrys.com' in (r.get('website') or '')), not r.get('fr'), r['name']))
+    missing.sort(key=lambda r: (not (fold(r['name']) in ('atol','atollesopticiens','barrys') and r.get('fr')), not r.get('fr'), r['name']))
     eligible = [r for r in missing if (r.get('website') or '').startswith('https://')]
     selected = eligible[:args.limit] if args.limit else eligible
     groups = {}

@@ -5,11 +5,17 @@ on:
     paths:
       - 'scripts/discover-favicons.py'
       - 'scripts/catalogue.py'
+      - 'scripts/pack-favicons.py'
       - '.github/workflows/recherche-logos.yml'
   workflow_dispatch:
+  schedule:
+    - cron: '25 3 * * 1'
 
 permissions:
   contents: read
+concurrency:
+  group: research-logos
+  cancel-in-progress: false
 
 jobs:
   recherche:
