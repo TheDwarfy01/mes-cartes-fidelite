@@ -33,6 +33,24 @@ jobs:
           gh run download "$RUN" -n candidats-logos -D /tmp/icon-candidates
       - run: python3 -m pip install Pillow==11.3.0
       - run: python3 scripts/pack-favicons.py /tmp/icon-candidates scripts/favicon-logos.zip
+      - name: Save official sites from exact Wikidata identities
+        run: |
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          target=Path('scripts/discovered-official-sites.json')
+          incoming=Path('/tmp/icon-candidates/discovered-sites.json')
+          if incoming.is_file():
+              sites=json.loads(target.read_text()) if target.is_file() else {}
+              for key,item in json.loads(incoming.read_text()).items():
+                  url=item.get('website','')
+                  p=urlsplit(url)
+                  if re.fullmatch(r'Q[1-9][0-9]*',key) and item.get('source')=='https://www.wikidata.org/wiki/'+key and p.scheme=='https' and p.hostname and not p.username and not p.password and p.port in (None,443):
+                      sites.setdefault(key,item)
+              if sites:
+                  target.write_text(json.dumps(sites,ensure_ascii=False,sort_keys=True,indent=2)+'\n')
+          PY
       - name: Save accumulated candidates and build
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,6 +59,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add scripts/favicon-logos.zip
+          if [ -f scripts/discovered-official-sites.json ]; then git add scripts/discovered-official-sites.json; fi
           if ! git diff --cached --quiet; then
             git commit -m 'Accumulate filtered official-site icon candidates'
             git pull --rebase origin main

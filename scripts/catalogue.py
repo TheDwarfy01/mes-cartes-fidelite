@@ -170,6 +170,15 @@ def build(cache, out):
             target_host = (urlsplit(target).hostname or '').removeprefix('www.')
             if row['fr'] or host == target_host or (not host and (key.startswith('atol') and row['category'] == 'Mode et beauté' or key in ('arkose','aroma-zone'))):
                 row['website'] = target
+    discovered = Path(__file__).with_name('discovered-official-sites.json')
+    if discovered.is_file():
+        for key, entry in json.loads(discovered.read_text()).items():
+            if key not in rows or rows[key]['website'] or entry.get('source') != 'https://www.wikidata.org/wiki/'+key or not re.fullmatch(r'Q[1-9][0-9]*',key):
+                continue
+            url=entry.get('website','')
+            parsed=urlsplit(url)
+            if parsed.scheme=='https' and parsed.hostname and not parsed.username and not parsed.password and parsed.port in (None,443):
+                rows[key]['website']=url
     out.mkdir(parents=True,exist_ok=True)
     logos = out / 'logos'
     logos.mkdir(exist_ok=True)

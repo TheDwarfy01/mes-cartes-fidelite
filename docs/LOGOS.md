@@ -18,3 +18,7 @@ Conserver un compteur séparé : logos vérifiés, candidats, pictogrammes gén�
 - 8 à Huit (Q2818601) : [Groupe Carrefour, Logo 8 A Huit.svg](https://commons.wikimedia.org/wiki/File:Logo_8_A_Huit.svg), PD-textlogo. Marque déposée.
 - Aroma-Zone (Q56317220) : [Aroma-Zone (service marque), Logo-aroma-zone.png](https://commons.wikimedia.org/wiki/File:Logo-aroma-zone.png), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 - Adaptation des deux fichiers : redimensionnement, fond blanc et conversion WebP. Les logos identifient les enseignes et ne signifient ni partenariat ni approbation.
+
+## Recherche de secours
+
+Les fiches manquantes sont interrogées par identifiant Wikidata exact (P856, site officiel ; P154, logo). Les sites HTTPS non ambigus sont conservés sans écraser un site existant. Les fichiers Commons sont inventoriés avec métadonnées et licence pour validation avant import. Un rapport `manual-source-review.json` fournit des recherches Google Images pour retrouver les sources, sans aspiration de résultats ni création de faux logos. Les filtres d'importation des favicons restent inchangés. Les rapports sont accessibles dans l'artefact `candidats-logos`.

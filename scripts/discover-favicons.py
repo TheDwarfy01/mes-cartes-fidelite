@@ -221,12 +221,100 @@ def discover(site):
 def fold(s):
     return ''.join(c for c in unicodedata.normalize('NFKD', s.casefold()) if c.isalnum())
 
+# Match existing Wikidata IDs only: never guess a website from a brand's name.
+def wikidata_fallback(rows, out):
+    import re
+    from time import sleep
+    known = {r['id']: r for r in rows if re.fullmatch(r'Q[1-9][0-9]*',r['id'])}
+    ids = sorted(known, key=lambda x: (not known[x].get('fr'),x))
+    sites, logo_refs, errors = {}, {}, []
+    for pos in range(0,len(ids),25):
+        batch = ids[pos:pos+25]
+        url = 'https://www.wikidata.org/w/api.php?' + urlencode({
+            'action':'wbgetentities','ids':'|'.join(batch),'props':'claims',
+            'format':'json','maxlag':5})
+        try:
+            _, raw = fetch(url)
+            data = json.loads(raw)
+            if 'error' in data:
+                raise ValueError(str(data['error'])[:200])
+            for key, entity in data.get('entities',{}).items():
+                if key not in known or entity.get('id') != key:
+                    continue
+                claims = entity.get('claims',{})
+                def values(prop):
+                    statements = [v for v in claims.get(prop,[]) if v.get('rank') != 'deprecated']
+                    if any(v.get('rank')=='preferred' for v in statements):
+                        statements = [v for v in statements if v.get('rank')=='preferred']
+                    return [v.get('mainsnak',{}).get('datavalue',{}).get('value') for v in statements]
+                if not known[key].get('website'):
+                    options = []
+                    for val in values('P856'):
+                        if isinstance(val,str):
+                            try:
+                                parsed=urlsplit(val)
+                                if parsed.scheme=='https' and parsed.hostname and not parsed.username and not parsed.password and parsed.port in (None,443):
+                                    options.append(val)
+                            except ValueError:
+                                pass
+                    options=list(dict.fromkeys(options))
+                    # Multiple official sites are ambiguous: retain them for review.
+                    if len(options)==1:
+                        sites[key]={'website':options[0],'source':'https://www.wikidata.org/wiki/'+key,'name':known[key]['name']}
+                    elif options:
+                        errors.append({'id':key,'reason':'multiple-official-sites','options':options})
+                for val in values('P154'):
+                    if isinstance(val,str) and val.strip() and len(val)<500:
+                        logo_refs.setdefault(key,[]).append(val)
+        except Exception as exc:
+            errors.append({'ids':batch,'reason':str(exc)[:300]})
+        sleep(.25)
+    review = []
+    # Commons supplies identity-linked logo references and licence metadata.
+    # These are review records, not automatically licensed or approved assets.
+    for key, files in logo_refs.items():
+        for name in list(dict.fromkeys(files))[:3]:
+            review.append({'id':key,'name':known[key]['name'],'file':name,
+                'website':known[key].get('website') or sites.get(key,{}).get('website',''),
+                'source':'https://www.wikidata.org/wiki/'+key,
+                'commons_page':'https://commons.wikimedia.org/wiki/File:'+__import__('urllib.parse',fromlist=['quote']).quote(name.replace(' ','_'),safe=''),
+                'status':'identity-linked-logo-review-required'})
+    # Request metadata in small batches to comply with Wikimedia API limits.
+    for pos in range(0,len(review),15):
+        batch=review[pos:pos+15]
+        url='https://commons.wikimedia.org/w/api.php?'+urlencode({
+            'action':'query','titles':'|'.join('File:'+r['file'] for r in batch),
+            'prop':'imageinfo','iiprop':'url|extmetadata','format':'json','formatversion':2,'maxlag':5,
+            'iiextmetadatafilter':'LicenseShortName|LicenseUrl|Artist|Credit|AttributionRequired'})
+        try:
+            _,raw=fetch(url)
+            payload=json.loads(raw)
+            if 'error' in payload: raise ValueError(str(payload['error'])[:200])
+            pages={p.get('title','').replace('_',' ').casefold():p for p in payload.get('query',{}).get('pages',[])}
+            for record in batch:
+                page=pages.get(('File:'+record['file']).replace('_',' ').casefold(),{})
+                infos=page.get('imageinfo',[])
+                if infos:
+                    info=infos[0]
+                    record['image_url']=info.get('url','')
+                    meta=info.get('extmetadata',{})
+                    record['metadata']={k:str(v.get('value',''))[:1500] for k,v in meta.items()}
+        except Exception as exc:
+            errors.append({'stage':'commons','reason':str(exc)[:300]})
+        sleep(.25)
+    (out/'discovered-sites.json').write_text(json.dumps(sites,ensure_ascii=False,indent=2))
+    (out/'commons-review.json').write_text(json.dumps(review,ensure_ascii=False,indent=2))
+    (out/'wikidata-errors.json').write_text(json.dumps(errors,ensure_ascii=False,indent=2))
+    print('WIKIDATA FALLBACK:',json.dumps({'ids_checked':len(ids),'new_sites':len(sites),'commons_logo_references':len(review),'errors_or_ambiguous':len(errors)}),flush=True)
+    return sites, review
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('catalogue', type=Path)
     p.add_argument('out', type=Path)
     p.add_argument('--limit', type=int, default=0, help='0 means all missing entries with websites')
     p.add_argument('--priority-only', action='store_true')
+    p.add_argument('--wikidata-fallback', action='store_true')
     args = p.parse_args()
     rows = json.loads(args.catalogue.read_text())
     all_missing = [r for r in rows if not r.get('logo')]
@@ -235,6 +323,13 @@ def main():
         missing = [r for r in missing if fold(r['name']) in PRIORITY]
     # Prioritize the explicitly reported French brands.
     missing.sort(key=lambda r: (not (fold(r['name']) in PRIORITY or fold(r['name']) == 'barrys'), not r.get('fr'), r['name']))
+    args.out.mkdir(parents=True, exist_ok=True)
+    discovered_sites, commons_review = {}, []
+    if args.wikidata_fallback:
+        discovered_sites, commons_review = wikidata_fallback(missing,args.out)
+        for row in missing:
+            if row['id'] in discovered_sites and not row.get('website'):
+                row['website'] = discovered_sites[row['id']]['website']
     eligible = [r for r in missing if (r.get('website') or '').startswith('https://')]
     selected = eligible[:args.limit] if args.limit else eligible
     groups = {}
@@ -267,6 +362,15 @@ def main():
     summary = {'total':len(rows), 'existing_logos':len(rows)-len(all_missing), 'missing':len(all_missing), 'missing_with_site':len(eligible), 'attempted':len(selected), 'candidate_count':len(records), 'not_found':len(failed), 'missing_without_site':len(missing)-len(eligible), 'goal_99_percent':(99*len(rows)+99)//100, 'fr_total':sum(bool(r.get('fr')) for r in rows), 'fr_existing':sum(bool(r.get('fr') and r.get('logo')) for r in rows), 'fr_candidates':sum(bool(r.get('fr') and r['id'] in records) for r in rows), 'potential_coverage_percent':round(100*(len(rows)-len(all_missing)+len(records))/max(1,len(rows)),2)}
     for name, data in [('summary',summary), ('priority-audit',priority), ('candidates',records), ('not-found',failed), ('without-site',[r for r in all_missing if not (r.get('website') or '').startswith('https://')])]:
         (args.out / (name+'.json')).write_text(json.dumps(data, ensure_ascii=False, indent=2))
+    # Search engine links are for manual source identification, not scraping or auto-import.
+    unresolved = [r for r in missing if r['id'] not in records]
+    review_queue = []
+    for r in unresolved:
+        q = r['name']+' logo officiel '+r.get('category','')
+        review_queue.append({'id':r['id'],'name':r['name'],'website':r.get('website',''),
+            'google_images':'https://www.google.com/search?'+urlencode({'tbm':'isch','q':q}),
+            'status':'manual_source_review'})
+    (args.out/'manual-source-review.json').write_text(json.dumps(review_queue,ensure_ascii=False,indent=2))
     print(json.dumps(summary, ensure_ascii=False))
 
 if __name__ == '__main__':

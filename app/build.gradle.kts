@@ -65,7 +65,7 @@ val catalogueAssets = layout.buildDirectory.dir("generated/catalogue")
 val buildCatalogue by tasks.registering(Exec::class) {
     val script = rootProject.file("scripts/catalogue.py")
     inputs.file(script)
-    inputs.files(rootProject.fileTree("scripts") { include("*.zip", "catalogue-links.json", "reviewed-promotion-links.json") })
+    inputs.files(rootProject.fileTree("scripts") { include("*.zip", "catalogue-links.json", "reviewed-promotion-links.json", "discovered-official-sites.json") })
     outputs.dir(catalogueAssets)
     commandLine("python3", script, rootProject.layout.buildDirectory.dir("catalogue-cache").get().asFile, catalogueAssets.get().asFile)
 }
