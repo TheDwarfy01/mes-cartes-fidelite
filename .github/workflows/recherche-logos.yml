@@ -2,11 +2,6 @@ name: Recherche des logos manquants
 on:
   push:
     branches: [main]
-    paths:
-      - 'scripts/discover-favicons.py'
-      - 'scripts/catalogue.py'
-      - 'scripts/pack-favicons.py'
-      - '.github/workflows/recherche-logos.yml'
   workflow_dispatch:
   schedule:
     - cron: '25 3 * * 1'
@@ -15,7 +10,7 @@ permissions:
   contents: read
 concurrency:
   group: research-logos
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   recherche:
@@ -30,6 +25,9 @@ jobs:
       - run: python3 scripts/catalogue.py /tmp/catalogue-cache /tmp/catalogue
       - name: Research missing icons (official sites and exact Wikidata identities)
         run: python3 scripts/discover-favicons.py /tmp/catalogue/catalogue.json /tmp/icon-candidates --wikidata-fallback
+      - name: Record research provenance
+        run: |
+          jq -n --arg run "$GITHUB_RUN_ID" --arg sha "$GITHUB_SHA" '{research_run:$run,research_sha:$sha,schema:2}' > /tmp/icon-candidates/provenance.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: candidats-logos

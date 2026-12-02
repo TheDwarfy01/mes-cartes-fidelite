@@ -5,6 +5,8 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '*/15 * * * *'
 permissions:
   actions: write
   contents: write
@@ -13,27 +15,34 @@ concurrency:
   cancel-in-progress: false
 jobs:
   import:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: main
-      - name: Retrieve latest successful icon candidates
+      - name: Select completed research for current main
+        id: research
         env:
           GH_TOKEN: ${{ github.token }}
-          TRIGGER_RUN: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
-          RUN="$TRIGGER_RUN"
-          if [ -z "$RUN" ]; then
-            RUN=$(gh run list --workflow recherche-logos.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
-          fi
-          test -n "$RUN" && test "$RUN" != null
-          gh run download "$RUN" -n candidats-logos -D /tmp/icon-candidates
-      - run: python3 -m pip install Pillow==11.3.0
-      - run: python3 scripts/pack-favicons.py /tmp/icon-candidates scripts/favicon-logos.zip
+          head=$(git rev-parse HEAD)
+          if [ -f scripts/logo-research-ready.json ]; then
+            previous=$(jq -r '.research_run' scripts/logo-research-ready.json)
+          else previous=""; fi
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/recherche-logos.yml/runs?branch=main&per_page=100")
+          # Never import while a more recent research for this exact revision is running.
+          run=$(jq -r --arg head "$head" --arg repo "$GITHUB_REPOSITORY" '[.workflow_runs[]|select(.head_sha==$head and .head_repository.full_name==$repo)]|sort_by(.run_number,.run_attempt)|last|select(.status=="completed" and .conclusion=="success")|.id // empty' <<< "$runs")
+          if [[ -z "$run" || "$run" == "$previous" ]]; then echo "No new completed research for current main."; exit 0; fi
+          gh run download "$run" -n candidats-logos -D /tmp/icon-candidates
+          jq -e --arg run "$run" --arg sha "$head" '.schema==2 and .research_run==$run and .research_sha==$sha' /tmp/icon-candidates/provenance.json
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - if: steps.research.outputs.run != ''
+        run: python3 -m pip install Pillow==11.3.0 CairoSVG==2.8.2
+      - if: steps.research.outputs.run != ''
+        run: python3 scripts/pack-favicons.py /tmp/icon-candidates scripts/favicon-logos.zip
       - name: Save official sites from exact Wikidata identities
+        if: steps.research.outputs.run != ''
         run: |
           python3 - <<'PY'
           import json, re
@@ -51,18 +60,37 @@ jobs:
               if sites:
                   target.write_text(json.dumps(sites,ensure_ascii=False,sort_keys=True,indent=2)+'\n')
           PY
-      - name: Save accumulated candidates and build
+      - name: Calculate coverage of imported catalogue
+        if: steps.research.outputs.run != ''
         env:
-          GH_TOKEN: ${{ github.token }}
+          RESEARCH_RUN: ${{ steps.research.outputs.run }}
         run: |
           set -euo pipefail
+          python3 scripts/catalogue.py /tmp/catalogue-cache /tmp/catalogue-final
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          rows=json.loads(Path('/tmp/catalogue-final/catalogue.json').read_text())
+          total=len(rows)
+          with_logo=sum(bool(r['logo']) for r in rows)
+          record={'research_run':os.environ['RESEARCH_RUN'],'research_sha':json.loads(Path('/tmp/icon-candidates/provenance.json').read_text())['research_sha'],'total':total,'with_logo':with_logo,'missing':total-with_logo,'coverage_percent':round(100*with_logo/total,2)}
+          Path('scripts/logo-research-ready.json').write_text(json.dumps(record,indent=2)+'\n')
+          print('FINAL LOGO COVERAGE:',json.dumps(record))
+          PY
+      - name: Commit imported catalogue and dispatch final Android CI
+        if: steps.research.outputs.run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESEARCH_RUN: ${{ steps.research.outputs.run }}
+        run: |
+          set -euo pipefail
+          original=$(git rev-parse HEAD)
+          current=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq '.sha')
+          [[ "$original" == "$current" ]] || { echo "::notice::Main changed; newer research will handle it."; exit 0; }
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add scripts/favicon-logos.zip
+          git add scripts/favicon-logos.zip scripts/logo-research-ready.json
           if [ -f scripts/discovered-official-sites.json ]; then git add scripts/discovered-official-sites.json; fi
-          if ! git diff --cached --quiet; then
-            git commit -m 'Accumulate filtered official-site icon candidates'
-            git pull --rebase origin main
-            git push origin HEAD:main
-            gh workflow run android-ci.yml --ref main
-          fi
+          git commit -m "Import filtered logos and record completed research $RESEARCH_RUN"
+          git push origin HEAD:main
+          gh workflow run android-ci.yml --ref main -f research_run="$RESEARCH_RUN"

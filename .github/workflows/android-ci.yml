@@ -1,13 +1,17 @@
 name: Android CI
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      research_run:
+        description: Identifiant de la recherche terminée et importée
+        required: true
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: android-ci-${{ github.ref }}
@@ -21,6 +25,22 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Require completed research and imported catalogue before release build
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESEARCH_RUN: ${{ inputs.research_run }}
+        run: |
+          set -euo pipefail
+          [[ "$RESEARCH_RUN" =~ ^[0-9]+$ ]]
+          test -f scripts/logo-research-ready.json
+          jq -e --arg run "$RESEARCH_RUN" '.research_run == $run and .total > 0 and .with_logo >= 0' scripts/logo-research-ready.json
+          parent=$(git rev-parse HEAD^ 2>/dev/null || true)
+          if [[ -z "$parent" ]]; then parent=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.parents[0].sha'); fi
+          jq -e --arg parent "$parent" '.research_sha==$parent' scripts/logo-research-ready.json
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq '.sha')
+          [[ "$head" == "$GITHUB_SHA" ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RESEARCH_RUN" | jq -e --arg repo "$GITHUB_REPOSITORY" '.status=="completed" and .conclusion=="success" and .head_branch=="main" and .head_repository.full_name==$repo and .path==".github/workflows/recherche-logos.yml"'
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
