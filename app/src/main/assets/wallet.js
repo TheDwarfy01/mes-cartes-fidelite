@@ -171,7 +171,7 @@ function fullExport() {
   const own=state.profiles.filter(p=>!p.link);
   return JSON.stringify({version:2,type:"wallet-backup",exportedAt:new Date().toISOString(),
     preferences:{theme:state.theme,links:state.links},
-    profiles:own.map(p=>({version:1,name:p.name,cards:p.cards,shopping:shoppingList(p),shoppingHistory:shoppingHistory(p)})),
+    profiles:own.map(p=>({version:1,name:p.name,cards:p.cards,startupView:startupView(p),shopping:shoppingList(p),shoppingHistory:shoppingHistory(p)})),
     activeIndex:Math.max(0,own.findIndex(p=>p.id===state.active))});
 }
 function backupData(p) {
@@ -240,7 +240,7 @@ function paintStatus() {
   }
 }
 function checkHomeStatus(force = false) {
-  if(screen !== "home" || document.hidden) return;
+  if(!["home","shopping","settings"].includes(screen) || document.hidden) return;
   const p = profile();
   driveState = {key:p.id,kind:"neutral",text:"Drive · Vérification…",at:0};
   paintStatus();
@@ -734,6 +734,17 @@ function walletHeader(){
   settings.replaceChildren(walletIcon("settings"));
   paintStatus();
 }
+const startupViews=[["dashboard","Accueil"],["cards","Mes cartes de fidélité"],["gifts","Bons et cartes cadeaux"],["shopping","Liste de courses"],["profile","Profil et paramètres"]];
+function startupView(p=profile()){
+  return startupViews.some(([key])=>key===p.startupView)?p.startupView:"dashboard";
+}
+function openStartup(){
+  const view=startupView();
+  homeView="dashboard";giftMode=false;onlyFav=false;
+  if(view==="shopping"){shoppingPage();checkHomeStatus();}
+  else if(view==="profile"){prefs();checkHomeStatus();}
+  else openWallet(view);
+}
 function openWallet(view){
   homeView=view;giftMode=view==="gifts";onlyFav=false;home();
 }
@@ -1217,6 +1228,13 @@ function prefs() {
       home();
     }),
   );
+  const startupSelector=select(startupViews,startupView(p));
+  startupSelector.id="startup-view";
+  startupSelector.onchange=()=>{
+    const old=p.startupView;
+    p.startupView=startupViews.some(([key])=>key===startupSelector.value)?startupSelector.value:"dashboard";
+    try{save();notice("Écran au démarrage enregistré.");}catch{p.startupView=old;startupSelector.value=startupView(p);notice("Enregistrement impossible.");}
+  };
   const t = select(
     [
       ["system", "Automatique"],
@@ -1231,6 +1249,8 @@ function prefs() {
     save();
   };
   main.append(
+    field("Écran au démarrage", startupSelector),
+    el("p","Cette rubrique s’ouvrira au prochain démarrage, pour ce profil. Les autres rubriques restent accessibles.","money-hint"),
     field("Thème", t),
     button(
       state.links
@@ -1347,7 +1367,7 @@ window.walletEvent = (type, a, b, c, d) => {
       const incoming=JSON.parse(b),expected=JSON.parse(c);
       if(current.name!==expected.name||JSON.stringify(current.cards)!==JSON.stringify(expected.cards))return;
       const next=decodeProfile(incoming,true);
-      next.id=current.id;
+      next.id=current.id;next.startupView=startupView(current);
       if(current.link){next.link=current.link;next.sharedEditable=incoming.sharingEditable===true;}
       const before=state.profiles;
       state.profiles=before.map(p=>p.id===a?next:p);
@@ -1393,7 +1413,7 @@ window.walletEvent = (type, a, b, c, d) => {
         if(type!=="imported"||!Array.isArray(data.profiles)||!data.profiles.length||data.profiles.length>100)throw Error();
         const restored=data.profiles.map((x)=>decodeProfile(x));
         data.profiles.forEach((source,index)=>{
-          const p=restored[index];shoppingList(p).push(...cleanShoppingItems(source.shopping));
+          const p=restored[index];p.startupView=startupView(source);shoppingList(p).push(...cleanShoppingItems(source.shopping));
           if(Array.isArray(source.shoppingHistory)){
             const history=shoppingHistory(p);
             for(const x of source.shoppingHistory.slice(0,shoppingHistoryLimit)){
@@ -1410,7 +1430,7 @@ window.walletEvent = (type, a, b, c, d) => {
           if(["system","light","dark"].includes(data.preferences?.theme))state.theme=data.preferences.theme;
           if(typeof data.preferences?.links==="boolean")state.links=data.preferences.links;
         }
-        state.setupDone=true;giftMode=false;save();applyTheme();home();
+        state.setupDone=true;giftMode=false;save();applyTheme();openStartup();
         notice("Sauvegarde restaurée. Reconfigure Drive si nécessaire.");return;
       }
       if(type==="linked"){
@@ -1428,6 +1448,7 @@ window.walletEvent = (type, a, b, c, d) => {
         const idx = state.profiles.findIndex((existing) => existing.link === b);
         if (idx >= 0) {
           p.id = state.profiles[idx].id;
+          p.startupView=startupView(state.profiles[idx]);
           state.profiles[idx] = p;
         } else state.profiles.push(p);
       } else {
@@ -1472,7 +1493,7 @@ applyTheme();
       b.key = norm(b.name);
       byId.set(b.id, b);
     }
-    if (!state.setupDone) setup(); else home();
+    if (!state.setupDone) setup(); else openStartup();
     loadShoppingCatalog();
   } catch {
     main.replaceChildren(

@@ -35,6 +35,25 @@ class WalletDeviceTest {
         }
         error("Portefeuille non chargé")
     }
+    @Test fun startupScreenIsPerProfileAndPersistsAcrossRestart() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            try {
+                assertEquals("true",js(scenario,"(()=>{prefs();const field=document.querySelector('#startup-view');field.value='shopping';field.onchange();return startupView()==='shopping'&&startupView(fresh('Autre'))==='dashboard'&&JSON.parse(fullExport()).profiles.some(p=>p.startupView==='shopping');})()"))
+                scenario.recreate()
+                var opened=false
+                for(i in 1..100){
+                    if(js(scenario,"typeof startupView==='function'&&screen==='shopping'&&startupView()==='shopping'")=="true"){opened=true;break}
+                    Thread.sleep(200)
+                }
+                assertTrue("La liste de courses doit s'ouvrir au démarrage",opened)
+                assertEquals("true",js(scenario,"(()=>{prefs();const field=document.querySelector('#startup-view');field.value='gifts';field.onchange();openStartup();return screen==='home'&&homeView==='gifts'&&giftMode;})()"))
+                assertEquals("true",js(scenario,"(()=>{profile().startupView='invalid';return startupView()==='dashboard';})()"))
+            } finally {
+                js(scenario,"profile().startupView='dashboard';save();openStartup()")
+            }
+        }
+    }
     @Test fun homeShowsLiveStatusIndicators() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

@@ -8,6 +8,7 @@ import json
 import socket
 import unicodedata
 import warnings
+import threading
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit, urlencode
@@ -15,6 +16,11 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 from PIL import Image, ImageOps, ImageChops
 from defusedxml.ElementTree import fromstring
 from cairosvg.surface import PNGSurface
+
+TRACE = threading.local()
+def trace(stage, url, result):
+    if getattr(TRACE, 'enabled', False):
+        print('KYRIAD ICON TRACE:', json.dumps({'stage':stage,'url':url,'result':str(result)[:350]}, ensure_ascii=False), flush=True)
 
 MAX_BYTES = 2 * 1024 * 1024
 Image.MAX_IMAGE_PIXELS = 4_000_000
@@ -34,11 +40,19 @@ class Redirects(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, checked(newurl))
 
 def fetch(url):
+    try:
+        return fetch_resource(url)
+    except Exception as exc:
+        trace('download-error',url,type(exc).__name__+': '+str(exc))
+        raise
+
+def fetch_resource(url):
     req = Request(checked(url), headers={'User-Agent': 'WalletIconResearch/1.0 (github.com/TheDwarfy01/mes-cartes-fidelite)', 'Accept': '*/*', 'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.7'})
     with build_opener(Redirects()).open(req, timeout=5) as r:
         data = r.read(MAX_BYTES + 1)
         if len(data) > MAX_BYTES:
             raise ValueError('Resource too large')
+        trace('download',url,{'status':r.status,'final':r.geturl(),'type':r.headers.get('Content-Type'),'bytes':len(data)})
         return r.geturl(), data
 
 class Icons(HTMLParser):
@@ -94,11 +108,12 @@ def image_bytes(data):
             img.save(out, 'WEBP', quality=88)
             return out.getvalue(), img.size
 
-PRIORITY = {'atol', 'atollesopticiens', 'atolopticiens', 'atolmonopticien', 'arkose', 'aromazone', '8ahuit', 'acaiconcept'}
+PRIORITY = {'atol', 'atollesopticiens', 'atolopticiens', 'atolmonopticien', 'arkose', 'aromazone', '8ahuit', 'acaiconcept', 'kyriad'}
 ALTERNATE = {
     'atol.fr': ['https://magasins.atol.fr/', 'https://atol.fr/'],
     'arkose.com': ['https://www.arkose.com/'],
     'aroma-zone.com': ['https://aroma-zone.com/'],
+    'kyriad.com': ['https://www.kyriad.com/fr-fr/', 'https://www.kyriad.com/fr-fr/kyriad/', 'https://www.kyriad.com/en-us/'],
     'acaiconcept.com': ['https://franquiaacaiconcept.com.br/', 'https://acaiconcept.com/country/brasil/'],
 }
 
@@ -116,6 +131,7 @@ def indexed_icon(site):
             final, data = fetch(service)
             blob, size = image_bytes(data)
             if min(size) < 32:
+                trace('index-rejected',service,'smaller than 32 pixels: '+str(size))
                 continue
             # Reject the index's default icon using a deliberately nonexistent domain.
             if 'google.com/s2/' in service:
@@ -126,12 +142,16 @@ def indexed_icon(site):
                 _, default_data = fetch(control)
                 default_blob, _ = image_bytes(default_data)
                 if blob == default_blob:
+                    trace('index-rejected',service,'matches generic control icon')
                     continue
-            except Exception:
+            except Exception as exc:
+                trace('index-control-error',control,type(exc).__name__+': '+str(exc))
                 # A missing control is not evidence that the candidate is genuine.
                 continue
+            trace('index-candidate',service,size)
             return final, blob, 'indexed-favicon-unreviewed', size
-        except Exception:
+        except Exception as exc:
+            trace('index-error',service,type(exc).__name__+': '+str(exc))
             continue
     return None
 
@@ -176,9 +196,11 @@ def discover_direct(site):
             # A header logo is a fallback, not an automatically validated brand match.
             score = (min(size) >= 64, kind != 'html-logo', min(size), size[0]*size[1])
             candidates.append((score, final, blob, kind, size))
+            trace('direct-candidate',url,{'kind':kind,'size':size})
             if min(size) >= 96 and kind in ('html-icon', 'manifest-icon'):
                 break
-        except Exception:
+        except Exception as exc:
+            trace('image-error',url,type(exc).__name__+': '+str(exc))
             continue
     if not candidates:
         return None
@@ -186,6 +208,7 @@ def discover_direct(site):
     return url, blob, kind, size
 
 def discover(site):
+    TRACE.enabled = domain(site) == 'kyriad.com'
     direct = discover_direct(site)
     if direct:
         return direct
