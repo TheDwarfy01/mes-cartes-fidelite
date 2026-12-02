@@ -17,7 +17,7 @@
 
 ## L'essentiel, sans distraction
 
-Fidélia – Cartes & Courses (anciennement Mes Cartes Fidélité) réunit les cartes de fidélité, bons d’achat, listes de courses, favoris et un assistant local pour les menus et recettes. Le projet Android est indépendant, sans publicité, sans paiement intégré ni marketing imposé. Le code est consultable sur GitHub ; les conditions de réutilisation restent à définir.
+Fidélia – Cartes & Courses (anciennement Mes Cartes Fidélité) réunit les cartes de fidélité, bons d’achat, listes de courses, favoris et un assistant local pour les menus et recettes. Le projet Android est indépendant, sans publicité, sans paiement intégré ni marketing imposé. Le code original est publié sous licence GNU GPL v3.
 
 | Fonction | Objectif | État |
 |---|---|---|
@@ -46,7 +46,15 @@ Les futures versions approuvées seront proposées sur [GitHub Releases](https:/
 - Le wrapper Gradle vérifié, les tests métier et la vérification des dépendances restent à finaliser.
 - [Architecture](docs/ARCHITECTURE.md) · [Sécurité](SECURITY.md) · [Confidentialité (projet)](docs/confidentialite.html).
 
-Ne publiez jamais de données personnelles ni de clés privées dans ce dépôt. La visibilité publique du code n'implique pas une licence de réutilisation ; celle-ci reste à choisir.
+Ne publiez jamais de données personnelles ni de clés privées dans ce dépôt. Consultez les conditions de licence et les notices des composants tiers avant toute redistribution.
 
 ---
 Projet indépendant, non affilié aux enseignes référencées.
+
+## Licence
+
+Le code original du projet est distribué sous la licence [GNU General Public License, version 3 uniquement (GPL-3.0-only)](LICENSE). Les composants tiers, notamment les modèles d’IA, ressources graphiques, logos, marques, bibliothèques et jeux de données, conservent leurs licences et conditions respectives. Voir [les notices et limites de redistribution](THIRD_PARTY.md).
+
+## ☕ Offrir un café au développeur
+
+L’application reste gratuite, sans fonctionnalité réservée aux donateurs. Un lien de contribution facultative sera proposé lorsque le moyen de paiement sera configuré. Le paiement sera traité exclusivement sur le site officiel du prestataire, sans identifiant ni clé de paiement dans le code.
