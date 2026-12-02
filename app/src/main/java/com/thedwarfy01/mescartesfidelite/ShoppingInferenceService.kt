@@ -32,7 +32,7 @@ internal class ShoppingInferenceService : Service() {
             var code = RESULT
             var body = ""
             try {
-                val manager = getSystemService(android.app.ActivityManager::class.java)
+                val manager = checkNotNull(getSystemService(android.app.ActivityManager::class.java))
                 val memory = android.app.ActivityManager.MemoryInfo()
                 manager.getMemoryInfo(memory)
                 check(!memory.lowMemory) { "LOW_MEMORY" }
