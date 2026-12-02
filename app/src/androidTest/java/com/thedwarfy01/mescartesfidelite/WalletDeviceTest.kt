@@ -144,6 +144,16 @@ class WalletDeviceTest {
             assertEquals("true",js(scenario,"shoppingList()[0].done===true&&JSON.parse(Wallet.load()).shoppingLists[profile().id][0].qty===3.5"))
         }
     }
+    @Test fun shoppingAssistantReviewsAndMergesProductsWithoutApiKey() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true",js(scenario,"(()=>{state.shoppingLists={};shoppingAdd('Lait','Frais');shoppingList()[0].unit='L';shoppingAiPage();const s=shoppingAiSession();s.proposal=shoppingAiNormalize([{name:'Lait',qty:2,unit:'L'},{name:'Pain',qty:1,unit:''},{name:'Invalide',qty:-3}]);shoppingAiPage();return screen==='shopping-ai'&&s.proposal.length===2&&shoppingList().length===1&&shoppingList()[0].qty===1;})()"))
+            assertEquals("true",js(scenario,"(()=>{const s=shoppingAiSession();s.proposal[1].selected=false;const ok=shoppingAiApply(profile(),s.proposal);return ok&&shoppingList().length===1&&shoppingList()[0].qty===3&&shoppingList()[0].unit==='L';})()"))
+            assertEquals("true",js(scenario,"(()=>{const before=shoppingSignature(shoppingList());const ok=shoppingAiApply(profile(),shoppingAiNormalize([{name:'Lait',qty:2,unit:'kg'}]));return !ok&&shoppingSignature(shoppingList())===before;})()"))
+            js(scenario,"window.goBack()")
+            assertEquals("true",js(scenario,"screen==='shopping'"))
+        }
+    }
     @Test fun shoppingHistoryRestoresQuantitiesWithoutOverwritingCurrentList() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
