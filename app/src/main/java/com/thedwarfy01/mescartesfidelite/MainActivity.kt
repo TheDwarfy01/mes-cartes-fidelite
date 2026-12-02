@@ -70,19 +70,19 @@ class MainActivity : ComponentActivity() {
         }.onFailure { event("notice","Impossible de démarrer la dictée locale.") }
     }
     private fun configureShoppingAi() {
-        if (shoppingAi.configured()) { event("shopping-ai-config","Gemma 4 est installé sur ce téléphone."); return }
-        android.app.AlertDialog.Builder(this).setTitle("Installer Gemma 4 E2B")
-            .setMessage("Téléchargement unique d’environ 2,6 Go. Prévois au moins 3 Go libres et une connexion Wi-Fi. Après installation, aucune clé API ni connexion pour les réponses.")
+        if (shoppingAi.configured()) { event("shopping-ai-config","Gemma 4 E4B est installé sur ce téléphone."); return }
+        android.app.AlertDialog.Builder(this).setTitle("Installer Gemma 4 E4B")
+            .setMessage("Téléchargement unique d’environ 3,66 Go. Prévois au moins 4,5 Go libres et une connexion Wi-Fi. Après installation, aucune clé API ni connexion pour les réponses.")
             .setPositiveButton("Télécharger") { _, _ ->
                 if (!shoppingAiBusy.compareAndSet(false,true)) { event("notice","Installation ou réponse déjà en cours."); return@setPositiveButton }
                 shoppingAiIo.execute {
                     try {
                         shoppingAi.download { percent -> if (!isDestroyed) event("shopping-ai-download",percent.toString()) }
-                        if (!isDestroyed) event("shopping-ai-config","Gemma 4 installé et vérifié.")
+                        if (!isDestroyed) event("shopping-ai-config","Gemma 4 E4B installé et vérifié.")
                     } catch (e: Exception) {
                         if (!isDestroyed) event("shopping-ai-config",when(e.message) {
                             "SPACE" -> "Espace libre insuffisant."
-                            "HASH" -> "Intégrité du modèle non confirmée. Téléchargement rejeté."
+                            "HASH", "SIZE" -> "Intégrité du modèle non confirmée. Téléchargement rejeté."
                             else -> "Téléchargement interrompu ou indisponible. Réessaie en Wi-Fi."
                         })
                     } finally { shoppingAiBusy.set(false) }
@@ -504,6 +504,12 @@ class MainActivity : ComponentActivity() {
         }
     }
     inner class Bridge {
+        @JavascriptInterface fun openShoppingSource(url: String) = runOnUiThread {
+            if (url.matches(Regex("https://fr\\.(wikipedia|wikibooks)\\.org/\\?curid=[0-9]+"))) {
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                    .onFailure { event("notice","Impossible d’ouvrir la source.") }
+            }
+        }
         @JavascriptInterface fun shoppingAiConfigured(): Boolean = shoppingAi.configured()
         @JavascriptInterface fun shoppingAiSettings() = runOnUiThread { configureShoppingAi() }
         @JavascriptInterface fun shoppingAiAsk(id: String, data: String) {
