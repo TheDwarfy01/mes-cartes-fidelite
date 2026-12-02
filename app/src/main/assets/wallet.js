@@ -1213,6 +1213,12 @@ function prefs() {
     el("h2","Partage des profils"),
     button("Partager mon profil / accéder aux profils reçus",shareSettings),
     button("Partager l’application",()=>Wallet.shareInvitation("","")),
+    el("h2","☕ Offrir un café au développeur"),
+    el("p","Vous appréciez cette application gratuite et sans publicité ? Soutenez son développement avec une contribution entièrement facultative. Le paiement se fait directement sur PayPal."),
+    button("☕ Offrir un café · 2 €",()=>Wallet.site("https://paypal.me/mariozeller/2EUR")),
+    button("☕ Soutenir · 5 €",()=>Wallet.site("https://paypal.me/mariozeller/5EUR")),
+    button("❤️ Soutenir · 10 €",()=>Wallet.site("https://paypal.me/mariozeller/10EUR")),
+    button("Montant libre",()=>Wallet.site("https://paypal.me/mariozeller")),
     el("h2", "Bibliothèque intégrée"),
     el(
       "p",
