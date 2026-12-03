@@ -41,6 +41,8 @@ jobs:
         run: python3 -m pip install Pillow==11.3.0 CairoSVG==2.8.2
       - if: steps.research.outputs.run != ''
         run: python3 scripts/pack-favicons.py /tmp/icon-candidates scripts/favicon-logos.zip
+      - if: steps.research.outputs.run != ''
+        run: python3 scripts/pack-commons.py /tmp/icon-candidates scripts/commons-logos.zip
       - name: Save official sites from exact Wikidata identities
         if: steps.research.outputs.run != ''
         run: |
@@ -73,7 +75,9 @@ jobs:
           rows=json.loads(Path('/tmp/catalogue-final/catalogue.json').read_text())
           total=len(rows)
           with_logo=sum(bool(r['logo']) for r in rows)
-          record={'research_run':os.environ['RESEARCH_RUN'],'research_sha':json.loads(Path('/tmp/icon-candidates/provenance.json').read_text())['research_sha'],'total':total,'with_logo':with_logo,'missing':total-with_logo,'coverage_percent':round(100*with_logo/total,2)}
+          fr=[r for r in rows if r.get('fr')]
+          fr_with=sum(bool(r['logo']) for r in fr)
+          record={'fr_total':len(fr),'fr_with_logo':fr_with,'fr_coverage_percent':round(100*fr_with/max(1,len(fr)),2),'research_run':os.environ['RESEARCH_RUN'],'research_sha':json.loads(Path('/tmp/icon-candidates/provenance.json').read_text())['research_sha'],'total':total,'with_logo':with_logo,'missing':total-with_logo,'coverage_percent':round(100*with_logo/total,2)}
           Path('scripts/logo-research-ready.json').write_text(json.dumps(record,indent=2)+'\n')
           print('FINAL LOGO COVERAGE:',json.dumps(record))
           PY
@@ -89,7 +93,7 @@ jobs:
           [[ "$original" == "$current" ]] || { echo "::notice::Main changed; newer research will handle it."; exit 0; }
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add scripts/favicon-logos.zip scripts/logo-research-ready.json
+          git add scripts/favicon-logos.zip scripts/commons-logos.zip scripts/logo-research-ready.json docs/LOGOS-AUTO.md
           if [ -f scripts/discovered-official-sites.json ]; then git add scripts/discovered-official-sites.json; fi
           git commit -m "Import filtered logos and record completed research $RESEARCH_RUN"
           git push origin HEAD:main

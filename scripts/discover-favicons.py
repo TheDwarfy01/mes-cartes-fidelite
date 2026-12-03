@@ -77,8 +77,13 @@ class Icons(HTMLParser):
         if tag == 'img':
             src = a.get('src') or a.get('data-src') or a.get('data-lazy-src')
             alt = (a.get('alt') or '').lower()
-            if src and ('logo' in alt or 'logo' in urlsplit(src).path.lower()):
+            identity = ' '.join((alt,a.get('class') or '',a.get('id') or '',a.get('title') or '')).lower()
+            if src and ('logo' in identity or 'logo' in urlsplit(src).path.lower()):
                 self.logos.append(src)
+                for candidate in (a.get('srcset') or a.get('data-srcset') or '').split(',')[:4]:
+                    parts=candidate.strip().split()
+                    if parts and not parts[0].startswith('data:'):
+                        self.logos.append(parts[0])
         if tag == 'meta' and a.get('property','').lower() in ('og:logo','og:icon') and a.get('content'):
             self.logos.append(a['content'])
 
@@ -183,7 +188,8 @@ def discover_direct(site):
         'favicon-96x96.png', 'android-chrome-192x192.png',
         'assets/favicon.ico', 'assets/favicon.svg', 'images/favicon.ico',
         'static/favicon.ico', 'static/favicon.svg', 'favicon/favicon.ico', 'favicon/favicon.svg',
-        'favicon/apple-touch-icon.png', 'favicon/favicon-32x32.png', 'site.webmanifest')]
+        'favicon/apple-touch-icon.png', 'favicon/favicon-32x32.png', 'site.webmanifest',
+        'logo.svg', 'logo.png', 'assets/logo.svg', 'images/logo.svg', 'img/logo.svg', 'static/logo.svg')]
     candidates = []
     seen = set()
     for url, kind in (links + logos)[:60]:
@@ -255,6 +261,15 @@ def wikidata_fallback(rows, out):
                                 parsed=urlsplit(val)
                                 if parsed.scheme=='https' and parsed.hostname and not parsed.username and not parsed.password and parsed.port in (None,443):
                                     options.append(val)
+                                elif parsed.scheme=='http' and parsed.hostname and not parsed.username and not parsed.password and parsed.port in (None,80):
+                                    # Upgrade only the exact Wikidata-declared host, and verify HTTPS responds.
+                                    secure=parsed._replace(scheme='https',netloc=parsed.hostname).geturl()
+                                    try:
+                                        final,_=fetch(secure)
+                                        if domain(final)==domain(secure):
+                                            options.append(secure)
+                                    except Exception:
+                                        pass
                             except ValueError:
                                 pass
                     options=list(dict.fromkeys(options))
@@ -285,7 +300,7 @@ def wikidata_fallback(rows, out):
         url='https://commons.wikimedia.org/w/api.php?'+urlencode({
             'action':'query','titles':'|'.join('File:'+r['file'] for r in batch),
             'prop':'imageinfo','iiprop':'url|extmetadata','format':'json','formatversion':2,'maxlag':5,
-            'iiextmetadatafilter':'LicenseShortName|LicenseUrl|Artist|Credit|AttributionRequired'})
+            'iiextmetadatafilter':'LicenseShortName|LicenseUrl|Artist|Credit|AttributionRequired|Copyrighted|NonFree|Restrictions'})
         try:
             _,raw=fetch(url)
             payload=json.loads(raw)

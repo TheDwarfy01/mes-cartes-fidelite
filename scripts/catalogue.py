@@ -205,6 +205,7 @@ def build(cache, out):
                     (logos/filename).write_bytes(pack.read(filename))
                     rows[key]['logo'] = filename
             (out/'commons-sources.json').write_text(json.dumps(sources,ensure_ascii=False))
+            print('Exact Commons candidates packaged:',sum(1 for r in rows.values() if r['logo'].startswith('wm-')))
     favicons = Path(__file__).with_name('favicon-logos.zip')
     if favicons.is_file():
         with zipfile.ZipFile(favicons) as pack:

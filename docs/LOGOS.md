@@ -22,3 +22,9 @@ Conserver un compteur séparé : logos vérifiés, candidats, pictogrammes gén�
 ## Recherche de secours
 
 Les fiches manquantes sont interrogées par identifiant Wikidata exact (P856, site officiel ; P154, logo). Les sites HTTPS non ambigus sont conservés sans écraser un site existant. Les fichiers Commons sont inventoriés avec métadonnées et licence pour validation avant import. Un rapport `manual-source-review.json` fournit des recherches Google Images pour retrouver les sources, sans aspiration de résultats ni création de faux logos. Les filtres d'importation des favicons restent inchangés. Les rapports sont accessibles dans l'artefact `candidats-logos`.
+
+## Moteur complémentaire
+
+Les fichiers P154 uniques associés à un identifiant Wikidata exact peuvent être intégrés lorsque les métadonnées indiquent explicitement domaine public ou CC0, absence de copyright et d'attribution obligatoire, et aucune restriction déclarée. Les marques restent protégées. Les autres licences et cas ambigus restent à vérifier. [Crédits des sources complémentaires](LOGOS-AUTO.md). Les favicons existants restent des candidats de test, non une preuve de droit de redistribution.
+
+La file `complementary-review.json`, classée France puis international, regroupe Google/Bing Images, sites officiels, Commons, boutiques d'applications, réseaux sociaux, franchises et sites historiques. L'API Brave, facultative, est désactivée par défaut; l'activer exige la variable BRAVE_SEARCH_ENABLED=true et le secret BRAVE_SEARCH_API_KEY, avec au plus 40 requêtes par passage. Les résultats restent à valider avant import. Aucun scraping de moteur de recherche. Le rapport `visual-duplicate-review.json` signale les ressemblances d'images entre domaines par empreinte perceptuelle; il ne décide pas de l'identité. Les pictogrammes neutres de secours restent distincts des vrais logos et ne sont pas comptés. Le rapport de couverture inclut désormais les enseignes référencées en France.
