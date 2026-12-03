@@ -983,7 +983,8 @@ function picker() {
   function render(){
     frame=0;
     if(screen!=="picker"||!viewport.isConnected)return;
-    const top=Math.max(0,Math.floor(viewport.scrollTop/rowHeight));
+    // Android WebView can round offsets to physical pixels; allow sub-row tolerance.
+    const top=Math.max(0,Math.min(entries.length-1,Math.floor((viewport.scrollTop+1)/rowHeight)));
     const first=Math.max(0,top-5),last=Math.min(entries.length,top+Math.ceil(Math.max(viewport.clientHeight,76)/rowHeight)+6);
     setActive(entries[Math.min(top,entries.length-1)]?.letter||"");
     if(first===lastStart&&last===lastEnd)return;
@@ -1007,8 +1008,12 @@ function picker() {
   function jump(letter){
     const index=anchors.get(letter);
     if(index===undefined)return;
-    viewport.scrollTop=index*rowHeight;
+    // Recalculate after layout changes before jumping, including the final group.
+    sizeTrack();
+    viewport.scrollTo({top:index*rowHeight+0.5,behavior:"instant"});
+    lastStart=-1;lastEnd=-1;
     render();
+    scheduleRender();
   }
   for(const letter of pickerLetters){
     const btn=button(letter,()=>jump(letter),"brand-picker-letter");
@@ -1018,6 +1023,9 @@ function picker() {
   const empty=el("p","Aucune enseigne trouvée. Tu peux ajouter une carte personnalisée.","brand-picker-empty");empty.hidden=true;
   viewport.append(empty);
   main.append(controls,viewport,alphabet);
+  function sizeTrack(){
+    track.style.height=entries.length?(entries.length*rowHeight+Math.max(0,viewport.clientHeight-rowHeight))+"px":"0px";
+  }
   function draw(){
     const q=norm(query.trim());
     const hits=brands.filter(b=>b.key.includes(q)&&(places.value==="all"||b.fr)&&(!category.value||b.category===category.value));
@@ -1032,13 +1040,13 @@ function picker() {
     for(const [letter,btn] of letterButtons)btn.disabled=!anchors.has(letter);
     empty.hidden=hits.length!==0;track.hidden=hits.length===0;
     // Leave room to anchor even the last letter at the top of the viewport.
-    track.style.height=entries.length?(entries.length*rowHeight+Math.max(0,viewport.clientHeight-rowHeight))+"px":"0px";
-    viewport.scrollTop=0;lastStart=-1;lastEnd=-1;activeLetter="";render();
+    sizeTrack();
+    viewport.scrollTop=0;lastStart=-1;lastEnd=-1;activeLetter=null;render();
   }
   search.oninput=()=>{query=search.value;draw();};
   places.onchange=category.onchange=draw;
   viewport.addEventListener("scroll",scheduleRender,{passive:true});
-  const resize=new ResizeObserver(()=>{if(!viewport.isConnected)return;track.style.height=entries.length?(entries.length*rowHeight+Math.max(0,viewport.clientHeight-rowHeight))+"px":"0px";scheduleRender();});
+  const resize=new ResizeObserver(()=>{if(!viewport.isConnected)return;sizeTrack();scheduleRender();});
   resize.observe(viewport);
   pickerCleanup=()=>{resize.disconnect();if(frame)cancelAnimationFrame(frame);};
   draw();

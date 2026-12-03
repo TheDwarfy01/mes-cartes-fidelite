@@ -158,8 +158,15 @@ class WalletDeviceTest {
             waitHome(scenario)
             js(scenario,"giftMode=false;query='';picker()")
             assertEquals("true",js(scenario,"document.querySelectorAll('.brand-picker-letter').length===27&&document.querySelector('.brand-picker-count').textContent.includes(brands.length.toLocaleString('fr-FR'))&&!Array.from(document.querySelectorAll('#main button')).some(b=>b.textContent==='Afficher la suite')"))
-            assertEquals("true",js(scenario,"(()=>{const z=document.querySelector('[data-letter=Z]');if(z.disabled)return false;z.click();const list=document.querySelector('.brand-picker-scroll');return list.scrollTop>0&&z.getAttribute('aria-current')==='true'&&Array.from(document.querySelectorAll('.brand-picker-letter-heading')).some(h=>h.textContent==='Z')&&document.querySelectorAll('.brand-picker-slot').length<100;})()"))
-            assertEquals("true",js(scenario,"(()=>{const search=document.querySelector('.brand-picker-controls input');search.value='8 à Huit';search.dispatchEvent(new Event('input'));return document.querySelector('.brand-picker-count').textContent.startsWith('1 ')&&document.querySelector('[data-letter=Z]').disabled&&document.querySelector('.brand-picker-slot [data-brand-id]').textContent.includes('8 à Huit');})()"))
+            assertEquals("Le Z doit être disponible","true",js(scenario,"!document.querySelector('[data-letter=Z]').disabled"))
+            js(scenario,"document.querySelector('[data-letter=Z]').click()")
+            var reachedZ=false
+            for(i in 1..30){
+                if(js(scenario,"(()=>{const z=document.querySelector('[data-letter=Z]'),list=document.querySelector('.brand-picker-scroll');return list.scrollTop>0&&z.getAttribute('aria-current')==='true'&&Array.from(document.querySelectorAll('.brand-picker-letter-heading')).some(h=>h.textContent==='Z')&&document.querySelectorAll('.brand-picker-slot').length<100;})()")=="true"){reachedZ=true;break}
+                Thread.sleep(100)
+            }
+            assertTrue("Le saut vers Z doit afficher son en-tête et conserver la virtualisation",reachedZ)
+            assertEquals("La recherche doit afficher les enseignes correspondantes et désactiver les lettres absentes","true",js(scenario,"(()=>{const search=document.querySelector('.brand-picker-controls input');search.value='8 à Huit';search.dispatchEvent(new Event('input'));const hits=brands.filter(b=>b.key.includes(norm(search.value)));return hits.length>0&&document.querySelector('.brand-picker-count').textContent===hits.length.toLocaleString('fr-FR')+' enseignes'&&document.querySelector('[data-letter=Z]').disabled&&Array.from(document.querySelectorAll('.brand-picker-slot [data-brand-id]')).some(b=>b.textContent.includes('8 à Huit'));})()"))
             assertEquals("true",js(scenario,"(()=>{document.querySelector('.brand-picker-custom').click();return screen==='edit'&&draft.brand===''&&draft.name==='';})()"))
         }
     }
@@ -243,8 +250,8 @@ class WalletDeviceTest {
             waitHome(scenario)
             assertTrue(js(scenario,"brands.length").toInt() >= 10000)
             js(scenario,"document.querySelector('.fab').click()")
-            assertTrue(js(scenario,"document.querySelectorAll('.row').length").toInt() > 20)
-            js(scenario,"edit({brand:'',name:'Carte test',value:'0012345',format:'CODE_128',note:'Famille',fav:false});document.querySelector('.primary').click()")
+            assertEquals("Le catalogue complet doit rester accessible avec un nombre borné de lignes rendues","true",js(scenario,"screen==='picker'&&document.querySelector('.brand-picker-count').textContent.includes(brands.length.toLocaleString('fr-FR'))&&document.querySelectorAll('.brand-picker-slot [data-brand-id]').length>0&&document.querySelectorAll('.brand-picker-slot').length<100"))
+            js(scenario,"document.querySelector('.brand-picker-custom').click();const fields=document.querySelectorAll('#main input');fields[0].value='Carte test';fields[1].value='0012345';document.querySelector('#main textarea').value='Famille';document.querySelector('.primary').click()")
             assertEquals("\"Famille\"",js(scenario,"document.querySelector('.note').textContent"))
             scenario.recreate()
             waitHome(scenario)
