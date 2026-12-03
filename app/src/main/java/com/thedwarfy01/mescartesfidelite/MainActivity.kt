@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
         val receiver = android.os.Messenger(android.os.Handler(android.os.Looper.getMainLooper()) { message ->
             if (shoppingInferenceConnection === connection && shoppingInferenceId == id) {
                 when(message.what) {
+                    ShoppingInferenceService.PROGRESS -> event("shopping-ai-progress",id,message.data.getString("body").orEmpty())
                     ShoppingInferenceService.RESULT -> finishShoppingInference("shopping-ai-result",message.data.getString("body").orEmpty(),true)
                     ShoppingInferenceService.ERROR -> finishShoppingInference("shopping-ai-error",message.data.getString("body").orEmpty())
                 }
@@ -103,7 +104,11 @@ class MainActivity : ComponentActivity() {
         shoppingInferencePayload = payload
         val timeout = Runnable { finishShoppingInference("shopping-ai-error","Le moteur local met trop de temps à répondre. Essaie le modèle léger E2B.") }
         shoppingInferenceTimeout = timeout
-        shoppingInferenceHandler.postDelayed(timeout,120_000L)
+        val request = runCatching { org.json.JSONObject(payload) }.getOrNull()
+        val words = request?.optString("request").orEmpty().lowercase(java.util.Locale.ROOT)
+        val complex = Regex("menu|repas|recette|courses|liste|semaine|jours|ingr[ée]dients").containsMatchIn(words) ||
+            !request?.optString("approvedWebQuery").isNullOrBlank()
+        shoppingInferenceHandler.postDelayed(timeout,if (complex) 240_000L else 120_000L)
         if (shoppingInferenceEndpoint != null) { sendShoppingInference(); return }
         val connection = object : android.content.ServiceConnection {
             override fun onServiceConnected(name: android.content.ComponentName, binder: android.os.IBinder) {

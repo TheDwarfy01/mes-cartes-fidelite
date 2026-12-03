@@ -17,6 +17,7 @@ internal class ShoppingInferenceService : Service() {
         const val ASK = 1
         const val RESULT = 2
         const val ERROR = 3
+        const val PROGRESS = 4
     }
     private val worker = Executors.newSingleThreadExecutor()
     private val running = AtomicBoolean(false)
@@ -37,7 +38,7 @@ internal class ShoppingInferenceService : Service() {
                 val memory = android.app.ActivityManager.MemoryInfo()
                 manager.getMemoryInfo(memory)
                 check(!memory.lowMemory) { "LOW_MEMORY" }
-                body = assistant.ask(payload)
+                body = assistant.ask(payload) { partial -> respond(reply,PROGRESS,partial) }
             } catch (e: OutOfMemoryError) {
                 code = ERROR
                 body = "Mémoire insuffisante pour Gemma. Essaie le modèle léger E2B dans les paramètres ou ferme les autres applications."
