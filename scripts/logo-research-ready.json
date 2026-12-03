@@ -1,8 +1,8 @@
 {
-  "research_run": "47009975435",
-  "research_sha": "9f7444a87c7f056773a2b9d550d060c82a81966e",
+  "research_run": "47098940650",
+  "research_sha": "a2c630c61cae20fdc641de870de1d3b925b464b9",
   "total": 12864,
-  "with_logo": 8912,
-  "missing": 3952,
-  "coverage_percent": 69.28
+  "with_logo": 8915,
+  "missing": 3949,
+  "coverage_percent": 69.3
 }
