@@ -135,14 +135,14 @@ class MainActivity : ComponentActivity() {
     private var shoppingSpeechReady = false
     private var shoppingRecognizer: android.speech.SpeechRecognizer? = null
     private val shoppingMicPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if (allowed) listenShoppingOffline() else event("notice","Microphone refusé.")
+        if (allowed) listenShoppingOffline() else event("shopping-ai-voice-state","Microphone refusé. Autorise-le puis appuie sur le globe.")
     }
     private fun listenShoppingOffline() {
         if (isDestroyed || !shoppingActivityResumed || shoppingAiBusy.get()) return
         shoppingVoiceEpoch++
         if (android.os.Build.VERSION.SDK_INT < 31 ||
             !android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            event("notice","Reconnaissance vocale locale indisponible. Utilise le clavier ou installe une langue hors connexion.")
+            event("shopping-ai-voice-state","Reconnaissance vocale locale indisponible. Installe une langue hors connexion.")
             return
         }
         if (androidx.core.content.ContextCompat.checkSelfPermission(this,android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -155,23 +155,27 @@ class MainActivity : ComponentActivity() {
             val recognizer = android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
             shoppingRecognizer = recognizer
             recognizer.setRecognitionListener(object : android.speech.RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) { event("shopping-ai-voice-state","Je t’écoute…") }
+                override fun onReadyForSpeech(params: Bundle?) { if (shoppingRecognizer === recognizer) event("shopping-ai-voice-state","Je t’écoute…") }
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() { event("shopping-ai-voice-state","Transcription…") }
+                override fun onEndOfSpeech() { if (shoppingRecognizer === recognizer) event("shopping-ai-voice-state","Transcription…") }
                 override fun onError(error: Int) {
                     if (shoppingRecognizer !== recognizer) return
                     shoppingRecognizer = null
                     runCatching { recognizer.destroy() }
-                    event("shopping-ai-voice-state","Je n’ai rien compris. Appuie sur Parler pour reprendre.")
+                    when (error) {
+                        android.speech.SpeechRecognizer.ERROR_NO_MATCH, android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                            event("shopping-ai-voice-retry","Je suis toujours là…")
+                        else -> event("shopping-ai-voice-state","Microphone momentanément indisponible. Appuie sur le globe pour reprendre.")
+                    }
                 }
                 override fun onResults(results: Bundle?) {
                     val text = results?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                     if (shoppingRecognizer !== recognizer) return
                     shoppingRecognizer = null
                     runCatching { recognizer.destroy() }
-                    if (!text.isNullOrBlank()) event("shopping-voice",text)
+                    if (!text.isNullOrBlank()) event("shopping-voice",text) else event("shopping-ai-voice-retry","Je suis toujours là…")
                 }
                 override fun onPartialResults(partialResults: Bundle?) {}
                 override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -180,7 +184,7 @@ class MainActivity : ComponentActivity() {
                 .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"fr-FR")
                 .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true))
-        }.onFailure { event("notice","Impossible de démarrer la dictée locale.") }
+        }.onFailure { runCatching { shoppingRecognizer?.destroy() }; shoppingRecognizer = null; event("shopping-ai-voice-state","Impossible de démarrer le microphone. Appuie sur le globe pour réessayer.") }
     }
     private var shoppingActivityResumed = false
     private val shoppingUpdateChecking = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -805,6 +809,8 @@ class MainActivity : ComponentActivity() {
         }
         @JavascriptInterface fun shoppingSpeak(text: String) = runOnUiThread {
             if (isDestroyed || !shoppingActivityResumed) return@runOnUiThread
+            runCatching { shoppingRecognizer?.cancel(); shoppingRecognizer?.destroy() }
+            shoppingRecognizer = null
             val epoch = ++shoppingVoiceEpoch
             val utterance = "shopping-ai-$epoch"
             fun speak() {
@@ -822,7 +828,7 @@ class MainActivity : ComponentActivity() {
                 })
                 val limit = minOf(3500,android.speech.tts.TextToSpeech.getMaxSpeechInputLength())
                 if (speech.speak(text.take(limit),android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,utterance) == android.speech.tts.TextToSpeech.ERROR)
-                    event("notice","Lecture vocale indisponible.")
+                    event("shopping-ai-voice-state","Lecture vocale indisponible. Appuie sur le globe pour reprendre.")
             }
             if (shoppingSpeechReady) speak()
             else {
@@ -833,8 +839,8 @@ class MainActivity : ComponentActivity() {
                         val voice = shoppingSpeech?.voices?.filter { it.locale.language == "fr" && !it.isNetworkConnectionRequired }
                             ?.maxByOrNull { it.quality }
                         shoppingSpeechReady = voice != null && shoppingSpeech?.setVoice(voice) == android.speech.tts.TextToSpeech.SUCCESS
-                        if (shoppingSpeechReady) speak() else event("notice","Voix française hors connexion indisponible.")
-                    } else event("notice","Lecture vocale indisponible.")
+                        if (shoppingSpeechReady) speak() else event("shopping-ai-voice-state","Voix française hors connexion indisponible. Appuie sur le globe pour reprendre.")
+                    } else event("shopping-ai-voice-state","Lecture vocale indisponible. Appuie sur le globe pour reprendre.")
                 } }
             }
         }
