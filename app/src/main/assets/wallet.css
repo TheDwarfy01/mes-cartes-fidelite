@@ -429,3 +429,30 @@ body[data-screen="settings"] header .settings-support-button{flex:0 0 42px;width
 .settings-backup-section + .settings-backup-section{border-top:1px solid var(--settings-border)}
 .settings-backup-section h3{margin:0;font-size:15px}
 @media(max-width:350px){body[data-screen="settings"] header{gap:5px;padding-inline:8px}body[data-screen="settings"] header .brand-mark{width:30px;height:30px}body[data-screen="settings"] header .settings-support-button{flex-basis:40px;width:40px}}
+
+
+/* Lia: persistent, lightweight voice dock; no canvas, network or GPU-heavy effects. */
+.lia-voice-dock{flex:none;margin:0 16px 6px;padding:12px;display:grid;grid-template-columns:88px minmax(0,1fr) 44px;align-items:center;gap:12px;border:1px solid var(--line);border-radius:24px;background:var(--panel);box-shadow:0 4px 18px #24134b16}
+.lia-voice-dock .lia-orb{position:relative;display:grid;place-items:center;isolation:isolate;width:84px;height:84px;min-height:0;padding:0;border:1px solid #ad9bfc;border-radius:50%;background:radial-gradient(circle at 30% 25%,#e0fffd 0%,#5ae2e3 19%,#7771f4 49%,#3a247b 80%);box-shadow:0 0 16px #9578ff55;color:#fff;overflow:visible}
+.lia-orb:before{content:"";position:absolute;inset:8px;border:1px solid #ffffff70;border-radius:50%;pointer-events:none}
+.lia-orb:after{content:"";position:absolute;inset:-5px;border:1px solid #a68eff95;border-radius:50%;opacity:0;pointer-events:none}
+.lia-wave{display:flex;align-items:center;gap:3px;height:32px;pointer-events:none}
+.lia-wave i{display:block;width:4px;height:12px;border-radius:4px;background:white;opacity:.9;transform-origin:center}
+.lia-wave i:nth-child(2),.lia-wave i:nth-child(4){height:22px;animation-delay:-.22s!important}
+.lia-wave i:nth-child(3){height:30px;animation-delay:-.42s!important}
+.lia-voice-dock[data-phase="listening"] .lia-orb:after,.lia-voice-dock[data-phase="speaking"] .lia-orb:after{animation:lia-ring 1.8s ease-out infinite}
+.lia-voice-dock[data-phase="speaking"] .lia-wave i{animation:lia-wave .65s ease-in-out infinite alternate}
+.lia-voice-dock[data-phase="listening"] .lia-wave i{animation:lia-wave 1.15s ease-in-out infinite alternate}
+.lia-voice-dock[data-phase="thinking"] .lia-orb:before,.lia-voice-dock[data-phase="transcribing"] .lia-orb:before{border:3px solid transparent;border-top-color:white;animation:lia-spin 1.4s linear infinite}
+.lia-voice-dock[data-active="false"] .lia-orb{filter:saturate(.6)}
+.lia-voice-copy{min-width:0;display:grid;gap:5px}
+.lia-voice-name{font-size:20px;font-weight:750;line-height:1.15}
+.lia-voice-mode{font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.72}
+.lia-voice-status{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.lia-voice-end{width:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;color:#e36179;border:1px solid var(--line);background:transparent}
+.lia-voice-end[hidden]{display:none}
+.lia-voice-end svg{width:20px;height:20px}
+@keyframes lia-ring{0%{transform:scale(.92);opacity:.8}100%{transform:scale(1.13);opacity:0}}
+@keyframes lia-wave{from{transform:scaleY(.5)}to{transform:scaleY(1.15)}}
+@keyframes lia-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.lia-orb:before,.lia-orb:after,.lia-wave i{animation:none!important}}
