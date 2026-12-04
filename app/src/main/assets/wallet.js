@@ -91,10 +91,8 @@ function paintCountryStatus(){
   if(locate){locate.disabled=!!countryPending;locate.setAttribute("aria-pressed",String(auto));locate.setAttribute("aria-busy",String(countryPending===p.id));}
 }
 
-const themeChoices = [["system","Automatique (Android)"],["blue","Bleu"],["light","Blanc"],["dark","Noir (AMOLED)"]];
-const validTheme = value => themeChoices.some(([id])=>id===value);
 function applyTheme() {
-  const theme = validTheme(state.theme) ? state.theme : "system";
+  const theme = ["system", "light", "dark"].includes(state.theme) ? state.theme : "system";
   document.documentElement.dataset.theme = theme === "system" ? (Wallet.systemDark() ? "dark" : "light") : theme;
   Wallet.setTheme(theme);
 }
@@ -1369,8 +1367,8 @@ function prefs() {
   const countryRow=el("div",undefined,"settings-country-row");countryRow.append(countrySelector,countryRefresh);
   main.append(card("pin","Pays des enseignes","Choisis les enseignes de ton pays.",countryRow,countryStatus,el("p","Le filtre concerne uniquement l’ajout de cartes. Tes cartes existantes restent visibles.","settings-help")));
   paintCountryStatus();requestCountry();
-  const t=select(themeChoices,validTheme(state.theme)?state.theme:"system");
-  t.id="appearance-theme";t.setAttribute("aria-label","Thème");t.onchange=()=>{const old=state.theme;state.theme=t.value;try{save();applyTheme();}catch{state.theme=old;t.value=validTheme(old)?old:"system";applyTheme();notice("Enregistrement du thème impossible.");}};
+  const t=select([["system","Automatique"],["light","Clair"],["dark","Noir (AMOLED)"]],state.theme);
+  t.setAttribute("aria-label","Thème");t.onchange=()=>{state.theme=t.value;applyTheme();save();};
   startupSelector.setAttribute("aria-label","Écran au démarrage");
   const compact=(icon,title,description,control)=>{const panel=card(icon,title,description,control);panel.classList.add("settings-compact");return panel;};
   main.append(compact("home","Écran au démarrage","Rubrique ouverte pour ce profil.",startupSelector),compact("moon","Thème","Apparence de l’application.",t));
@@ -1546,7 +1544,7 @@ window.walletEvent = (type, a, b, c, d) => {
         state.profiles=first?restored:[...state.profiles,...restored];
         state.active=(restored[data.activeIndex]||restored[0]).id;
         if(first){
-          if(validTheme(data.preferences?.theme))state.theme=data.preferences.theme;
+          if(["system","light","dark"].includes(data.preferences?.theme))state.theme=data.preferences.theme;
           if(typeof data.preferences?.links==="boolean")state.links=data.preferences.links;
         }
         state.setupDone=true;giftMode=false;save();applyTheme();openStartup();
