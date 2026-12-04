@@ -60,6 +60,16 @@ class WalletDeviceTest {
             }
         }
     }
+    @Test fun supportIconAndGroupedBackupStayAccessible() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true", js(scenario,"(()=>{prefs();const root=document.querySelector('#settings-backup'),gift=document.querySelector('header #settings-support-button');return !!root&&!!gift&&!document.querySelector('#settings-support')&&root.contains(document.querySelector('#settings-export'))&&root.contains(document.querySelector('#settings-profile-backup'))&&(!profile().link?!!root.querySelector('#settings-backup-auto'):true);})()"))
+            assertEquals("true", js(scenario,"(()=>{document.querySelector('#settings-support-button').click();const d=document.querySelector('#settings-support-dialog');return d.open&&d.querySelectorAll('button').length===5;})()"))
+            assertEquals("true", js(scenario,"(()=>{window.goBack();return screen==='settings'&&!document.querySelector('#settings-support-dialog').open;})()"))
+            assertEquals("true", js(scenario,"(()=>{const root=document.querySelector('#settings-backup');root.querySelector('summary').click();return root.open&&root.querySelector('#settings-export button')!==null;})()"))
+            assertEquals("true", js(scenario,"(()=>{openWallet('dashboard');return !document.querySelector('#settings-support-button');})()"))
+        }
+    }
     @Test fun startupScreenIsPerProfileAndPersistsAcrossRestart() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

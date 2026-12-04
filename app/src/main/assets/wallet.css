@@ -415,3 +415,17 @@ body[data-screen="settings"] #main{padding-top:2px}
 .settings-content p{margin:0}
 .settings-content button{width:100%;text-align:left}
 @media(max-width:350px){.settings-card{padding:10px}.settings-fold{padding:0}.settings-fold summary{padding:10px}.settings-compact{grid-template-columns:1fr}.settings-title{font-size:16px}.settings-slogan{font-size:10px}}
+
+/* One compact support icon and one backup entry in profile settings. */
+body[data-screen="settings"] header .settings-support-button{flex:0 0 42px;width:42px;min-height:44px;padding:0;border-color:var(--settings-border);color:var(--settings-purple);background:var(--settings-tint);border-radius:13px}
+.settings-support-button svg{width:23px;height:23px}
+.settings-support-dialog{width:min(360px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border:1px solid var(--settings-border);border-radius:20px;background:var(--settings-surface);color:var(--ink);padding:18px}
+.settings-support-dialog::backdrop{background:#0009}
+.settings-support-dialog h2{margin:0 0 8px;font-size:19px}
+.settings-support-dialog p{font-size:13px;color:var(--settings-muted);margin:0 0 12px}
+.settings-support-dialog button{width:100%;margin:4px 0;background:var(--settings-tint);color:var(--settings-purple);border-color:var(--settings-border)}
+.settings-support-dialog .settings-support-close{background:var(--settings-input);color:var(--ink);margin-top:10px}
+.settings-content .settings-backup-section{display:grid;gap:7px;padding:10px 0}
+.settings-backup-section + .settings-backup-section{border-top:1px solid var(--settings-border)}
+.settings-backup-section h3{margin:0;font-size:15px}
+@media(max-width:350px){body[data-screen="settings"] header{gap:5px;padding-inline:8px}body[data-screen="settings"] header .brand-mark{width:30px;height:30px}body[data-screen="settings"] header .settings-support-button{flex-basis:40px;width:40px}}

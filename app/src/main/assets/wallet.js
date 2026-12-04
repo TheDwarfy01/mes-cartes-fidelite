@@ -128,7 +128,7 @@ function page(id, title) {
   const footer = document.querySelector("#home-actions");
   footer.replaceChildren();
   footer.hidden = true;
-  document.querySelectorAll("header .wallet-status-icon").forEach(n=>n.remove());
+  document.querySelectorAll("header .wallet-status-icon, header .settings-support-button").forEach(n=>n.remove());
   back.hidden = id === "home" || id === "setup";
   settings.hidden = id === "settings" || id === "setup";
   document.querySelector("#section").textContent = title;
@@ -1309,6 +1309,21 @@ function prefs() {
   page("settings", "Profils et préférences");
   const p=profile(), heading=document.querySelector("#section");
   heading.replaceChildren(el("span","Profils et préférences","settings-title"),el("small","Toutes vos cartes de fidélité au même endroit","settings-slogan"));
+  const support=el("dialog",undefined,"settings-support-dialog");support.id="settings-support-dialog";
+  support.setAttribute("aria-labelledby","settings-support-title");
+  const supportTitle=el("h2","Offrir un café au développeur");supportTitle.id="settings-support-title";
+  const closeSupport=button("Fermer",()=>support.close(),"settings-support-close");
+  support.append(supportTitle,el("p","Contribution facultative. Le paiement se fait directement sur PayPal, sans transaction intégrée dans Fidélia."),
+    button("☕ Offrir un café · 2 €",()=>Wallet.site("https://paypal.me/mariozeller/2EUR")),
+    button("☕ Soutenir · 5 €",()=>Wallet.site("https://paypal.me/mariozeller/5EUR")),
+    button("❤️ Soutenir · 10 €",()=>Wallet.site("https://paypal.me/mariozeller/10EUR")),
+    button("Montant libre",()=>Wallet.site("https://paypal.me/mariozeller")),closeSupport);
+  const supportIcon=button("",()=>{if(!support.open)support.showModal();},"settings-support-button");
+  supportIcon.id="settings-support-button";supportIcon.title="Offrir un café au développeur";supportIcon.setAttribute("aria-label",supportIcon.title);
+  supportIcon.setAttribute("aria-haspopup","dialog");supportIcon.append(walletIcon("gift"));
+  settings.before(supportIcon);main.append(support);
+  support.addEventListener("close",()=>{if(supportIcon.isConnected)supportIcon.focus();});
+  support.addEventListener("click",event=>{if(event.target===support){const r=support.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)support.close();}});
   const head=(icon,title,description="")=>{
     const row=el("div",undefined,"settings-card-head"), mark=el("span",undefined,"settings-icon"), copy=el("span",undefined,"settings-copy");
     mark.append(walletIcon(icon));copy.append(el("span",title,"settings-heading"));if(description)copy.append(el("small",description));row.append(mark,copy);return row;
@@ -1357,24 +1372,29 @@ function prefs() {
   startupSelector.setAttribute("aria-label","Écran au démarrage");
   const compact=(icon,title,description,control)=>{const panel=card(icon,title,description,control);panel.classList.add("settings-compact");return panel;};
   main.append(compact("home","Écran au démarrage","Rubrique ouverte pour ce profil.",startupSelector),compact("moon","Thème","Apparence de l’application.",t));
-  if(!p.link){const backup=backupSettings(p);backup.querySelector("h2")?.remove();const status=backup.querySelector("p");if(status)status.remove();main.append(fold("settings-backup","cloud","Sauvegarde automatique",Wallet.backupStatus(p.id),backup));}
-  main.append(
-    fold("settings-export","database","Export complet des données","Exporter ou restaurer les profils personnels.",
-      el("p","Export JSON de tous les profils personnels, cartes de fidélité, cadeaux et bons d’achat, favoris, commentaires et préférences. Les profils familiaux reçus et les autorisations Drive ne sont pas exportés. Le fichier contient des codes privés : conserve-le dans un emplacement sécurisé."),
+  const backupSection=(id,title,description,...children)=>{
+    const section=el("section",undefined,"settings-backup-section");section.id=id;
+    section.append(el("h3",title),el("p",description),...children);return section;
+  };
+  const backupSections=[];
+  if(!p.link){
+    const backup=backupSettings(p);backup.querySelector("h2")?.remove();
+    const status=backup.querySelector("p");if(status)status.remove();
+    backupSections.push(backupSection("settings-backup-auto","Sauvegarde automatique",Wallet.backupStatus(p.id),...Array.from(backup.children)));
+  }
+  backupSections.push(
+    backupSection("settings-export","Sauvegarde complète","Exporter ou restaurer les profils personnels, cartes et listes de courses. Les profils familiaux reçus et autorisations Drive ne sont pas inclus.",
+      el("p","Le fichier contient des codes privés : conserve-le dans un emplacement sécurisé."),
       button("Exporter toutes mes données",()=>Wallet.exportAll(fullExport())),button("Restaurer une sauvegarde complète",()=>Wallet.importProfile())),
-    fold("settings-profile-backup","download","Sauvegarde du profil","Exporter ou importer un profil.",
-      el("p","Choisis un dossier sur le téléphone ou Google Drive. Un profil importé est ajouté comme copie."),
-      button("Exporter le profil",()=>Wallet.exportProfile(JSON.stringify({version:1,name:p.name,cards:p.cards}))),button("Importer un profil",()=>Wallet.importProfile())),
+    backupSection("settings-profile-backup","Sauvegarde individuelle","Exporter les cartes du profil actif ou importer un profil comme copie.",
+      el("p","Choisis un dossier sur le téléphone ou Google Drive."),
+      button("Exporter le profil",()=>Wallet.exportProfile(JSON.stringify({version:1,name:p.name,cards:p.cards}))),button("Importer un profil",()=>Wallet.importProfile())));
+  main.append(
+    fold("settings-backup","cloud","Sauvegarde et restauration","Automatique, complète ou individuelle.",...backupSections),
     fold("settings-share","user","Partage des profils","Accéder aux profils familiaux et invitations.",
       button("Partager mon profil / accéder aux profils reçus",shareSettings),button("Partager l’application",()=>Wallet.shareInvitation("",""))),
     fold("settings-links","globe","Liens des enseignes",state.links?"Liens affichés":"Liens masqués",
-      button(state.links?"Masquer les liens des enseignes":"Afficher les liens des enseignes",()=>{state.links=!state.links;save();prefs();})),
-    fold("settings-support","gift","Offrir un café au développeur","Contribution facultative, sans publicité.",
-      el("p","Vous appréciez cette application gratuite et sans publicité ? Le paiement se fait directement sur PayPal."),
-      button("☕ Offrir un café · 2 €",()=>Wallet.site("https://paypal.me/mariozeller/2EUR")),
-      button("☕ Soutenir · 5 €",()=>Wallet.site("https://paypal.me/mariozeller/5EUR")),
-      button("❤️ Soutenir · 10 €",()=>Wallet.site("https://paypal.me/mariozeller/10EUR")),
-      button("Montant libre",()=>Wallet.site("https://paypal.me/mariozeller")))
+      button(state.links?"Masquer les liens des enseignes":"Afficher les liens des enseignes",()=>{state.links=!state.links;save();prefs();}))
   );
   const siteButton=button("Site officiel de Fidélia",()=>Wallet.site("https://thedwarfy01.github.io/mes-cartes-fidelite/"));siteButton.id="official-website";siteButton.prepend(walletIcon("globe"));
   main.append(card("globe","À propos de Fidélia","Version installée : "+Wallet.installedVersion(),siteButton),
@@ -1567,6 +1587,7 @@ window.walletEvent = (type, a, b, c, d) => {
   }
 };
 window.goBack = () => {
+  const support=document.querySelector("#settings-support-dialog[open]");if(support){support.close();return;}
   if (screen === "home" && homeView!=="dashboard") openWallet("dashboard");
   else if (screen === "home" || screen === "setup") Wallet.close();
   else if (screen === "shopping-picker" || screen === "shopping-history" || screen === "shopping-favorites" || screen === "shopping-ai") shoppingPage();
