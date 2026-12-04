@@ -291,13 +291,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var safeRoot: FrameLayout
     private fun applyTheme(theme: String) {
-        val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val dark = theme == "dark" || theme == "blue" || (theme != "light" && systemDark)
-        val background = when {
-            theme == "blue" -> Color.rgb(14, 32, 56)
-            dark -> Color.BLACK
-            else -> Color.WHITE
-        }
+        val dark = theme == "dark" || (theme != "light" &&
+            (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
+        val background = if (dark) Color.BLACK else Color.rgb(245, 246, 250)
         safeRoot.setBackgroundColor(background)
         web.setBackgroundColor(background)
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
