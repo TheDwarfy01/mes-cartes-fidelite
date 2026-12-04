@@ -2,10 +2,10 @@
   "fr_total": 369,
   "fr_with_logo": 332,
   "fr_coverage_percent": 89.97,
-  "research_run": "47206560135",
-  "research_sha": "01a729d0cfe5df40e74d2d8a5c3ffb8007886f0f",
+  "research_run": "47235745906",
+  "research_sha": "2d1d0bc6f977040e51e9ec8cb0913d89eb8bd95c",
   "total": 12864,
-  "with_logo": 9257,
-  "missing": 3607,
-  "coverage_percent": 71.96
+  "with_logo": 9262,
+  "missing": 3602,
+  "coverage_percent": 72.0
 }
