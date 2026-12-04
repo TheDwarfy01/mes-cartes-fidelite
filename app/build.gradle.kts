@@ -13,8 +13,10 @@ android {
         targetSdk = 36
         val buildNumber = providers.gradleProperty("walletBuildNumber").orNull?.toInt() ?: 0
         require(buildNumber in 0..2_099_999_998)
-        versionCode = 2 + buildNumber
-        versionName = "0.2.$buildNumber"
+        // Keep the monotonically increasing Android update code; display its decimal digits as major.minor.patch.
+        val androidVersionCode = 2 + buildNumber
+        versionCode = androidVersionCode
+        versionName = "${androidVersionCode / 100}.${(androidVersionCode / 10) % 10}.${androidVersionCode % 10}"
     }
     val walletSigningFile = providers.environmentVariable("WALLET_SIGNING_FILE").orNull
     if (walletSigningFile != null) {
