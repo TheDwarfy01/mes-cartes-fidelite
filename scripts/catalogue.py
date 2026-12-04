@@ -124,6 +124,14 @@ def reviewed_logos(rows, cache, logos, out):
     (out/'reviewed-logo-sources.json').write_text(json.dumps(credits,ensure_ascii=False),encoding='utf-8')
     print('REVIEWED LOGOS PACKAGED:',json.dumps(list(credits),ensure_ascii=False))
 
+def country_scope(entry):
+    """Preserve NSI's explicit country/subdivision and worldwide scopes; never infer from a URL."""
+    location = entry.get('locationSet') or {}
+    def codes(values):
+        return sorted({v.lower() for v in values if isinstance(v,str) and
+                       re.fullmatch(r'001|[a-zA-Z]{2}(?:-[a-zA-Z0-9]+)*',v)})
+    return [codes(location.get('include',[])), codes(location.get('exclude',[]))]
+
 def build(cache, out):
     cache.mkdir(parents=True, exist_ok=True)
     nsi = get_data(cache, 'json/nsi.min.json', 'nsi.json')['nsi']
@@ -145,7 +153,10 @@ def build(cache, out):
             tags = entry['tags']
             name = tags.get('brand') or entry['displayName']
             identity = tags.get('brand:wikidata') or fold(name)
-            row = rows.setdefault(identity, {'id':identity,'name':name,'category':category(family,sector),'fr':False,'website':'','catalogue':'','promotion':'','logo':''})
+            row = rows.setdefault(identity, {'id':identity,'name':name,'category':category(family,sector),'fr':False,'regions':[],'website':'','catalogue':'','promotion':'','logo':''})
+            scope = country_scope(entry)
+            if scope[0] and scope not in row['regions']:
+                row['regions'].append(scope)
             france = 'fr' in entry.get('locationSet',{}).get('include',[])
             if france:
                 row.update(name=name, fr=True)

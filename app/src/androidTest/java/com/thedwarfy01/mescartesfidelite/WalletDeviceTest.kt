@@ -35,6 +35,18 @@ class WalletDeviceTest {
         }
         error("Portefeuille non chargé")
     }
+    @Test fun countryFilterUsesProfileAndCatalogueScopes() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            try {
+                assertEquals("true",js(scenario,"(()=>{const p=profile();prefs();const field=document.querySelector('#brand-country-mode');field.value='FR';field.onchange();return countryMode(p)==='FR'&&countryMode(fresh('Autre'))==='all'&&JSON.parse(fullExport()).profiles.some(x=>x.brandRegion==='FR')&&brandInCountry({regions:[[['001'],['fr']]]},'US')&&!brandInCountry({regions:[[['001'],['fr']]]},'FR')&&brandInCountry({regions:[[['us-ca'],[]]]},'US');})()"))
+                assertEquals("true",js(scenario,"(()=>{giftMode=false;query='';picker();const hits=brands.filter(b=>brandInCountry(b,'FR'));return hits.length>0&&hits.length<brands.length&&document.querySelector('#picker-country').value==='FR'&&document.querySelector('.brand-picker-count').textContent===hits.length.toLocaleString('fr-FR')+' enseignes';})()"))
+                assertEquals("true",js(scenario,"(()=>{const p=profile();p.brandRegion='auto';p.detectedCountry='BE';return effectiveCountry(p)==='BE'&&effectiveCountry(fresh('Autre'))==='all';})()"))
+            } finally {
+                js(scenario,"profile().brandRegion='all';delete profile().detectedCountry;save();openWallet('dashboard')")
+            }
+        }
+    }
     @Test fun startupScreenIsPerProfileAndPersistsAcrossRestart() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

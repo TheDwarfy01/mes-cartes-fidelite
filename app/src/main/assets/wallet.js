@@ -45,6 +45,47 @@ const norm = (s) =>
     .toLowerCase();
 const profile = () =>
   state.profiles.find((p) => p.id === state.active) || state.profiles[0];
+
+const countryCodes="AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW".split(" ");
+const countrySet=new Set(countryCodes);
+const countryCode=value=>countrySet.has(value)?value:"";
+const countryNames=typeof Intl.DisplayNames==="function"?new Intl.DisplayNames(["fr"],{type:"region"}):null;
+const countryName=code=>countryNames?.of(code)||code;
+const countryChoices=countryCodes.map(code=>[code,countryName(code)]).sort((a,b)=>a[1].localeCompare(b[1],"fr"));
+function countryMode(p=profile()){
+  return p.brandRegion==="auto"?"auto":countryCode(p.brandRegion)||"all";
+}
+function effectiveCountry(p=profile()){
+  const mode=countryMode(p);
+  return mode==="auto"?countryCode(p.detectedCountry)||"all":mode;
+}
+function brandInCountry(b,code){
+  if(code==="all")return true;
+  const lower=code.toLowerCase();
+  if(!Array.isArray(b.regions))return lower==="fr"&&b.fr===true;
+  return b.regions.some(([include,exclude])=>
+    !exclude.includes(lower)&&include.some(v=>v==="001"||v===lower||v.startsWith(lower+"-")));
+}
+let countryPending=null,countryLastRequest=new Map(),countryMessage="",pickerCountryRefresh=null;
+function requestCountry(ask=false){
+  const p=profile();
+  if(countryMode(p)!=="auto"||countryPending)return;
+  if(!ask&&Date.now()-(countryLastRequest.get(p.id)||0)<300000)return;
+  countryLastRequest.set(p.id,Date.now());
+  countryPending=p.id;countryMessage="Détection du pays…";
+  paintCountryStatus();
+  if(typeof Wallet.detectCountry==="function")Wallet.detectCountry(p.id,ask);
+  else {countryPending=null;countryMessage="Détection indisponible. Choisis un pays manuellement.";paintCountryStatus();}
+}
+function paintCountryStatus(){
+  const target=document.querySelector("#brand-country-status");
+  if(!target)return;
+  const p=profile(),code=effectiveCountry(p);
+  target.textContent=countryMode(p)==="auto"?
+    (code==="all"?"Aucun pays détecté : catalogue mondial affiché.":"Pays retenu : "+countryName(code)+".")+" "+countryMessage:
+    countryMode(p)==="all"?"Catalogue mondial : toutes les enseignes.":"Enseignes référencées dans "+countryName(code)+".";
+}
+
 function applyTheme() {
   const theme = ["system", "light", "dark"].includes(state.theme) ? state.theme : "system";
   document.documentElement.dataset.theme = theme === "system" ? (Wallet.systemDark() ? "dark" : "light") : theme;
@@ -171,7 +212,7 @@ function fullExport() {
   const own=state.profiles.filter(p=>!p.link);
   return JSON.stringify({version:2,type:"wallet-backup",exportedAt:new Date().toISOString(),
     preferences:{theme:state.theme,links:state.links},
-    profiles:own.map(p=>({version:1,name:p.name,cards:p.cards,startupView:startupView(p),shopping:shoppingList(p),shoppingHistory:shoppingHistory(p)})),
+    profiles:own.map(p=>({version:1,name:p.name,cards:p.cards,startupView:startupView(p),brandRegion:countryMode(p),shopping:shoppingList(p),shoppingHistory:shoppingHistory(p)})),
     activeIndex:Math.max(0,own.findIndex(p=>p.id===state.active))});
 }
 function backupData(p) {
@@ -767,6 +808,7 @@ function startupView(p=profile()){
   return startupViews.some(([key])=>key===p.startupView)?p.startupView:"dashboard";
 }
 function openStartup(){
+  requestCountry();
   const view=startupView();
   homeView="dashboard";giftMode=false;onlyFav=false;
   if(view==="shopping"){shoppingPage();checkHomeStatus();}
@@ -957,7 +999,9 @@ function picker() {
   const search=input(query,"search");search.placeholder="Nom de l’enseigne";search.setAttribute("aria-label","Rechercher une enseigne");
   const filters=el("details",undefined,"brand-picker-filters");
   filters.append(el("summary","Filtrer les enseignes"));
-  const places=select([["all","Toutes les enseignes"],["fr","Référencées en France"]],"all");
+  const places=select([["all","Toutes les enseignes"],...countryChoices],effectiveCountry());
+  places.id="picker-country";
+  let zoneOverridden=false;
   const categories=[...new Set(brands.map(b=>b.category).filter(Boolean))].sort((a,b)=>pickerCollator.compare(a,b));
   const category=select([["","Toutes les catégories"],...categories.map(c=>[c,c])],"");
   filters.append(field("Zone",places),field("Catégorie",category));
@@ -1028,7 +1072,7 @@ function picker() {
   }
   function draw(){
     const q=norm(query.trim());
-    const hits=brands.filter(b=>b.key.includes(q)&&(places.value==="all"||b.fr)&&(!category.value||b.category===category.value));
+    const hits=brands.filter(b=>b.key.includes(q)&&brandInCountry(b,places.value)&&(!category.value||b.category===category.value));
     hits.sort((a,b)=>pickerLetters.indexOf(pickerLetter(a.name))-pickerLetters.indexOf(pickerLetter(b.name))||pickerCollator.compare(a.name,b.name)||Number(!!b.fr)-Number(!!a.fr)||String(a.id).localeCompare(String(b.id)));
     entries=[];anchors.clear();let previous=null;
     for(const b of hits){
@@ -1037,6 +1081,8 @@ function picker() {
       entries.push({brand:b,letter});
     }
     count.textContent=hits.length.toLocaleString("fr-FR")+" enseignes";
+    const zone=places.value==="all"?"Monde":countryName(places.value);
+    count.title=zone;filters.querySelector("summary").textContent="Filtres · "+zone;
     for(const [letter,btn] of letterButtons)btn.disabled=!anchors.has(letter);
     empty.hidden=hits.length!==0;track.hidden=hits.length===0;
     // Leave room to anchor even the last letter at the top of the viewport.
@@ -1044,12 +1090,13 @@ function picker() {
     viewport.scrollTop=0;lastStart=-1;lastEnd=-1;activeLetter=null;render();
   }
   search.oninput=()=>{query=search.value;draw();};
-  places.onchange=category.onchange=draw;
+  places.onchange=()=>{zoneOverridden=true;draw();};category.onchange=draw;
+  pickerCountryRefresh=()=>{if(!zoneOverridden){places.value=effectiveCountry();draw();}};
   viewport.addEventListener("scroll",scheduleRender,{passive:true});
   const resize=new ResizeObserver(()=>{if(!viewport.isConnected)return;sizeTrack();scheduleRender();});
   resize.observe(viewport);
-  pickerCleanup=()=>{resize.disconnect();if(frame)cancelAnimationFrame(frame);};
-  draw();
+  pickerCleanup=()=>{resize.disconnect();if(frame)cancelAnimationFrame(frame);pickerCountryRefresh=null;};
+  draw();requestCountry();
 }
 function edit(c) {
   if(!canEdit(profile()))return home();
@@ -1271,6 +1318,22 @@ function prefs() {
     p.startupView=startupViews.some(([key])=>key===startupSelector.value)?startupSelector.value:"dashboard";
     try{save();notice("Écran au démarrage enregistré.");}catch{p.startupView=old;startupSelector.value=startupView(p);notice("Enregistrement impossible.");}
   };
+  const countrySelector=select([["all","Tous les pays"],["auto","Automatique (géolocalisation)"],...countryChoices],countryMode(p));
+  countrySelector.id="brand-country-mode";
+  const countryStatus=el("p","","money-hint");countryStatus.id="brand-country-status";
+  const countryRefresh=button("Détecter / actualiser mon pays",()=>requestCountry(true));
+  countryRefresh.hidden=countryMode(p)!=="auto";
+  countrySelector.onchange=()=>{
+    const old=p.brandRegion;
+    p.brandRegion=countrySelector.value==="auto"?"auto":countryCode(countrySelector.value)||"all";
+    try{save();}catch{p.brandRegion=old;countrySelector.value=countryMode(p);notice("Enregistrement impossible.");return;}
+    countryMessage="";countryRefresh.hidden=countryMode(p)!=="auto";paintCountryStatus();
+    if(countryMode(p)==="auto")requestCountry(true);
+  };
+  main.append(el("h2","Pays des enseignes"),field("Afficher les enseignes de",countrySelector),countryStatus,countryRefresh,
+    el("p","Ce filtre concerne uniquement l’ajout de cartes. La géolocalisation identifie le pays, pas seulement les magasins proches. Les cartes existantes restent visibles. La couverture dépend des zones référencées dans le catalogue NSI.","money-hint"));
+  paintCountryStatus();
+  requestCountry();
   const t = select(
     [
       ["system", "Automatique"],
@@ -1374,6 +1437,17 @@ function decodeProfile(data,preserveIds=false) {
 }
 window.walletEvent = (type, a, b, c, d) => {
   if(type.startsWith("shopping-ai-")||type==="shopping-voice")return shoppingAiEvent(type,a,b);
+  if(type==="country-result"||type==="country-error"){
+    if(countryPending!==a)return;
+    countryPending=null;
+    const target=state.profiles.find(p=>p.id===a);
+    if(type==="country-result"&&target&&countryMode(target)==="auto"&&countryCode(b)){
+      const old=target.detectedCountry;target.detectedCountry=b;
+      try{save();countryMessage="";}catch{target.detectedCountry=old;countryMessage="Enregistrement impossible.";}
+    }else if(type==="country-error")countryMessage=b;
+    if(profile().id===a){paintCountryStatus();pickerCountryRefresh?.();}
+    return;
+  }
   if(type==="nearby-result"){
     nearbyBusy=false;
     try{
@@ -1403,7 +1477,7 @@ window.walletEvent = (type, a, b, c, d) => {
       const incoming=JSON.parse(b),expected=JSON.parse(c);
       if(current.name!==expected.name||JSON.stringify(current.cards)!==JSON.stringify(expected.cards))return;
       const next=decodeProfile(incoming,true);
-      next.id=current.id;next.startupView=startupView(current);
+      next.id=current.id;next.startupView=startupView(current);next.brandRegion=countryMode(current);next.detectedCountry=current.detectedCountry;
       if(current.link){next.link=current.link;next.sharedEditable=incoming.sharingEditable===true;}
       const before=state.profiles;
       state.profiles=before.map(p=>p.id===a?next:p);
@@ -1435,7 +1509,7 @@ window.walletEvent = (type, a, b, c, d) => {
     paintStatus();
     return;
   }
-  if(type === "resume-check") { checkHomeStatus(); return; }
+  if(type === "resume-check") { checkHomeStatus(); if(brands.length)requestCountry(); return; }
   if (type === "scanned" && screen === "edit") {
     if (!formats.includes(b))
       return notice("Format de code non pris en charge");
@@ -1449,7 +1523,7 @@ window.walletEvent = (type, a, b, c, d) => {
         if(type!=="imported"||!Array.isArray(data.profiles)||!data.profiles.length||data.profiles.length>100)throw Error();
         const restored=data.profiles.map((x)=>decodeProfile(x));
         data.profiles.forEach((source,index)=>{
-          const p=restored[index];p.startupView=startupView(source);shoppingList(p).push(...cleanShoppingItems(source.shopping));
+          const p=restored[index];p.startupView=startupView(source);p.brandRegion=countryMode(source);shoppingList(p).push(...cleanShoppingItems(source.shopping));
           if(Array.isArray(source.shoppingHistory)){
             const history=shoppingHistory(p);
             for(const x of source.shoppingHistory.slice(0,shoppingHistoryLimit)){
@@ -1484,7 +1558,7 @@ window.walletEvent = (type, a, b, c, d) => {
         const idx = state.profiles.findIndex((existing) => existing.link === b);
         if (idx >= 0) {
           p.id = state.profiles[idx].id;
-          p.startupView=startupView(state.profiles[idx]);
+          p.startupView=startupView(state.profiles[idx]);p.brandRegion=countryMode(state.profiles[idx]);p.detectedCountry=state.profiles[idx].detectedCountry;
           state.profiles[idx] = p;
         } else state.profiles.push(p);
       } else {

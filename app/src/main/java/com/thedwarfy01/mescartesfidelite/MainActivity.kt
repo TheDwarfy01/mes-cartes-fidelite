@@ -358,7 +358,70 @@ class MainActivity : ComponentActivity() {
         }
         attempt(0)
     }
+    private val countryIo = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val countryHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var countryRequest: String? = null
+    private var countryCancel: android.os.CancellationSignal? = null
+    private var countryTimeout: Runnable? = null
+    private val countryPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (countryRequest != null) {
+            if (granted || hasLocationPermission()) locateCountry()
+            else finishCountry("", "Localisation refusée. Choisis un pays manuellement.")
+        }
+    }
+    private fun finishCountry(code: String, error: String = "") {
+        val key = countryRequest ?: return
+        countryRequest = null
+        countryTimeout?.let { countryHandler.removeCallbacks(it) }
+        countryTimeout = null
+        countryCancel?.cancel()
+        countryCancel = null
+        if (!isDestroyed) {
+            if (code.matches(Regex("[A-Z]{2}"))) event("country-result",key,code)
+            else event("country-error",key,error.ifBlank { "Pays indisponible. Choisis-le manuellement." })
+        }
+    }
+    @SuppressLint("MissingPermission")
+    private fun locateCountry() {
+        if (!hasLocationPermission()) { finishCountry("", "Autorisation de localisation nécessaire."); return }
+        val manager = getSystemService(android.location.LocationManager::class.java)
+        if (manager == null || !androidx.core.location.LocationManagerCompat.isLocationEnabled(manager)) {
+            finishCountry("", "Active la localisation du téléphone ou choisis un pays."); return
+        }
+        val precise = androidx.core.content.ContextCompat.checkSelfPermission(this,android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val providers = listOf("fused",android.location.LocationManager.NETWORK_PROVIDER,android.location.LocationManager.GPS_PROVIDER)
+            .filter { it in manager.getProviders(true) && (precise || it != android.location.LocationManager.GPS_PROVIDER) }
+        val signal = android.os.CancellationSignal()
+        countryCancel = signal
+        val timeout = Runnable { if (countryCancel === signal) finishCountry("", "Détection trop longue. Réessaie ou choisis un pays.") }
+        countryTimeout = timeout
+        countryHandler.postDelayed(timeout,20000L)
+        fun attempt(index: Int) {
+            if (signal.isCanceled || isDestroyed) return
+            if (index >= providers.size) { finishCountry("", "Position indisponible. Choisis un pays manuellement."); return }
+            runCatching {
+                androidx.core.location.LocationManagerCompat.getCurrentLocation(manager,providers[index],signal,
+                    androidx.core.content.ContextCompat.getMainExecutor(this)) { fix ->
+                    if (signal.isCanceled || isDestroyed) return@getCurrentLocation
+                    if (fix == null) attempt(index+1)
+                    else countryIo.execute {
+                        @Suppress("DEPRECATION")
+                        val code = runCatching {
+                            android.location.Geocoder(this,java.util.Locale.getDefault())
+                                .getFromLocation(fix.latitude,fix.longitude,1)
+                                ?.firstOrNull()?.countryCode?.uppercase(java.util.Locale.ROOT).orEmpty()
+                        }.getOrDefault("")
+                        runOnUiThread { if (countryCancel === signal && !signal.isCanceled) finishCountry(code) }
+                    }
+                }
+            }.onFailure { attempt(index+1) }
+        }
+        attempt(0)
+    }
     override fun onDestroy() {
+        countryTimeout?.let { countryHandler.removeCallbacks(it) }
+        countryCancel?.cancel()
+        countryIo.shutdownNow()
         nearbyCancel?.cancel()
         nearbyIo.shutdownNow()
         shoppingRecognizer?.destroy()
@@ -772,6 +835,14 @@ class MainActivity : ComponentActivity() {
                     } else event("notice","Lecture vocale indisponible.")
                 } }
             }
+        }
+        @JavascriptInterface fun detectCountry(key: String, askPermission: Boolean) = runOnUiThread {
+            if (key.isBlank() || key.length > 100) return@runOnUiThread
+            if (countryRequest != null) { event("country-error",key,"Détection déjà en cours."); return@runOnUiThread }
+            countryRequest = key
+            if (hasLocationPermission()) locateCountry()
+            else if (askPermission) countryPermission.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+            else finishCountry("", "Autorise la localisation ou sélectionne un pays.")
         }
         @JavascriptInterface fun findNearby() = runOnUiThread {
             if (nearbyBusy) return@runOnUiThread
