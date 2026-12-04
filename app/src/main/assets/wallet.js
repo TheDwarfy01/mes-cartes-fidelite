@@ -81,9 +81,14 @@ function paintCountryStatus(){
   const target=document.querySelector("#brand-country-status");
   if(!target)return;
   const p=profile(),code=effectiveCountry(p);
-  target.textContent=countryMode(p)==="auto"?
-    (code==="all"?"Aucun pays détecté : catalogue mondial affiché.":"Pays retenu : "+countryName(code)+".")+" "+countryMessage:
-    countryMode(p)==="all"?"Catalogue mondial : toutes les enseignes.":"Enseignes référencées dans "+countryName(code)+".";
+  const auto=countryMode(p)==="auto";
+  target.textContent=auto?
+    (countryPending===p.id?"Détection du pays…":(code==="all"?"Aucun pays détecté · catalogue mondial":"Pays détecté : "+countryName(code))+(countryMessage?" · "+countryMessage:"")):
+    countryMode(p)==="all"?"Catalogue mondial : toutes les enseignes.":"Pays sélectionné : "+countryName(code);
+  const control=document.getElementById("brand-country-mode");
+  if(control){control.value=countryMode(p);const option=Array.from(control.options).find(o=>o.value==="auto");if(option)option.textContent=auto&&code!=="all"?"Automatique · "+countryName(code):"Automatique (géolocalisation)";}
+  const locate=document.getElementById("brand-country-locate");
+  if(locate){locate.disabled=!!countryPending;locate.setAttribute("aria-pressed",String(auto));locate.setAttribute("aria-busy",String(countryPending===p.id));}
 }
 
 function applyTheme() {
@@ -782,6 +787,10 @@ const walletIconPaths={
   pin:["M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z","M15 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0z"],
   history:["M3 12a9 9 0 1 1 3 7","M3 4v8h8","M12 7v5l4 2"],
   plus:["M12 5v14M5 12h14"],
+  target:["M12 2v4m0 12v4M2 12h4m12 0h4","M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0z","M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"],
+  moon:["M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11z"],
+  database:["M20 5c0 2-3.6 4-8 4S4 7 4 5s3.6-4 8-4 8 2 8 4z","M4 5v14c0 2 3.6 4 8 4s8-2 8-4V5M4 12c0 2 3.6 4 8 4s8-2 8-4"],
+  globe:["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z","M2 12h20M12 2c5 5 5 15 0 20-5-5-5-15 0-20z"],
   chevron:["m9 6 6 6-6 6"]
 };
 function walletIcon(name){
@@ -1296,121 +1305,86 @@ function shareSettings(){
   main.append(el("p","Les changements sont synchronisés lorsque le fichier est accessible. En cas de modifications concurrentes, aucune copie n’est écrasée automatiquement.","money-hint"));
 }
 function prefs() {
-  page("settings", "Paramètres");
-  const p = profile();
-  main.append(el("h1", "Profils et préférences"), el("small", "Version installée : " + Wallet.installedVersion(), "installed-version"));
-  const siteButton=button("🌐 Site officiel de Fidélia",()=>Wallet.site("https://thedwarfy01.github.io/mes-cartes-fidelite/"));
-  siteButton.id="official-website";main.append(siteButton);
-  const ps = select(
-    state.profiles.map((x) => [x.id, x.name]),
-    p.id,
-  );
-  ps.onchange = () => {
-    state.active = ps.value;
-    save();
-    prefs();
+  const expanded=screen==="settings"?new Set(Array.from(main.querySelectorAll("details.settings-card[open]"),n=>n.id)):new Set();
+  page("settings", "Profils et préférences");
+  const p=profile(), heading=document.querySelector("#section");
+  heading.replaceChildren(el("span","Profils et préférences","settings-title"),el("small","Toutes vos cartes de fidélité au même endroit","settings-slogan"));
+  const head=(icon,title,description="")=>{
+    const row=el("div",undefined,"settings-card-head"), mark=el("span",undefined,"settings-icon"), copy=el("span",undefined,"settings-copy");
+    mark.append(walletIcon(icon));copy.append(el("span",title,"settings-heading"));if(description)copy.append(el("small",description));row.append(mark,copy);return row;
   };
-  const newName = input();
-  newName.maxLength = 100;
-  main.append(
-    field("Profil actif", ps),
-    field("Nouveau profil", newName),
-    button("Créer le profil", () => {
-      if (!newName.value.trim()) return;
-      const n = fresh(newName.value.trim());
-      state.profiles.push(n);
-      state.active = n.id;
-      save();
-      home();
-    }),
-  );
-  const startupSelector=select(startupViews,startupView(p));
-  startupSelector.id="startup-view";
+  const card=(icon,title,description,...children)=>{
+    const panel=el("section",undefined,"settings-card");panel.append(head(icon,title,description),...children);return panel;
+  };
+  const fold=(id,icon,title,description,...children)=>{
+    const panel=el("details",undefined,"settings-card settings-fold");panel.id=id;panel.open=expanded.has(id);
+    const summary=el("summary");summary.append(head(icon,title,description),walletIcon("chevron"));
+    const content=el("div",undefined,"settings-content");content.append(...children);panel.append(summary,content);return panel;
+  };
+  const ps=select(state.profiles.map(x=>[x.id,x.name]),p.id);
+  ps.onchange=()=>{state.active=ps.value;save();prefs();};
+  const newName=input();newName.maxLength=100;newName.placeholder="Nom du profil";
+  const newPanel=el("div",undefined,"settings-new-profile");newPanel.hidden=true;
+  const create=button("Créer le profil",()=>{
+    if(!newName.value.trim())return;
+    const n=fresh(newName.value.trim());state.profiles.push(n);state.active=n.id;save();home();
+  });
+  const toggle=button("",()=>{newPanel.hidden=!newPanel.hidden;toggle.setAttribute("aria-expanded",String(!newPanel.hidden));if(!newPanel.hidden)newName.focus();},"settings-add");
+  toggle.append(walletIcon("plus"),el("span","Créer un nouveau profil"));toggle.setAttribute("aria-expanded","false");
+  newPanel.append(field("Nouveau profil",newName),create);
+  main.append(card("user","Profil","Gère tes profils d’utilisation.",field("Profil actif",ps),toggle,newPanel));
+  const startupSelector=select(startupViews,startupView(p));startupSelector.id="startup-view";
   startupSelector.onchange=()=>{
-    const old=p.startupView;
-    p.startupView=startupViews.some(([key])=>key===startupSelector.value)?startupSelector.value:"dashboard";
+    const old=p.startupView;p.startupView=startupViews.some(([key])=>key===startupSelector.value)?startupSelector.value:"dashboard";
     try{save();notice("Écran au démarrage enregistré.");}catch{p.startupView=old;startupSelector.value=startupView(p);notice("Enregistrement impossible.");}
   };
   const countrySelector=select([["all","Tous les pays"],["auto","Automatique (géolocalisation)"],...countryChoices],countryMode(p));
-  countrySelector.id="brand-country-mode";
-  const countryStatus=el("p","","money-hint");countryStatus.id="brand-country-status";
-  const countryRefresh=button("Détecter / actualiser mon pays",()=>requestCountry(true));
-  countryRefresh.hidden=countryMode(p)!=="auto";
-  countrySelector.onchange=()=>{
-    const old=p.brandRegion;
-    p.brandRegion=countrySelector.value==="auto"?"auto":countryCode(countrySelector.value)||"all";
-    try{save();}catch{p.brandRegion=old;countrySelector.value=countryMode(p);notice("Enregistrement impossible.");return;}
-    countryMessage="";countryRefresh.hidden=countryMode(p)!=="auto";paintCountryStatus();
-    if(countryMode(p)==="auto")requestCountry(true);
-  };
-  main.append(el("h2","Pays des enseignes"),field("Afficher les enseignes de",countrySelector),countryStatus,countryRefresh,
-    el("p","Ce filtre concerne uniquement l’ajout de cartes. La géolocalisation identifie le pays, pas seulement les magasins proches. Les cartes existantes restent visibles. La couverture dépend des zones référencées dans le catalogue NSI.","money-hint"));
-  paintCountryStatus();
-  requestCountry();
-  const t = select(
-    [
-      ["system", "Automatique"],
-      ["light", "Clair"],
-      ["dark", "Noir (AMOLED)"],
-    ],
-    state.theme,
-  );
-  t.onchange = () => {
-    state.theme = t.value;
-    applyTheme();
-    save();
-  };
+  countrySelector.id="brand-country-mode";countrySelector.setAttribute("aria-label","Pays des enseignes");
+  const countryStatus=el("p","","settings-country-status");countryStatus.id="brand-country-status";countryStatus.setAttribute("role","status");
+  function setCountry(mode){
+    const old=p.brandRegion;p.brandRegion=mode;
+    try{save();}catch{p.brandRegion=old;countrySelector.value=countryMode(p);notice("Enregistrement impossible.");return false;}
+    countryMessage="";paintCountryStatus();return true;
+  }
+  const countryRefresh=button("",()=>{if(setCountry("auto"))requestCountry(true);},"settings-locate");
+  countryRefresh.id="brand-country-locate";countryRefresh.title="Détecter automatiquement mon pays";countryRefresh.setAttribute("aria-label","Détecter automatiquement mon pays");countryRefresh.append(walletIcon("target"));
+  countrySelector.onchange=()=>{if(setCountry(countrySelector.value==="auto"?"auto":countryCode(countrySelector.value)||"all")&&countryMode(p)==="auto")requestCountry(true);};
+  const countryRow=el("div",undefined,"settings-country-row");countryRow.append(countrySelector,countryRefresh);
+  main.append(card("pin","Pays des enseignes","Choisis les enseignes de ton pays.",countryRow,countryStatus,el("p","Le filtre concerne uniquement l’ajout de cartes. Tes cartes existantes restent visibles.","settings-help")));
+  paintCountryStatus();requestCountry();
+  const t=select([["system","Automatique"],["light","Clair"],["dark","Noir (AMOLED)"]],state.theme);
+  t.setAttribute("aria-label","Thème");t.onchange=()=>{state.theme=t.value;applyTheme();save();};
+  startupSelector.setAttribute("aria-label","Écran au démarrage");
+  const compact=(icon,title,description,control)=>{const panel=card(icon,title,description,control);panel.classList.add("settings-compact");return panel;};
+  main.append(compact("home","Écran au démarrage","Rubrique ouverte pour ce profil.",startupSelector),compact("moon","Thème","Apparence de l’application.",t));
+  if(!p.link){const backup=backupSettings(p);backup.querySelector("h2")?.remove();const status=backup.querySelector("p");if(status)status.remove();main.append(fold("settings-backup","cloud","Sauvegarde automatique",Wallet.backupStatus(p.id),backup));}
   main.append(
-    field("Écran au démarrage", startupSelector),
-    el("p","Cette rubrique s’ouvrira au prochain démarrage, pour ce profil. Les autres rubriques restent accessibles.","money-hint"),
-    field("Thème", t),
-    button(
-      state.links
-        ? "Masquer les liens des enseignes"
-        : "Afficher les liens des enseignes",
-      () => {
-        state.links = !state.links;
-        save();
-        prefs();
-      },
-    ),
-    ...(!p.link ? [backupSettings(p)] : []),
-    el("h2","Export complet des données"),
-    el("p","Export JSON de tous les profils personnels, cartes de fidélité, cadeaux et bons d’achat, favoris, commentaires et préférences. Les profils familiaux reçus et les autorisations Drive ne sont pas exportés. Le fichier contient des codes privés : conserve-le dans un emplacement sécurisé."),
-    button("Exporter toutes mes données",()=>Wallet.exportAll(fullExport())),
-    button("Restaurer une sauvegarde complète",()=>Wallet.importProfile()),
-    el("h2", "Sauvegarde du profil"),
-    el(
-      "p",
-      "Choisis un dossier sur le téléphone ou Google Drive. Un profil importé est ajouté comme copie.",
-    ),
-    button("Exporter le profil", () =>
-      Wallet.exportProfile(
-        JSON.stringify({ version: 1, name: p.name, cards: p.cards }),
-      ),
-    ),
-    button("Importer un profil", () => Wallet.importProfile()),
-    el("h2","Partage des profils"),
-    button("Partager mon profil / accéder aux profils reçus",shareSettings),
-    button("Partager l’application",()=>Wallet.shareInvitation("","")),
-    el("h2","☕ Offrir un café au développeur"),
-    el("p","Vous appréciez cette application gratuite et sans publicité ? Soutenez son développement avec une contribution entièrement facultative. Le paiement se fait directement sur PayPal."),
-    button("☕ Offrir un café · 2 €",()=>Wallet.site("https://paypal.me/mariozeller/2EUR")),
-    button("☕ Soutenir · 5 €",()=>Wallet.site("https://paypal.me/mariozeller/5EUR")),
-    button("❤️ Soutenir · 10 €",()=>Wallet.site("https://paypal.me/mariozeller/10EUR")),
-    button("Montant libre",()=>Wallet.site("https://paypal.me/mariozeller")),
-    el("h2", "Bibliothèque intégrée"),
-    el(
-      "p",
-      brands.length.toLocaleString("fr-FR") +
-        " enseignes · Name Suggestion Index, Wikidata et logos Open Food Facts. Les programmes de fidélité dépendent des magasins.",
-    ),
-    button("Crédits des logos Wikimedia",()=>Wallet.site("https://github.com/TheDwarfy01/mes-cartes-fidelite/blob/main/docs/LOGOS.md")),
-    el("p","8 à Huit : Groupe Carrefour (PD-textlogo). Aroma-Zone : Aroma-Zone (service marque), CC BY 3.0. Images redimensionnées sur fond blanc, converties en WebP. Les marques restent la propriété de leurs titulaires."),
-    button("Source 8 à Huit",()=>Wallet.site("https://commons.wikimedia.org/wiki/File:Logo_8_A_Huit.svg")),
-    button("Source Aroma-Zone",()=>Wallet.site("https://commons.wikimedia.org/wiki/File:Logo-aroma-zone.png")),
-    button("Licence CC BY 3.0",()=>Wallet.site("https://creativecommons.org/licenses/by/3.0/")),
+    fold("settings-export","database","Export complet des données","Exporter ou restaurer les profils personnels.",
+      el("p","Export JSON de tous les profils personnels, cartes de fidélité, cadeaux et bons d’achat, favoris, commentaires et préférences. Les profils familiaux reçus et les autorisations Drive ne sont pas exportés. Le fichier contient des codes privés : conserve-le dans un emplacement sécurisé."),
+      button("Exporter toutes mes données",()=>Wallet.exportAll(fullExport())),button("Restaurer une sauvegarde complète",()=>Wallet.importProfile())),
+    fold("settings-profile-backup","download","Sauvegarde du profil","Exporter ou importer un profil.",
+      el("p","Choisis un dossier sur le téléphone ou Google Drive. Un profil importé est ajouté comme copie."),
+      button("Exporter le profil",()=>Wallet.exportProfile(JSON.stringify({version:1,name:p.name,cards:p.cards}))),button("Importer un profil",()=>Wallet.importProfile())),
+    fold("settings-share","user","Partage des profils","Accéder aux profils familiaux et invitations.",
+      button("Partager mon profil / accéder aux profils reçus",shareSettings),button("Partager l’application",()=>Wallet.shareInvitation("",""))),
+    fold("settings-links","globe","Liens des enseignes",state.links?"Liens affichés":"Liens masqués",
+      button(state.links?"Masquer les liens des enseignes":"Afficher les liens des enseignes",()=>{state.links=!state.links;save();prefs();})),
+    fold("settings-support","gift","Offrir un café au développeur","Contribution facultative, sans publicité.",
+      el("p","Vous appréciez cette application gratuite et sans publicité ? Le paiement se fait directement sur PayPal."),
+      button("☕ Offrir un café · 2 €",()=>Wallet.site("https://paypal.me/mariozeller/2EUR")),
+      button("☕ Soutenir · 5 €",()=>Wallet.site("https://paypal.me/mariozeller/5EUR")),
+      button("❤️ Soutenir · 10 €",()=>Wallet.site("https://paypal.me/mariozeller/10EUR")),
+      button("Montant libre",()=>Wallet.site("https://paypal.me/mariozeller")))
   );
+  const siteButton=button("Site officiel de Fidélia",()=>Wallet.site("https://thedwarfy01.github.io/mes-cartes-fidelite/"));siteButton.id="official-website";siteButton.prepend(walletIcon("globe"));
+  main.append(card("globe","À propos de Fidélia","Version installée : "+Wallet.installedVersion(),siteButton),
+    fold("settings-library","cards","Bibliothèque intégrée",brands.length.toLocaleString("fr-FR")+" enseignes",
+      el("p","Name Suggestion Index, Wikidata et logos Open Food Facts. Les programmes de fidélité dépendent des magasins."),
+      button("Crédits des logos Wikimedia",()=>Wallet.site("https://github.com/TheDwarfy01/mes-cartes-fidelite/blob/main/docs/LOGOS.md")),
+      el("p","8 à Huit : Groupe Carrefour (PD-textlogo). Aroma-Zone : Aroma-Zone (service marque), CC BY 3.0. Images redimensionnées sur fond blanc, converties en WebP. Les marques restent la propriété de leurs titulaires."),
+      button("Source 8 à Huit",()=>Wallet.site("https://commons.wikimedia.org/wiki/File:Logo_8_A_Huit.svg")),
+      button("Source Aroma-Zone",()=>Wallet.site("https://commons.wikimedia.org/wiki/File:Logo-aroma-zone.png")),
+      button("Licence CC BY 3.0",()=>Wallet.site("https://creativecommons.org/licenses/by/3.0/"))));
 }
 function decodeProfile(data,preserveIds=false) {
   const ids=new Set();

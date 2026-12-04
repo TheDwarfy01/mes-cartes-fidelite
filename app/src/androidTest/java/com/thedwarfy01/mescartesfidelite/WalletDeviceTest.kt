@@ -47,6 +47,19 @@ class WalletDeviceTest {
             }
         }
     }
+    @Test fun compactProfileHeaderAndCountryTargetApplyAutomaticFilter() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            try {
+                assertEquals("true", js(scenario,"(()=>{const p=profile();p.brandRegion='all';delete p.detectedCountry;prefs();const b=document.querySelector('#brand-country-locate');return !!b&&!b.hidden&&!b.disabled&&document.querySelector('#section .settings-title').textContent==='Profils et préférences'&&document.querySelectorAll('#main .settings-card').length>=8&&!document.querySelector('#main h1')&&!!document.querySelector('#official-website');})()"))
+                // Simulate the native result without requesting emulator location permission.
+                assertEquals("true", js(scenario,"(()=>{const p=profile(),before=JSON.stringify(p.cards);countryPending=p.id;document.querySelector('#brand-country-locate').click();window.walletEvent('country-result',p.id,'FR');return countryMode(p)==='auto'&&effectiveCountry(p)==='FR'&&document.querySelector('#brand-country-status').textContent.includes('France')&&document.querySelector('#brand-country-mode').selectedOptions[0].textContent.includes('France')&&JSON.stringify(p.cards)===before;})()"))
+                assertEquals("true",js(scenario,"(()=>{const p=profile(),f=document.querySelector('#brand-country-mode');f.value='BE';f.onchange();return effectiveCountry(p)==='BE'&&document.querySelector('#brand-country-locate').getAttribute('aria-pressed')==='false';})()"))
+            } finally {
+                js(scenario,"countryPending=null;profile().brandRegion='all';delete profile().detectedCountry;save();openWallet('dashboard')")
+            }
+        }
+    }
     @Test fun startupScreenIsPerProfileAndPersistsAcrossRestart() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

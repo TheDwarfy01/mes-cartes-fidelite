@@ -370,3 +370,48 @@ body[data-screen="picker"] #main{display:grid;grid-template-columns:minmax(0,1fr
 .brand-picker-letter:disabled{opacity:.28;cursor:default}
 .brand-picker-empty{padding:12px 4px;line-height:1.5}
 @media (max-height:550px) and (orientation:landscape){body[data-screen="picker"] #main{grid-template-columns:minmax(0,1fr) 56px}.brand-picker-alphabet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}.brand-picker-letter{min-height:20px}.brand-picker-controls{max-height:40vh}}
+
+/* Compact Fidélia profile screen. Scoped so wallet and shopping layouts stay intact. */
+body[data-screen="settings"]{--settings-surface:#fff;--settings-input:#f6f5fb;--settings-border:#dedbe9;--settings-purple:#6441bc;--settings-tint:#eee8fa;--settings-muted:#646177}
+html[data-theme="dark"] body[data-screen="settings"]{--settings-surface:#17151e;--settings-input:#201e29;--settings-border:#373241;--settings-purple:#c4adff;--settings-tint:#32264e;--settings-muted:#b8b2c5}
+body[data-screen="settings"] header{padding:10px 12px 12px;gap:9px}
+body[data-screen="settings"] header .brand-mark{width:37px;height:37px}
+body[data-screen="settings"] #section{display:grid;gap:3px;min-width:0;line-height:1.2}
+.settings-title{font-size:clamp(17px,4.7vw,21px);font-weight:750}
+.settings-slogan{font-size:11px;font-weight:450;color:var(--settings-muted);line-height:1.3}
+body[data-screen="settings"] #main{padding-top:2px}
+.settings-card{background:var(--settings-surface);border:1px solid var(--settings-border);border-radius:17px;padding:13px;margin:0 0 10px;min-width:0}
+.settings-card-head{display:flex;align-items:center;gap:10px;min-width:0}
+.settings-icon{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:12px;background:var(--settings-tint);color:var(--settings-purple)}
+.settings-icon svg{width:21px;height:21px}
+.settings-copy{display:grid;gap:3px;min-width:0;line-height:1.25}
+.settings-heading{font-size:15px;font-weight:750}
+.settings-copy small,.settings-help,.settings-content p{font-size:12px;color:var(--settings-muted);line-height:1.4}
+.settings-card .field{margin:11px 0 8px;gap:4px}
+.settings-card .field span{font-size:12px;color:var(--settings-muted)}
+.settings-card select,.settings-card input{background:var(--settings-input);border-color:var(--settings-border);min-height:44px;padding:9px 10px;font-size:14px;min-width:0}
+.settings-card button{min-height:44px;padding:9px 12px;font-size:14px;white-space:normal;border-color:var(--settings-border);background:var(--settings-input)}
+.settings-card button:focus-visible,.settings-card select:focus-visible,.settings-fold summary:focus-visible{outline:2px solid var(--settings-purple);outline-offset:2px}
+.settings-add,.settings-card #official-website{width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:8px;color:var(--settings-purple);background:var(--settings-tint)!important}
+.settings-add svg,.settings-card #official-website svg{width:19px;height:19px;flex:none}
+.settings-new-profile[hidden]{display:none}
+.settings-new-profile button{width:100%}
+.settings-country-row{display:flex;gap:8px;align-items:center;margin-top:12px}
+.settings-country-row select{flex:1}
+.settings-card .settings-locate{flex:0 0 46px;width:46px;padding:0;display:grid;place-items:center;color:var(--settings-purple);border:1px solid var(--settings-purple);background:var(--settings-tint)}
+.settings-locate[aria-pressed="true"]{box-shadow:inset 0 0 0 1px var(--settings-purple)}
+.settings-locate:disabled{opacity:.55}
+.settings-country-status{font-size:12px;color:var(--settings-purple);margin:9px 0 5px;font-weight:650;overflow-wrap:anywhere}
+.settings-help{margin:5px 0 0}
+.settings-compact{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,39%);align-items:center;gap:8px}
+.settings-compact select{font-size:13px;padding:9px 5px}
+.settings-fold{padding:0}
+.settings-fold summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px;cursor:pointer;list-style:none;border-radius:17px}
+.settings-fold summary::-webkit-details-marker{display:none}
+.settings-fold summary>svg{width:19px;height:19px;flex:none;color:var(--settings-muted)}
+.settings-fold[open] summary>svg{transform:rotate(90deg)}
+.settings-content{border-top:1px solid var(--settings-border);padding:10px 13px 13px;display:grid;gap:8px}
+.settings-content section{display:grid;gap:8px}
+.settings-content p{margin:0}
+.settings-content button{width:100%;text-align:left}
+@media(max-width:350px){.settings-card{padding:10px}.settings-fold{padding:0}.settings-fold summary{padding:10px}.settings-compact{grid-template-columns:1fr}.settings-title{font-size:16px}.settings-slogan{font-size:10px}}
