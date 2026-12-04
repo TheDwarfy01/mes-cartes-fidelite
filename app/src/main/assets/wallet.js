@@ -254,7 +254,7 @@ function setup() {
   );
   form.append(actions);
   main.append(welcome, form, el("small", "Version installée : " + Wallet.installedVersion(), "installed-version"));
-  if (!lastReleaseRequest) { lastReleaseRequest = Date.now(); Wallet.checkLatestVersion(); }
+  requestReleaseCheck();
 }
 function backupSettings(p) {
   const panel = el("section");
@@ -272,6 +272,16 @@ function backupSettings(p) {
 let releaseState = {kind:"neutral", text:"Version · Vérification en cours", at:0};
 let driveState = {key:"", kind:"neutral", text:"Drive · Non vérifié", at:0};
 let lastReleaseRequest = 0;
+let releasePending = false;
+function requestReleaseCheck(force=false){
+  if(document.hidden)return;
+  const age=Date.now()-lastReleaseRequest;
+  if(releasePending&&age<30000)return;
+  if(!force&&lastReleaseRequest&&age<60000)return;
+  releasePending=true;lastReleaseRequest=Date.now();
+  if(releaseState.kind!=="available")releaseState={kind:"neutral",text:"Version · Vérification…",at:0};
+  paintStatus();Wallet.checkLatestVersion();
+}
 const statusTime = at => at ? " · " + new Date(at).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}) : "";
 function paintStatus() {
   const d = document.querySelector("#drive-status"), v = document.querySelector("#version-status");
@@ -286,17 +296,13 @@ function paintStatus() {
   }
 }
 function checkHomeStatus(force = false) {
+  requestReleaseCheck(force);
   if(!["home","shopping","settings"].includes(screen) || document.hidden) return;
   const p = profile();
   driveState = {key:p.id,kind:"neutral",text:"Drive · Vérification…",at:0};
   paintStatus();
   Wallet.checkDrive(p.id, p.link || "");
-  if(force || Date.now()-lastReleaseRequest >= 120000) {
-    lastReleaseRequest = Date.now();
-    releaseState = {kind:"neutral",text:"Version · Vérification…",at:0};
-    paintStatus();
-    Wallet.checkLatestVersion();
-  }
+
 }
 // Session only: do not put location or store distances in profile backups.
 let nearbyMode=false, nearbyBusy=false, nearbyData=null, nearbyAt=0, nearbyMessage="";
@@ -812,7 +818,7 @@ function walletHeader(){
   };
   const version=create("version-status","download",()=>{
     if(releaseState.kind==="available")Wallet.site("https://github.com/TheDwarfy01/mes-cartes-fidelite/releases/latest");
-    else{notice(releaseState.text+" · "+Wallet.installedVersion());checkHomeStatus(true);}
+    else{notice(releaseState.text+" · "+Wallet.installedVersion());requestReleaseCheck(true);}
   });
   const drive=create("drive-status","cloud",()=>{
     const p=profile();
@@ -1512,11 +1518,14 @@ window.walletEvent = (type, a, b, c, d) => {
     return;
   }
   if (type === "release-check") {
-    releaseState = {...JSON.parse(a), at:Date.now()};
+    releasePending=false;
+    const result=JSON.parse(a);
+    if(result.kind==="error"&&releaseState.kind==="available")return;
+    releaseState = {...result, at:Date.now()};
     paintStatus();
     return;
   }
-  if(type === "resume-check") { checkHomeStatus(); if(brands.length)requestCountry(); return; }
+  if(type === "resume-check") { requestReleaseCheck(true); checkHomeStatus(); if(brands.length)requestCountry(); return; }
   if (type === "scanned" && screen === "edit") {
     if (!formats.includes(b))
       return notice("Format de code non pris en charge");
@@ -1599,8 +1608,10 @@ window.goBack = () => {
 };
 back.onclick = window.goBack;
 settings.onclick = () => screen==='shopping-ai' ? Wallet.shoppingAiManage() : prefs();
-document.addEventListener("visibilitychange", () => { if (!document.hidden) checkHomeStatus(); });
-setInterval(() => checkHomeStatus(), 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { requestReleaseCheck(); checkHomeStatus(); } });
+window.addEventListener("focus",()=>requestReleaseCheck());
+setInterval(()=>requestReleaseCheck(),5*60*1000);
+setInterval(() => { if(!document.hidden&&["home","shopping","settings"].includes(screen))checkHomeStatus(); }, 60000);
 applyTheme();
 (async () => {
   try {
