@@ -516,10 +516,10 @@ function shoppingAiSend(text,approvedWebQuery=""){
   if(!Wallet.shoppingAiConfigured()){s.status="Installe Gemma E2B ou E4B pour une conversation libre. Les salutations restent accessibles.";shoppingAiPage();return;}
   const items=xs=>xs.map(({name,qty,unit,done})=>({name,qty,unit,done}));
   const q=norm(text), previous=s.messages.slice(-2).map(x=>norm(x.text)).join(" ");
-  const followup=/^(?:oui|non|ok|et |avec |sans |pour |plutot|continue|change|remplace|ajoute|fais|le meme|la meme)/.test(q);
+  const followup=/^(?:oui|non|ok|et |avec |sans |pour |plutot|continue|change|remplace|ajoute|fais|le meme|la meme|propose|donne|suggere)/.test(q);
   const scope=q+(followup?" "+previous:"");
   const shopping=/\b(courses?|achats?|manquants?|produits?|liste|acheter|quantites?|stock|frigo)\b/.test(scope);
-  const food=shopping||/\b(menus?|repas|recettes?|cuisin\w*|manger|dejeuner|diner|semaine|jours?|petit.dejeuner)\b/.test(scope);
+  const food=shopping||/\b(menus?|repas|recettes?|cuisin\w*|manger|dejeuner|diner|semaine|jours?|petit.dejeuner|idees?|propos\w*|suggestions?)\b/.test(scope);
   const habits=cfg.history&&/\b(habitudes?|historique|anciennes? listes?|dernieres? listes?|habituel\w*)\b/.test(scope);
   const favoriteContext=/\b(favoris?|preferes?)\b/.test(scope)||habits;
   const payload={request:text,voiceMode:s.voiceMode,approvedWebQuery:String(approvedWebQuery).trim().slice(0,120),people:cfg.people,days:cfg.days,preferences:cfg.preferences,
@@ -584,7 +584,7 @@ function shoppingAiPage(follow=false){
     main.append(bubble);
   }
   if(s.pending){
-    const bubble=el("section",undefined,"shopping-ai-message");bubble.append(el("b","Assistant"));const preview=el("p",s.partial||"Je prépare ma réponse…");preview.id="shopping-ai-stream";preview.setAttribute("aria-live","off");bubble.append(preview);main.append(bubble);
+    const bubble=el("section",undefined,"shopping-ai-message");bubble.append(el("b","Assistant"));const preview=el("p",s.partial||"Je prépare ma réponse…");preview.id="shopping-ai-stream";preview.setAttribute("aria-live","off");bubble.append(preview,button("Arrêter la génération",()=>Wallet.shoppingAiRelease()));main.append(bubble);
   }
   if(s.webQuery&&!s.pending){
     const searchPanel=el("section",undefined,"shopping-ai-panel");
