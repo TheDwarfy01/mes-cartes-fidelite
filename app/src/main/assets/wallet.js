@@ -515,17 +515,28 @@ function shoppingAiSend(text,approvedWebQuery=""){
   }
   if(!Wallet.shoppingAiConfigured()){s.status="Installe Gemma E2B ou E4B pour une conversation libre. Les salutations restent accessibles.";shoppingAiPage();return;}
   const items=xs=>xs.map(({name,qty,unit,done})=>({name,qty,unit,done}));
-  const payload={request:text,voiceMode:s.voiceMode,approvedWebQuery:String(approvedWebQuery).trim().slice(0,120),stock:cfg.stock,people:cfg.people,days:cfg.days,preferences:cfg.preferences,
-    list:items(shoppingList(p).slice(0,100)),favorites:shoppingFavorites(p).slice(0,60),history:cfg.history?shoppingHistory(p).slice(0,5).map(e=>({date:e.date,items:items(e.items.slice(0,50))})):[],
-    conversation:s.messages.slice(-8).map(x=>({role:x.role,text:x.text.slice(0,1200)}))};
-  // Keep the request bounded without silently transmitting unrelated data.
-  const budget=s.voiceMode?4200:5000;
-  let compact=false;
+  const q=norm(text), previous=s.messages.slice(-2).map(x=>norm(x.text)).join(" ");
+  const followup=/^(?:oui|non|ok|et |avec |sans |pour |plutot|continue|change|remplace|ajoute|fais|le meme|la meme)/.test(q);
+  const scope=q+(followup?" "+previous:"");
+  const shopping=/\b(courses?|achats?|manquants?|produits?|liste|acheter|quantites?|stock|frigo)\b/.test(scope);
+  const food=shopping||/\b(menus?|repas|recettes?|cuisin\w*|manger|dejeuner|diner|semaine|jours?|petit.dejeuner)\b/.test(scope);
+  const habits=cfg.history&&/\b(habitudes?|historique|anciennes? listes?|dernieres? listes?|habituel\w*)\b/.test(scope);
+  const favoriteContext=/\b(favoris?|preferes?)\b/.test(scope)||habits;
+  const payload={request:text,voiceMode:s.voiceMode,approvedWebQuery:String(approvedWebQuery).trim().slice(0,120),people:cfg.people,days:cfg.days,preferences:cfg.preferences,
+    stock:food?cfg.stock:"",
+    list:shopping?items(shoppingList(p).filter(x=>!x.done).slice(0,35)):[],
+    favorites:favoriteContext?shoppingFavorites(p).slice(0,15):[],
+    history:habits?shoppingHistory(p).slice(0,2).map(e=>({date:e.date,items:items(e.items.slice(0,15))})):[],
+    conversation:s.messages.slice(food||followup?-4:-2).map(x=>({role:x.role,text:x.text.slice(0,600)}))};
+  // Keep food preferences (including allergies) and the request intact. Drop optional context first.
+  const budget=food?3500:2300;
+  let compact=(shopping&&shoppingList(p).filter(x=>!x.done).length>35)||(habits&&shoppingHistory(p).length>2);
   while(JSON.stringify(payload).length>budget&&payload.history.length){payload.history.pop();compact=true;}
   while(JSON.stringify(payload).length>budget&&payload.favorites.length){payload.favorites.pop();compact=true;}
   while(JSON.stringify(payload).length>budget&&payload.list.length){payload.list.pop();compact=true;}
   while(JSON.stringify(payload).length>budget&&payload.conversation.length>2){payload.conversation.shift();compact=true;}
-  if(JSON.stringify(payload).length>budget){s.status="Contexte trop volumineux. Raccourcis le stock ou les préférences dans Mon foyer et mon frigo.";shoppingAiPage();return;}
+  if(JSON.stringify(payload).length>budget&&payload.stock.length>1200){payload.stock=payload.stock.slice(0,1200);compact=true;}
+  if(JSON.stringify(payload).length>6000){s.status="Contexte trop volumineux. Raccourcis le stock ou les préférences dans Mon foyer et mon frigo.";shoppingAiPage();return;}
   if(compact)payload.contextPartial=true;
   s.messages.push({role:"user",text});s.pending=true;s.partial="";s.status="Gemma prépare sa réponse…";s.proposal=[];s.favoriteProposal=[];s.webQuery="";
   shoppingAiRequest={id:uid(),profile:p.id};s.draft="";
@@ -546,17 +557,17 @@ function shoppingAiPage(follow=false){
   const history=el("input");history.type="checkbox";history.checked=cfg.history;
   const store=()=>{cfg.stock=stock.value.slice(0,5000);cfg.people=Math.max(1,Math.min(30,Math.round(Number(people.value)||1)));cfg.days=Math.max(1,Math.min(14,Math.round(Number(days.value)||7)));cfg.preferences=pref.value.slice(0,1500);cfg.history=history.checked;save();};
   for(const e of [stock,people,days,pref,history])e.onchange=store;
-  settingsBox.append(field("Contenu du frigo et des placards",stock),button("🎙 Dicter le contenu de mon frigo",()=>{store();shoppingAiVoiceTarget="stock";Wallet.shoppingVoiceInput();}),field("Nombre de personnes",people),field("Nombre de jours",days),field("Préférences",pref),field("Utiliser les 5 dernières listes de courses",history));
+  settingsBox.append(field("Contenu du frigo et des placards",stock),button("🎙 Dicter le contenu de mon frigo",()=>{store();shoppingAiVoiceTarget="stock";Wallet.shoppingVoiceInput();}),field("Nombre de personnes",people),field("Nombre de jours",days),field("Préférences",pref),field("Utiliser les anciennes listes si la demande concerne mes habitudes",history));
   intro.append(settingsBox);
   const modelPanel=el("section",undefined,"shopping-ai-panel");modelPanel.id="shopping-model-panel";
-  modelPanel.append(el("h2","Choisir une IA locale"),el("p","Gemma 4 E2B (2,59 Go) pour la voix et E4B (3,66 Go) pour les demandes complexes. Sans connexion ni clé API après installation.","money-hint"));
+  modelPanel.append(el("h2","Choisir une IA locale"),el("p","Gemma 4 E2B (2,59 Go) recommandé pour les conversations et menus rapides ; E4B (3,66 Go) pour davantage de détail. Sans connexion ni clé API après installation.","money-hint"));
   const modelButton=button("Choisir Gemma E2B ou E4B",()=>Wallet.shoppingAiSettings());modelButton.id="shopping-model-button";
   const modelProgress=el("p","","money-hint");modelProgress.id="shopping-model-status";modelProgress.setAttribute("aria-live","polite");
   modelPanel.append(modelButton,modelProgress);
   main.append(modelPanel,intro);
   const quick=el("div",undefined,"shopping-ai-actions");
   quick.append(button("Produits manquants",()=>{store();shoppingAiSend("Quels produits me manquent en tenant compte de mon stock et de mes habitudes ?");}),
-    button("Menus de la semaine",()=>{store();shoppingAiSend("Propose des repas pour "+cfg.days+" jours pour "+cfg.people+" personnes : menus courts jour par jour et achats manquants avec quantités.");}),
+    button("Menus de la semaine",()=>{store();shoppingAiSend("Propose des repas pour "+cfg.days+" jours pour "+cfg.people+" personnes : menus courts jour par jour. Je demanderai les achats séparément si nécessaire.");}),
     button("Recettes avec mon frigo",()=>{store();shoppingAiSend("Propose des recettes avec mon stock pour "+cfg.people+" personnes et indique les éventuels produits manquants.");}));
   ["cart","calendar","chef"].forEach((icon,i)=>{const b=quick.children[i];b.prepend(walletIcon(icon));b.classList.add("shopping-ai-shortcut");});
   quick.querySelectorAll('button').forEach(b=>b.dataset.requiresShoppingAi='true');
@@ -1288,6 +1299,8 @@ function prefs() {
   page("settings", "Paramètres");
   const p = profile();
   main.append(el("h1", "Profils et préférences"), el("small", "Version installée : " + Wallet.installedVersion(), "installed-version"));
+  const siteButton=button("🌐 Site officiel de Fidélia",()=>Wallet.site("https://thedwarfy01.github.io/mes-cartes-fidelite/"));
+  siteButton.id="official-website";main.append(siteButton);
   const ps = select(
     state.profiles.map((x) => [x.id, x.name]),
     p.id,
