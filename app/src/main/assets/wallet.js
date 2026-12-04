@@ -528,7 +528,7 @@ function shoppingAiSetVoice(s,phase,status){
   s.voicePhase=phase;s.voiceStatus=status;shoppingAiVoiceView(s);
 }
 function shoppingAiListen(s=shoppingAiSession(),target="message"){
-  if(screen!=="shopping-ai"||s.settingsOpen||s.textMode||s.pending||shoppingAiRequest||document.hidden)return;
+  if(screen!=="shopping-ai"||((s.settingsOpen||s.textMode)&&target!=="stock")||s.pending||shoppingAiRequest||document.hidden)return;
   shoppingAiPauseAudio(s);shoppingAiVoiceTarget=target;
   shoppingAiSetVoice(s,"listening","Activation du microphone…");Wallet.shoppingVoiceInput();
 }
@@ -611,14 +611,15 @@ function shoppingAiLocalAction(p,s,text){
   const household=/^(?:nous sommes|on est|nous sommes au nombre de|mets|regle|configure|nous serons) (\d{1,2}|[a-z]+)(?: personnes?)?(?: dans (?:le|notre) foyer)?$/.exec(q);
   const duration=/^(?:prevois|planifie|mets|regle|configure)(?: les repas)? (?:pour |sur )?(\d{1,2}|[a-z]+) jours?$/.exec(q);
   if(household||duration){const m=household||duration,value=Number(m[1])||numberWords[m[1]],key=household?"people":"days",max=household?30:14;if(value>=1&&value<=max){const before=cfg[key];cfg[key]=value;try{save();shoppingAiLocalReply(s,text,household?"D’accord, je retiens "+value+" personne(s).":"D’accord, je prévois "+value+" jour(s).",true);}catch{cfg[key]=before;shoppingAiLocalReply(s,text,"La sauvegarde a échoué.",true);}return true;}}
+  if(/^(?:termine|c est tout|j ai fini|on a fini|inventaire termine)$/.test(q)&&s.inventoryAwait){s.inventoryAwait=false;shoppingAiLocalReply(s,text,"Très bien, ton inventaire est enregistré. Tu veux des idées de recettes ou une liste de courses ?",true);return true;}
   if(/^(?:remplir|remplis|renseigner|renseigne|actualiser|actualise|mettre a jour|mets a jour|completer|complete) (?:le |mon |notre )?(?:frigo|stock|inventaire)(?: du frigo)?$|^(?:je veux |je voudrais )?(?:te )?donner (?:la |ma |mes |les )?(?:liste d ingredients|ingredients|contenu du frigo)$/.test(q)){
     s.inventoryAwait=/complet/.test(q)?"append":"replace";shoppingAiLocalReply(s,text,"Dis-moi les ingrédients et les quantités. Tu peux aussi les écrire avec le clavier.",true);return true;
   }
   if(/\b(?:fais|faire|faisons|fasse|faire ensemble) le point (?:sur|du) (?:le |mon |notre )?frigo\b|^(?:inventaire|etat) (?:du|de mon) frigo$/.test(q)){
     s.inventoryAwait="replace";shoppingAiLocalReply(s,text,shoppingAiPrefs(p).stock?"Dis-moi ce qui reste actuellement dans ton frigo, pour actualiser l’inventaire.":"D’accord. Dis-moi ce qu’il reste dans ton frigo.",true);return true;
   }
-  if(s.inventoryAwait&&(/^(?:il (?:me |nous )?reste|j ai|on a|dans (?:le|mon) frigo(?: il y a)?|il y a|ajoute|aussi|et)\b/.test(q)||(/\d|\b(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|des|du|de la)\b/.test(q)&&!/\?|\b(?:recette|menus?|pourquoi|comment|veux|voudrais|cherche|propose|courses)\b/.test(q))||text.includes(",")&&!/\?/.test(text))){
-    const previous=cfg.stock;cfg.stock=(s.inventoryAwait==="append"?[previous,text].filter(Boolean).join("\n"):text).slice(0,5000);
+  if(s.inventoryAwait&&(/^(?:il (?:me |nous )?reste|j ai|on a|dans (?:le|mon) frigo(?: il y a)?|il y a|ajoute|aussi|et)\b/.test(q)||(/\d|\b(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|des|du|de la)\b/.test(q)&&!/\?|\b(?:recette|menus?|pourquoi|comment|veux|voudrais|cherche|propose|courses)\b/.test(q))||text.includes(",")&&!/\?/.test(text)||shoppingCatalog.some(x=>shoppingKey(x.name)===shoppingKey(text)))){
+    const previous=cfg.stock;const next=(s.inventoryAwait==="append"?[previous,text].filter(Boolean).join("\n"):text);if(next.length>5000){shoppingAiLocalReply(s,text,"L’inventaire est plein. Tu peux le raccourcir dans les réglages.",true);return true;}cfg.stock=next;
     try{save();s.inventoryAwait="append";shoppingAiLocalReply(s,text,"C’est noté. Tu veux compléter l’inventaire ou voir ce qu’il manque ?",true);}catch{cfg.stock=previous;shoppingAiLocalReply(s,text,"Je n’ai pas pu enregistrer l’inventaire.",true);}return true;
   }
   if(s.inventoryAwait&&/\b(?:recettes?|menus?|courses|manquants?|manque)\b/.test(q))s.inventoryAwait=false;
@@ -699,6 +700,7 @@ function shoppingAiPage(follow=false){
     main.append(welcome);
   }
   if(!s.settingsOpen&&s.inventoryAwait&&!s.pending){const prompt=el("section",undefined,"lia-conversation-prompt");prompt.append(el("p","Dis-moi ce qu’il reste, ou écris tes ingrédients."));const choices=el("div",undefined,"lia-chips");choices.append(button("Écrire",()=>{if(!s.textMode)liaToggleKeyboard(s);else document.getElementById("lia-message-input")?.focus();}),button("Terminer",()=>{s.inventoryAwait=false;shoppingAiPage();}));prompt.append(choices);main.append(prompt);}
+  if(!s.settingsOpen&&!s.pending&&s.messages.length&&!s.textMode&&!s.showTranscript&&!s.voiceMode){main.append(button("Voir la conversation",()=>{s.showTranscript=true;shoppingAiPage(true);},"lia-text-link"));}
   if(!s.settingsOpen&&!s.pending&&shoppingAiLastAnswer(s)){
     const more=el("details",undefined,"lia-more");more.append(el("summary","Actions sur la réponse"));
     const actions=el("div",undefined,"lia-quick-actions");
@@ -789,13 +791,13 @@ function shoppingAiEvent(type,a,b){
     return;
   }
   if(type==="shopping-ai-voice-done"){
-    if(screen==="shopping-ai"){const s=shoppingAiSession();if(s.voiceMode&&!s.pending)shoppingAiRetry(s,250);else shoppingAiSetVoice(s,"idle","");}
+    if(screen==="shopping-ai"){const s=shoppingAiSession();if(s.voiceMode&&!s.pending&&!s.settingsOpen&&!s.textMode)shoppingAiRetry(s,250);else shoppingAiSetVoice(s,"idle","");}
     return;
   }
   if(type==="shopping-voice"){
     if(screen==="shopping-ai"){
       const s=shoppingAiSession();if(s.voicePhase==="idle")return;
-      if(shoppingAiVoiceTarget==="stock"){const cfg=shoppingAiPrefs();cfg.stock=(cfg.stock+"\n"+a).trim().slice(0,5000);save();shoppingAiPage();if(s.voiceMode)shoppingAiRetry(s);else shoppingAiSetVoice(s,"idle","");}
+      if(shoppingAiVoiceTarget==="stock"){const cfg=shoppingAiPrefs();cfg.stock=(cfg.stock+"\n"+a).trim().slice(0,5000);save();shoppingAiPage();if(s.voiceMode&&!s.settingsOpen)shoppingAiRetry(s);else shoppingAiSetVoice(s,"idle","");}
       else if(s.voiceMode){shoppingAiSend(String(a).trim());}else if(shoppingAiInput){shoppingAiInput.value=(shoppingAiInput.value+" "+a).trim().slice(0,2000);s.draft=shoppingAiInput.value;shoppingAiSetVoice(s,"idle","");}
     }return;
   }
