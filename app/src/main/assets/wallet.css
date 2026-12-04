@@ -456,3 +456,30 @@ body[data-screen="settings"] header .settings-support-button{flex:0 0 42px;width
 @keyframes lia-wave{from{transform:scaleY(.5)}to{transform:scaleY(1.15)}}
 @keyframes lia-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.lia-orb:before,.lia-orb:after,.lia-wave i{animation:none!important}}
+
+
+/* Lia's fridge mascot: CSS-only motion, no additional model or image assets. */
+.lia-voice-dock .lia-orb{background:radial-gradient(circle at 50% 40%,#9f85f640,#5ae2e318 65%,transparent);border:0;box-shadow:none;border-radius:22px}
+.lia-orb:before{display:none}
+.lia-orb:after{border-radius:23px}
+.lia-fridge{position:relative;width:49px;height:68px;border:2px solid #e8e2ff;border-radius:12px;background:linear-gradient(145deg,#e1f9ff,#9a8af2 70%,#7660d4);box-shadow:inset -5px 0 #634bbc44,0 4px 12px #29205150;color:#30245c}
+.lia-fridge:before{content:"";position:absolute;left:0;right:0;top:20px;border-top:2px solid #7565b7}
+.lia-fridge:after{content:"";position:absolute;right:5px;top:7px;width:3px;height:9px;border-radius:3px;background:#6453a7;box-shadow:0 23px #6453a7}
+.lia-fridge-eye{position:absolute;top:29px;width:7px;height:9px;border-radius:50%;background:#30245c;animation:lia-blink 5s infinite}
+.lia-fridge-eye.left{left:10px}.lia-fridge-eye.right{right:12px}
+.lia-fridge-cheek{position:absolute;top:40px;width:7px;height:4px;border-radius:50%;background:#f394c0;opacity:.8}
+.lia-fridge-cheek.left{left:5px}.lia-fridge-cheek.right{right:6px}
+.lia-fridge-mouth{position:absolute;top:43px;left:17px;width:13px;height:7px;border-radius:2px 2px 9px 9px;background:#43326d;transform-origin:center}
+.lia-fridge-light{position:absolute;top:8px;left:8px;width:6px;height:6px;border-radius:50%;background:#55e2bf;box-shadow:0 0 5px #55e2bf}
+.lia-voice-dock[data-phase="speaking"] .lia-fridge-mouth{animation:lia-mouth .32s ease-in-out infinite alternate}
+.lia-voice-dock[data-phase="thinking"] .lia-fridge-light,.lia-voice-dock[data-phase="transcribing"] .lia-fridge-light{animation:lia-think .9s infinite alternate}
+.lia-voice-dock[data-phase="listening"] .lia-fridge{animation:lia-breathe 1.8s ease-in-out infinite}
+.lia-quick-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.lia-quick-actions button{font-size:13px;min-height:44px;padding:8px;white-space:normal}
+.lia-voice-summary{padding:10px 12px;border-radius:14px;background:var(--panel);color:inherit;font-size:13px}
+.lia-note{padding:10px;border-bottom:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+@keyframes lia-mouth{from{transform:scaleY(.5)}to{transform:scaleY(1.7)}}
+@keyframes lia-blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+@keyframes lia-think{from{opacity:.25}to{opacity:1}}
+@keyframes lia-breathe{50%{transform:translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){.lia-fridge,.lia-fridge-eye,.lia-fridge-mouth,.lia-fridge-light{animation:none!important}}
