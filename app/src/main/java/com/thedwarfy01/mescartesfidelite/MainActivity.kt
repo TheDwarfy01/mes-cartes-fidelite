@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
                     when (error) {
                         android.speech.SpeechRecognizer.ERROR_NO_MATCH, android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
                             event("shopping-ai-voice-retry","Je suis toujours là…")
-                        else -> event("shopping-ai-voice-state","Microphone momentanément indisponible. Appuie sur le globe pour reprendre.")
+                        else -> event("shopping-ai-voice-state","Microphone momentanément indisponible. Appuie sur le frigo pour reprendre.")
                     }
                 }
                 override fun onResults(results: Bundle?) {
@@ -184,7 +184,7 @@ class MainActivity : ComponentActivity() {
                 .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"fr-FR")
                 .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true))
-        }.onFailure { runCatching { shoppingRecognizer?.destroy() }; shoppingRecognizer = null; event("shopping-ai-voice-state","Impossible de démarrer le microphone. Appuie sur le globe pour réessayer.") }
+        }.onFailure { runCatching { shoppingRecognizer?.destroy() }; shoppingRecognizer = null; event("shopping-ai-voice-state","Impossible de démarrer le microphone. Appuie sur le frigo pour réessayer.") }
     }
     private var shoppingActivityResumed = false
     private val shoppingUpdateChecking = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -807,7 +807,9 @@ class MainActivity : ComponentActivity() {
             shoppingRecognizer = null
             shoppingSpeech?.stop()
         }
-        @JavascriptInterface fun shoppingSpeak(text: String) = runOnUiThread {
+        @JavascriptInterface fun shoppingSpeak(text: String) = speakShopping(text, 1.0f)
+        @JavascriptInterface fun shoppingSpeakSlow(text: String) = speakShopping(text, 0.8f)
+        private fun speakShopping(text: String, rate: Float) = runOnUiThread {
             if (isDestroyed || !shoppingActivityResumed) return@runOnUiThread
             runCatching { shoppingRecognizer?.cancel(); shoppingRecognizer?.destroy() }
             shoppingRecognizer = null
@@ -826,9 +828,10 @@ class MainActivity : ComponentActivity() {
                         if (epoch == shoppingVoiceEpoch && !isDestroyed) event("shopping-ai-voice-state","Lecture vocale indisponible. Lis la réponse ou appuie sur Parler.")
                     } }
                 })
+                speech.setSpeechRate(rate)
                 val limit = minOf(3500,android.speech.tts.TextToSpeech.getMaxSpeechInputLength())
                 if (speech.speak(text.take(limit),android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,utterance) == android.speech.tts.TextToSpeech.ERROR)
-                    event("shopping-ai-voice-state","Lecture vocale indisponible. Appuie sur le globe pour reprendre.")
+                    event("shopping-ai-voice-state","Lecture vocale indisponible. Appuie sur le frigo pour reprendre.")
             }
             if (shoppingSpeechReady) speak()
             else {
@@ -839,8 +842,8 @@ class MainActivity : ComponentActivity() {
                         val voice = shoppingSpeech?.voices?.filter { it.locale.language == "fr" && !it.isNetworkConnectionRequired }
                             ?.maxByOrNull { it.quality }
                         shoppingSpeechReady = voice != null && shoppingSpeech?.setVoice(voice) == android.speech.tts.TextToSpeech.SUCCESS
-                        if (shoppingSpeechReady) speak() else event("shopping-ai-voice-state","Voix française hors connexion indisponible. Appuie sur le globe pour reprendre.")
-                    } else event("shopping-ai-voice-state","Lecture vocale indisponible. Appuie sur le globe pour reprendre.")
+                        if (shoppingSpeechReady) speak() else event("shopping-ai-voice-state","Voix française hors connexion indisponible. Appuie sur le frigo pour reprendre.")
+                    } else event("shopping-ai-voice-state","Lecture vocale indisponible. Appuie sur le frigo pour reprendre.")
                 } }
             }
         }
