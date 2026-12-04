@@ -562,10 +562,10 @@ function shoppingAiSaveNote(p,text){
   notes.unshift({id:uid(),date:new Date().toISOString(),text:text.slice(0,20000)});
   try{save();return true;}catch{notes.shift();notice("Enregistrement impossible.");return false;}
 }
-function shoppingAiLocalReply(s,text,answer,action=false){
+function shoppingAiLocalReply(s,text,answer,action=false,slow=false){
   s.messages.push({role:"user",text},{role:"assistant",text:answer,action});
   s.draft="";s.status="";shoppingAiPage(true);
-  if(s.voiceMode){shoppingAiSetVoice(s,"speaking","Je te réponds…");Wallet.shoppingSpeak(answer);}
+  if(s.voiceMode){shoppingAiSetVoice(s,"speaking","Je te réponds…");if(slow)Wallet.shoppingSpeakSlow(answer);else Wallet.shoppingSpeak(answer);}
 }
 function shoppingAiLocalAction(p,s,text){
   const q=norm(text).replace(/[’']/g," ").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
@@ -574,7 +574,7 @@ function shoppingAiLocalAction(p,s,text){
     s.showTranscript=true;shoppingAiLocalReply(s,text,last?"Voilà, je t’affiche la réponse.":"Je n’ai pas encore de réponse à afficher.",true);return true;
   }
   if(/^(?:repete|redis)(?: moi)?(?: ca| la reponse| plus lentement)?$/.test(q)&&last){
-    shoppingAiLocalReply(s,text,last,true);return true;
+    shoppingAiLocalReply(s,text,last,true,q.includes("lentement"));return true;
   }
   if(/^(?:note|enregistre|mets)(?: moi)? (?:ca|cela|cette liste(?: la)?|cette reponse|la reponse)(?: dans (?:mes|les) notes| en note)?$/.test(q)&&(/note/.test(q)||q.startsWith("note"))){
     const value=rows.length?rows.map(x=>x.name+" · "+x.qty+" "+x.unit).join("\n"):last;
@@ -589,7 +589,7 @@ function shoppingAiLocalAction(p,s,text){
     let n=0;for(const x of selected)if(favoriteShopping(x.name,x.category,p))n++;
     s.favoriteProposal=[];shoppingAiLocalReply(s,text,n?n+" produit(s) ajouté(s) aux favoris.":"Aucun nouveau favori enregistré.",true);return true;
   }
-  if(/\b(?:fais|faire|faisons|faire ensemble) le point (?:sur|du) (?:le |mon |notre )?frigo\b|^(?:inventaire|etat) (?:du|de mon) frigo$/.test(q)){
+  if(/\b(?:fais|faire|faisons|fasse|faire ensemble) le point (?:sur|du) (?:le |mon |notre )?frigo\b|^(?:inventaire|etat) (?:du|de mon) frigo$/.test(q)){
     s.inventoryAwait=true;shoppingAiLocalReply(s,text,shoppingAiPrefs(p).stock?"Dis-moi ce qui reste actuellement dans ton frigo, pour actualiser l’inventaire.":"D’accord. Dis-moi ce qu’il reste dans ton frigo.",true);return true;
   }
   if(s.inventoryAwait&&/^(?:il (?:me |nous )?reste|j ai|on a|dans (?:le|mon) frigo(?: il y a)?|il y a)\b/.test(q)){
@@ -675,8 +675,8 @@ function shoppingAiPage(follow=false){
   main.append(quick);
   const actions=el("div",undefined,"lia-quick-actions");
   const reveal=button(s.showTranscript?"Masquer le texte":"Afficher la réponse",()=>{s.showTranscript=!s.showTranscript;shoppingAiPage(true);});
-  const listAction=button("Ajouter à ma liste",()=>{if(s.proposal.some(x=>x.selected))shoppingAiSend("Ajoute ces produits à ma liste");else shoppingAiSend("Prépare la liste de courses à partir de ta dernière réponse.");});
-  const favAction=button("Enregistrer en favoris",()=>{if(s.proposal.some(x=>x.selected)||s.favoriteProposal.some(x=>x.selected))shoppingAiSend("Enregistre ces produits en favoris");else shoppingAiSend("Propose les produits de ta dernière réponse à enregistrer en favoris.");});
+  const listAction=button("Ajouter à ma liste",()=>{if(s.proposal.some(x=>x.selected))shoppingAiSend("Ajoute ces produits à ma liste");else {const last=shoppingAiLastAnswer(s);if(last)shoppingAiSend("Prépare une liste de courses à partir de cette réponse : "+last.slice(0,1500));else notice("Demande d’abord des produits ou des menus à Lia.");}});
+  const favAction=button("Enregistrer en favoris",()=>{if(s.proposal.some(x=>x.selected)||s.favoriteProposal.some(x=>x.selected))shoppingAiSend("Enregistre ces produits en favoris");else {const last=shoppingAiLastAnswer(s);if(last)shoppingAiSend("Propose les produits suivants à enregistrer en favoris : "+last.slice(0,1500));else notice("Demande d’abord des produits à Lia.");}});
   const noteAction=button("Mettre dans mes notes",()=>shoppingAiSend("Mets cette réponse dans mes notes"));
   const repeat=button("Répéter",()=>{const last=shoppingAiLastAnswer(s);if(last&&!s.pending){shoppingAiPauseAudio(s);shoppingAiSetVoice(s,"speaking","Je te réponds…");Wallet.shoppingSpeak(last);}});
   for(const b of [listAction,favAction,noteAction,repeat]){b.dataset.requiresShoppingAi="true";b.dataset.basicAssistant="true";}
@@ -685,6 +685,7 @@ function shoppingAiPage(follow=false){
   for(const n of shoppingAiNotes(p)){const row=el("div",undefined,"lia-note");row.append(el("small",new Date(n.date).toLocaleString("fr-FR")),el("p",n.text),button("Supprimer",()=>{const all=shoppingAiNotes(p),i=all.findIndex(x=>x.id===n.id);if(i<0||!confirm("Supprimer cette note ?"))return;const old=all.splice(i,1)[0];try{save();shoppingAiPage();}catch{all.splice(i,0,old);notice("Suppression impossible.");}}));notes.append(row);}
   main.append(notes);
   if(s.voiceMode&&!s.showTranscript&&s.messages.length)main.append(el("p","Conversation en cours · texte disponible à la demande","lia-voice-summary"));
+  if(s.pending&&s.voiceMode&&!s.showTranscript)main.append(button("Arrêter la génération",()=>{shoppingAiPauseAudio(s);Wallet.shoppingAiRelease();}));
   if(!s.voiceMode||s.showTranscript)for(const m of s.messages.slice(-16)){
     const bubble=el("section",undefined,"shopping-ai-message "+(m.role==="user"?"shopping-ai-user":""));
     bubble.append(el("b",m.role==="user"?"Toi":"Lia"),el("p",m.text));
