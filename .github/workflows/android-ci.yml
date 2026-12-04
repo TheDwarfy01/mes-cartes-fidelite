@@ -2,11 +2,13 @@ name: Android CI
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       research_run:
-        description: Identifiant de la recherche terminée et importée
-        required: true
+        description: Identifiant de recherche importée (facultatif)
+        required: false
         type: string
 
 permissions:
@@ -25,24 +27,20 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Require completed research and imported catalogue before release build
+      - name: Verify the previously imported logo catalogue
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           RESEARCH_RUN: ${{ inputs.research_run }}
         run: |
           set -euo pipefail
-          [[ "$RESEARCH_RUN" =~ ^[0-9]+$ ]]
           test -f scripts/logo-research-ready.json
-          jq -e --arg run "$RESEARCH_RUN" '.research_run == $run and .total > 0 and .with_logo >= 0' scripts/logo-research-ready.json
-          # A shallow checkout can print the literal HEAD^ even when rev-parse fails.
-          # Read the authoritative parent from GitHub and require an actual commit SHA.
-          parent=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.parents[0].sha')
-          [[ "$parent" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Parent du commit introuvable."; exit 1; }
-          jq -e --arg parent "$parent" '.research_sha==$parent' scripts/logo-research-ready.json || { echo "::error::Le parent ne correspond pas au commit de recherche."; exit 1; }
-          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq '.sha')
-          [[ "$head" == "$GITHUB_SHA" ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RESEARCH_RUN" | jq -e --arg repo "$GITHUB_REPOSITORY" --arg parent "$parent" '.status=="completed" and .conclusion=="success" and .head_branch=="main" and .head_repository.full_name==$repo and .path==".github/workflows/recherche-logos.yml" and .head_sha==$parent'
+          marker=scripts/logo-research-ready.json
+          jq -e '(.research_run|type=="string") and (.research_run|test("^[0-9]+$")) and (.research_sha|test("^[0-9a-f]{40}$")) and .total>0 and .with_logo>=0 and .with_logo<=.total' "$marker"
+          run=$(jq -r '.research_run' "$marker")
+          source=$(jq -r '.research_sha' "$marker")
+          [[ -z "$RESEARCH_RUN" || "$RESEARCH_RUN" == "$run" ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --arg repo "$GITHUB_REPOSITORY" --arg source "$source" '.status=="completed" and .conclusion=="success" and .head_branch=="main" and .head_repository.full_name==$repo and .path==".github/workflows/recherche-logos.yml" and .head_sha==$source'
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin

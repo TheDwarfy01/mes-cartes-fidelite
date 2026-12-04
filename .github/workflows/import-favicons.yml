@@ -6,7 +6,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '25 4 * * *'
 permissions:
   actions: write
   contents: write
@@ -20,7 +20,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: main
-      - name: Select completed research for current main
+          fetch-depth: 0
+      - name: Select latest successful monthly research
         id: research
         env:
           GH_TOKEN: ${{ github.token }}
@@ -31,11 +32,16 @@ jobs:
             previous=$(jq -r '.research_run' scripts/logo-research-ready.json)
           else previous=""; fi
           runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/recherche-logos.yml/runs?branch=main&per_page=100")
-          # Never import while a more recent research for this exact revision is running.
-          run=$(jq -r --arg head "$head" --arg repo "$GITHUB_REPOSITORY" '[.workflow_runs[]|select(.head_sha==$head and .head_repository.full_name==$repo)]|sort_by(.run_number,.run_attempt)|last|select(.status=="completed" and .conclusion=="success")|.id // empty' <<< "$runs")
-          if [[ -z "$run" || "$run" == "$previous" ]]; then echo "No new completed research for current main."; exit 0; fi
+          # Code updates must not invalidate an otherwise verified monthly research.
+          candidate=$(jq -c --arg repo "$GITHUB_REPOSITORY" '[.workflow_runs[]|select(.head_branch=="main" and .head_repository.full_name==$repo and .status=="completed" and .conclusion=="success")]|sort_by(.run_number,.run_attempt)|last // empty' <<< "$runs")
+          if [[ -z "$candidate" ]]; then echo "No successful research."; exit 0; fi
+          run=$(jq -r '.id' <<< "$candidate")
+          source=$(jq -r '.head_sha' <<< "$candidate")
+          [[ "$run" =~ ^[0-9]+$ && "$source" =~ ^[0-9a-f]{40}$ ]]
+          if [[ -n "$previous" && "$previous" != null && "$run" -le "$previous" ]]; then echo "Research already imported."; exit 0; fi
+          git merge-base --is-ancestor "$source" "$head" || { echo "::notice::Research source is not an ancestor of main."; exit 0; }
           gh run download "$run" -n candidats-logos -D /tmp/icon-candidates
-          jq -e --arg run "$run" --arg sha "$head" '.schema==2 and .research_run==$run and .research_sha==$sha' /tmp/icon-candidates/provenance.json
+          jq -e --arg run "$run" --arg sha "$source" '.schema==2 and .research_run==$run and .research_sha==$sha' /tmp/icon-candidates/provenance.json
           echo "run=$run" >> "$GITHUB_OUTPUT"
       - if: steps.research.outputs.run != ''
         run: python3 -m pip install Pillow==11.3.0 CairoSVG==2.8.2
@@ -90,7 +96,7 @@ jobs:
           set -euo pipefail
           original=$(git rev-parse HEAD)
           current=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq '.sha')
-          [[ "$original" == "$current" ]] || { echo "::notice::Main changed; newer research will handle it."; exit 0; }
+          [[ "$original" == "$current" ]] || { echo "::notice::Main changed; the daily import retry will reuse the completed research."; exit 0; }
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add scripts/favicon-logos.zip scripts/commons-logos.zip scripts/logo-research-ready.json docs/LOGOS-AUTO.md

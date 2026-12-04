@@ -30,11 +30,10 @@ jobs:
           set -euo pipefail
           head=$(gh api "repos/$GH_REPO/commits/main" --jq '.sha')
           runs=$(gh api "repos/$GH_REPO/actions/workflows/android-ci.yml/runs?branch=main&status=success&per_page=100")
-          run=$(jq -r --arg head "$head" --arg repo "$GH_REPO" '[.workflow_runs[] | select(.head_sha == $head and .head_branch == "main" and .status == "completed" and .conclusion == "success" and .head_repository.full_name == $repo and (.event == "workflow_dispatch"))] | sort_by(.run_number,.run_attempt) | last | .id // empty' <<< "$runs")
-          # Verify the exact commit contains the research completion marker.
+          run=$(jq -r --arg head "$head" --arg repo "$GH_REPO" '[.workflow_runs[] | select(.head_sha == $head and .head_branch == "main" and .status == "completed" and .conclusion == "success" and .head_repository.full_name == $repo and (.event == "workflow_dispatch" or .event == "push"))] | sort_by(.run_number,.run_attempt) | last | .id // empty' <<< "$runs")
+          # The validated logo catalogue can be inherited across ordinary code commits.
           if ! gh api "repos/$GH_REPO/contents/scripts/logo-research-ready.json?ref=$head" --jq '.content' | base64 --decode > /tmp/logo-ready.json; then echo "No imported research marker."; exit 0; fi
-          parent=$(gh api "repos/$GH_REPO/commits/$head" --jq '.parents[0].sha')
-          jq -e --arg parent "$parent" '(.research_run|type=="string") and .research_sha==$parent' /tmp/logo-ready.json || exit 0
+          jq -e '(.research_run|type=="string") and (.research_run|test("^[0-9]+$")) and (.research_sha|test("^[0-9a-f]{40}$")) and .total>0 and .with_logo>=0 and .with_logo<=.total' /tmp/logo-ready.json || exit 0
           if [[ -z "$run" ]]; then echo "Aucune compilation réussie pour le commit actuel : nouvelle vérification automatique prévue."; exit 0; fi
           if gh release view "android-$run" >/dev/null 2>&1; then echo "Version déjà publiée."; exit 0; fi
           echo "run_id=$run" >> "$GITHUB_OUTPUT"
@@ -62,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           run_info=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")
-          jq -e --arg repo "$GH_REPO" '.status == "completed" and .conclusion == "success" and .head_branch == "main" and .head_repository.full_name == $repo and (.event == "workflow_dispatch")' <<< "$run_info" >/dev/null
+          jq -e --arg repo "$GH_REPO" '.status == "completed" and .conclusion == "success" and .head_branch == "main" and .head_repository.full_name == $repo and (.event == "workflow_dispatch" or .event == "push")' <<< "$run_info" >/dev/null
           sha=$(jq -r '.head_sha' <<< "$run_info")
           head=$(gh api "repos/$GH_REPO/commits/main" --jq '.sha')
           [[ "$head" == "$sha" ]] || exit 0
