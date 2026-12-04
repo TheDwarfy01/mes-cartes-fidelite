@@ -24,7 +24,7 @@ html[data-theme="light"] {
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  html:not([data-theme]) {
+  html:not([data-theme="light"]) {
     --bg: #000000;
   --hero: #181818;
     --panel: #171717;
@@ -429,27 +429,3 @@ body[data-screen="settings"] header .settings-support-button{flex:0 0 42px;width
 .settings-backup-section + .settings-backup-section{border-top:1px solid var(--settings-border)}
 .settings-backup-section h3{margin:0;font-size:15px}
 @media(max-width:350px){body[data-screen="settings"] header{gap:5px;padding-inline:8px}body[data-screen="settings"] header .brand-mark{width:30px;height:30px}body[data-screen="settings"] header .settings-support-button{flex-basis:40px;width:40px}}
-
-/* Complete, explicit themes. Keep the brand artwork and barcode backgrounds legible. */
-:root{--text:var(--ink);--brand-surface:#372268;--brand-start:#25134d;--brand-end:#8553c7;--brand-border:#aa91ff66;--brand-text:#fff;--brand-secondary:#e6dfff;--add-start:#6650cc;--add-end:#7656d4;--nav-active:#6951cf;--nav-tint:#7960d51a}
-html[data-theme="blue"]{color-scheme:dark;--bg:#0e2038;--hero:#172d4a;--panel:#172c46;--ink:#f2f7ff;--line:#395472;--accent:#8bd8ff;--action:#7dd8ed;--brand-surface:#17395a;--brand-start:#122b49;--brand-end:#285b8b;--brand-border:#507fa8;--brand-secondary:#e1efff;--add-start:#245881;--add-end:#386e9b;--nav-active:#9bdcff;--nav-tint:#74c9ff22}
-html[data-theme="light"]{color-scheme:light;--bg:#fff;--hero:#f4f4f6;--panel:#f8f8fa;--ink:#191a20;--line:#dedee4;--accent:#175c59;--brand-surface:#f4f4f6;--brand-start:#fafafa;--brand-end:#eeeeF3;--brand-border:#dedee4;--brand-text:#20212a;--brand-secondary:#4a4b55;--add-start:#6650cc;--add-end:#7656d4}
-html[data-theme="dark"]{color-scheme:dark;--bg:#000;--hero:#121212;--panel:#151515;--ink:#f5f5f5;--line:#343434;--accent:#74e6d6;--brand-surface:#121212;--brand-start:#101010;--brand-end:#1a1a1a;--brand-border:#363636;--brand-secondary:#d2d2d2;--add-start:#292929;--add-end:#343434;--nav-active:#b5a2ff;--nav-tint:#b5a2ff19}
-html[data-theme="dark"] body[data-screen="setup"],html[data-theme="dark"] body[data-screen="home"],html[data-theme="light"] body[data-screen="setup"],html[data-theme="light"] body[data-screen="home"]{background-image:none}
-html[data-theme="blue"] body[data-screen="setup"],html[data-theme="blue"] body[data-screen="home"]{background-image:radial-gradient(ellipse at 100% 0%,#386e9b35,transparent 58%)}
-.welcome-hero,.hero{background-color:var(--brand-surface);background-image:url("wallet-art.svg"),linear-gradient(135deg,var(--brand-start),var(--brand-end));border-color:var(--brand-border);color:var(--brand-text)}
-.welcome-hero p,.wallet-counter small,.wallet-counter span{color:var(--brand-secondary)}
-.welcome-hero small,.hero small{color:var(--brand-secondary)}
-.wallet-add.fab{background:linear-gradient(120deg,var(--add-start),var(--add-end));color:#fff}
-html[data-theme="dark"] .wallet-add.fab{border:1px solid var(--line);box-shadow:none}
-.wallet-nav-item[aria-current="page"]{color:var(--nav-active);background:var(--nav-tint)}
-html[data-theme="dark"] body[data-screen="settings"]{--settings-surface:#141414;--settings-input:#1e1e1e;--settings-border:#373737;--settings-purple:#c4adff;--settings-tint:#26212e;--settings-muted:#c4c4c4}
-html[data-theme="blue"] body[data-screen="settings"]{--settings-surface:#172c46;--settings-input:#203955;--settings-border:#395472;--settings-purple:#a6ddff;--settings-tint:#264564;--settings-muted:#c4d5e8}
-html[data-theme="light"] body[data-screen="settings"]{--settings-surface:#fff;--settings-input:#f6f6f8;--settings-border:#dedee4;--settings-muted:#5b5c66}
-html[data-theme="dark"] .shopping-ai-intro{background:#151515}
-html[data-theme="light"] .shopping-ai-intro{background:#f6f6f8}
-html[data-theme="blue"] .shopping-ai-intro{background:#203955}
-html[data-theme="dark"] .setup-panel,html[data-theme="dark"] .dashboard-tile,html[data-theme="dark"] .hero,html[data-theme="dark"] .welcome-hero{box-shadow:none}
-html[data-theme="dark"] #notice:not(:empty){background:#242424;color:#fff}
-html[data-theme="light"] #notice:not(:empty){background:#242424;color:#fff}
-html[data-theme="blue"] #notice:not(:empty){background:#244466;color:#fff}
