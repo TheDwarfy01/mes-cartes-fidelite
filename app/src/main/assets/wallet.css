@@ -483,3 +483,34 @@ body[data-screen="settings"] header .settings-support-button{flex:0 0 42px;width
 @keyframes lia-think{from{opacity:.25}to{opacity:1}}
 @keyframes lia-breathe{50%{transform:translateY(-2px)}}
 @media(prefers-reduced-motion:reduce){.lia-fridge,.lia-fridge-eye,.lia-fridge-mouth,.lia-fridge-light{animation:none!important}}
+
+
+/* Conversation-first Lia: one compact dock, a chat area, and a keyboard on demand. */
+.lia-voice-dock{grid-template-columns:74px minmax(0,1fr) 42px;gap:10px;padding:10px;margin-bottom:8px}
+.lia-voice-dock .lia-orb{width:72px;height:76px}
+.lia-dock-tools{display:grid;gap:6px;justify-items:center}
+.lia-keyboard,.lia-voice-end{display:grid;place-items:center;width:40px;min-height:40px;padding:0;border:1px solid var(--line);border-radius:14px;background:transparent}
+.lia-keyboard[aria-pressed="true"]{color:#a990ed;border-color:#a990ed}
+.lia-keyboard svg,.lia-voice-end svg{width:21px;height:21px}
+.lia-voice-end[hidden]{display:none}
+.lia-welcome{margin:clamp(20px,8vh,64px) 2px 20px;text-align:center;padding:20px 10px}
+.lia-welcome small{color:#a990ed;font-weight:650;font-size:13px}
+.lia-welcome h1{font-size:clamp(24px,6vw,32px);line-height:1.15;letter-spacing:-.03em;margin:12px 0}
+.lia-welcome p{line-height:1.6;opacity:.8;margin:0 auto 20px;max-width:300px}
+.lia-chips{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+.lia-chips button{border:1px solid var(--line);border-radius:999px;min-height:40px;padding:8px 14px;font-size:13px;background:var(--panel)}
+.lia-conversation-prompt{border:1px solid var(--line);border-radius:18px;padding:12px;margin:10px 0}
+.lia-conversation-prompt p{margin:0 0 10px;line-height:1.45}
+.lia-more{margin:10px 0;font-size:13px;opacity:.9}
+.lia-more summary{cursor:pointer;padding:9px 0}
+.lia-voice-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}
+.lia-voice-summary p{margin:0}
+.lia-text-link{min-height:36px;font-size:12px;border:0;background:transparent;color:inherit;text-decoration:underline;padding:4px}
+.lia-composer{flex:none;display:flex;align-items:center;gap:8px;padding:8px 16px 12px}
+body[data-screen="shopping-ai"] .lia-composer textarea{flex:1;min-width:0;min-height:46px;max-height:120px;resize:none;border-radius:22px;background:var(--panel);padding:12px 15px;border-color:var(--line)}
+.lia-composer .lia-send{width:46px;height:46px;min-height:46px;flex:none;border-radius:50%;display:grid;place-items:center;padding:0}
+body[data-screen="shopping-ai"] .shopping-ai-message{border-color:var(--line);background:var(--panel);padding:12px 15px;max-width:94%;margin:8px 0}
+body[data-screen="shopping-ai"] .shopping-ai-user{margin-left:auto;background:#8162cc22;border-color:#8162cc55}
+body[data-screen="shopping-ai"] .shopping-ai-message p{margin:8px 0;font-size:15px}
+body[data-screen="shopping-ai"] .shopping-ai-message button{min-height:34px;padding:6px 10px;font-size:12px}
+body[data-screen="shopping-ai"] .shopping-ai-household input[type="checkbox"]{width:20px;height:20px;margin:8px 0}
