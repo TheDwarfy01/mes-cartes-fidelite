@@ -226,7 +226,13 @@ class WalletDeviceTest {
                 assertEquals(light,assistant.parseRevision(light.json()))
                 assertEquals("E4B",assistant.initialRevision().variant)
             }
-            assertEquals("true",js(scenario,"(()=>{shoppingAiPage();return !document.querySelector('[data-basic-assistant]').disabled&&shoppingAiQuickReply('bonjour').length>0;})()"))
+            // The redesigned assistant starts with the fridge and a keyboard toggle, not the old permanent composer.
+            assertEquals("true",js(scenario,"(()=>{shoppingAiPage();const orb=document.querySelector('.lia-orb'),key=document.querySelector('.lia-keyboard');return !!orb&&!orb.disabled&&!!key&&!key.disabled&&!document.querySelector('#lia-composer')&&!document.querySelector('.shopping-ai-household')&&shoppingAiQuickReply('bonjour').length>0;})()"))
+            assertEquals("true",js(scenario,"(()=>{document.querySelector('.lia-keyboard').click();const input=document.querySelector('#lia-message-input'),send=document.querySelector('.lia-send');return shoppingAiSession().textMode&&!!input&&!!send&&!send.disabled;})()"))
+            assertEquals("true",js(scenario,"(()=>{document.querySelector('#lia-message-input').value='bonjour';document.querySelector('.lia-send').click();const s=shoppingAiSession();return s.messages.length===2&&!s.pending&&s.messages[1].role==='assistant'&&!!document.querySelector('.shopping-ai-message');})()"))
+            assertEquals("true",js(scenario,"(()=>{document.querySelector('.lia-keyboard').click();return !shoppingAiSession().textMode&&!document.querySelector('#lia-composer')&&!document.querySelector('.lia-orb').disabled;})()"))
+            assertEquals("true",js(scenario,"(()=>{document.querySelector('#settings').click();const panel=document.querySelector('.shopping-ai-household');return shoppingAiSession().settingsOpen&&!!panel&&panel.open&&!!document.querySelector('#shopping-model-button');})()"))
+            assertEquals("true",js(scenario,"(()=>{window.goBack();return screen==='shopping-ai'&&!shoppingAiSession().settingsOpen&&!document.querySelector('.shopping-ai-household');})()"))
         }
     }
     @Test fun shoppingAssistantAnswersSimpleGreetingWithoutLoadingModel() {
