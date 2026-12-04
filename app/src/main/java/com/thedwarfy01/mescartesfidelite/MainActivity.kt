@@ -606,6 +606,8 @@ class MainActivity : ComponentActivity() {
                     conn.connectTimeout = 8000
                     conn.readTimeout = 8000
                     conn.instanceFollowRedirects = false
+                    conn.useCaches = false
+                    conn.setRequestProperty("Cache-Control", "no-cache")
                     conn.setRequestProperty("Accept", "application/vnd.github+json")
                     conn.setRequestProperty("User-Agent", "MesCartesFidelite/" + installedName)
                     check(conn.responseCode == 200)
@@ -613,7 +615,7 @@ class MainActivity : ComponentActivity() {
                     val release = JSONObject(payload)
                     check(!release.optBoolean("draft") && !release.optBoolean("prerelease"))
                     val assets = release.getJSONArray("assets")
-                    check((0 until assets.length()).any { assets.getJSONObject(it).optString("name") in setOf("Mes-Cartes-Fidelite.apk","Cartes-Fidelite-Famille-test.apk") })
+                    check((0 until assets.length()).any { val asset = assets.getJSONObject(it); asset.optLong("size") > 0 && asset.optString("name") in setOf("Mes-Cartes-Fidelite.apk","Cartes-Fidelite-Famille-test.apk") })
                     val tag = release.optString("tag_name")
                     val published = if (tag == "test-46277571390") 2L else
                         Regex("versionCode:([0-9]+)").find(release.optString("body"))?.groupValues?.get(1)?.toLongOrNull()
