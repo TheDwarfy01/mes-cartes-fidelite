@@ -845,11 +845,32 @@ function shoppingAiLocalReply(s,text,answer,action=false,slow=false){
   if(s.voiceMode){shoppingAiSetVoice(s,"speaking","Je te réponds…");if(slow)Wallet.shoppingSpeakSlow(answer);else Wallet.shoppingSpeak(answer);}
 }
 // Route the latest explicit request before using conversation history.
-function liaText(text){return norm(String(text||"")).replace(/[’']/g," ").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();}
+function liaText(text){return norm(String(text||"")).replace(/œ/g,"oe").replace(/æ/g,"ae").replace(/[’']/g," ").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();}
+// Track an explicit inventory-to-shopping handoff separately from model output.
+function liaStockOffer(text){
+  const q=liaText(text);
+  return /\b(?:donner|donne|dire|dis|indiquer|lister|enumerer)\b.{0,90}\b(?:ce qui (?:me )?reste|ce qu il (?:me )?reste|ce que j ai|ingredients|contenu|stock|inventaire)\b/.test(q)
+    && /\b(?:frigo|stock|ingredients|inventaire)\b/.test(q)
+    && !/\b(?:j ai|il me reste|il reste)\s+(?:des|du|de la|un|une|\d+)\b/.test(q);
+}
+function liaStockStatement(text){
+  const q=liaText(text);
+  return /^(?:j ai|il (?:me |nous )?reste|on a|il y a|dans (?:le|mon|notre) frigo (?:j ai|il y a))\s+/.test(q)
+    && !/\b(?:veux|voudrais|besoin|acheter|prepare|fais|courses|recettes?|menus?)\b/.test(q);
+}
+function liaFinishInventory(text){
+  return /^(?:non )?(?:c est tout|j ai fini|on a fini|termine|rien d autre|plus rien)(?: |$)/.test(liaText(text));
+}
+function liaRefill(text){
+  return /\b(?:remplir|remplis|remplisses|reapprovisionner|reapprovisionne|reapprovisionnes|faire le plein)(?: moi| a nouveau)? (?:le|mon|notre) frigo\b/.test(liaText(text));
+}
+function liaHouseholdScope(text){
+  return /\b(?:hygiene|entretien|menage|maison|sols?|papier toilette|lessive|dph|liste (?:de courses )?(?:standard|complete|generale))\b/.test(liaText(text));
+}
 function liaIntent(text){
   const q=liaText(text);
   if(/^(?:tu ne m ecoutes pas|tu m ecoutes pas|tu n ecoutes pas|tu ne comprends pas|tu comprends pas|ce n est pas ce que je demande|c est pas ce que je demande|tu te repetes|arrete de te repeter)$/.test(q))return "repair";
-  const shopping=/\b(?:liste (?:de |des )?(?:courses|achats)|(?:mes|les|des) courses|faire (?:des|les) courses|quoi acheter|que dois je acheter|quoi prendre|produits a acheter|remplir (?:le|mon|notre) frigo|remplis (?:le|mon|notre) frigo)\b/.test(q);
+  const shopping=liaRefill(text)||/\b(?:liste (?:de |des )?(?:courses|achats)|(?:mes|les|des) courses|faire (?:des|les) courses|quoi acheter|que dois je acheter|quoi prendre|produits a acheter)\b/.test(q);
   const recipe=/\b(?:recettes?|menus?|cuisiner|cuisine|repas)\b/.test(q);
   const noRecipe=/\b(?:pas (?:de |des )?(?:recettes?|menus?|repas)|sans (?:recettes?|menus?|repas)|pas (?:envie|besoin) de cuisiner)\b/.test(q);
   const noShopping=/\b(?:pas (?:de |des )?(?:courses|liste de courses)|sans (?:courses|liste de courses))\b/.test(q);
@@ -867,14 +888,15 @@ function liaSimpleGroceries(text,cfg){
   const clean=q.replace(/^(?:(?:coucou|salut|bonjour|alors|non|oui|en fait|s il te plait|stp|je veux|je voudrais|j aimerais|peux tu|pourrais tu|tu peux|juste|seulement|simplement|me|fais moi|fais|prepare moi|prepare|donne moi|donne|propose moi|propose|creer|faire|preparer|avoir|une|ma|mes|la|les) )+/,"").replace(/ (?:s il te plait|stp|merci|sans recettes?|sans menus?|pas de recettes?|pas de menus?)$/,"");
   return /^(?:(?:liste (?:de |des )?courses|courses)(?: (?:pour )?(?:remplir|reapprovisionner|remplir a nouveau) (?:le|mon|notre) frigo)?|(?:remplir|reapprovisionner) (?:le|mon|notre) frigo)$/.test(clean);
 }
-function liaGroceryProposal(cfg,current=[]){
+function liaGroceryProposal(cfg,current=[],wholeHome=false){
   const people=Math.max(1,Math.min(30,Number(cfg.people)||4)),days=Math.max(1,Math.min(14,Number(cfg.days)||7));
   const scale=Math.max(.5,Math.min(5,people*days/28));
   // Suggestions only, not a claim that the stock is empty or that every item is needed.
   const base=[
     ["Lait",2,"L","Produits laitiers"],["Yaourts nature",8,"","Produits laitiers"],["Œufs",6,"","Produits laitiers"],["Fromage",.25,"kg","Produits laitiers"],["Beurre",.25,"kg","Produits laitiers"],
     ["Carottes",1,"kg","Fruits et légumes"],["Tomates",.5,"kg","Fruits et légumes"],["Concombre",1,"","Fruits et légumes"],["Salade verte",1,"","Fruits et légumes"],["Pommes",1,"kg","Fruits et légumes"],["Bananes",1,"kg","Fruits et légumes"],
-    ["Poulet",.8,"kg","Viandes"],["Poisson",.5,"kg","Poissons"],["Jambon",1,"paquet","Charcuterie"]
+    ["Poulet",.8,"kg","Viandes"],["Poisson",.5,"kg","Poissons"],["Jambon",1,"paquet","Charcuterie"],
+    ...(wholeHome?[["Pain",1,"","Boulangerie"],["Pâtes",.5,"kg","Épicerie"],["Riz",.5,"kg","Épicerie"],["Farine",1,"kg","Épicerie"],["Huile",1,"bouteille","Épicerie"],["Lentilles",1,"paquet","Épicerie"],["Conserves de tomates",2,"boîte","Épicerie"],["Café",1,"paquet","Épicerie"],["Papier toilette",1,"paquet","Hygiène"],["Savon",1,"","Hygiène"],["Dentifrice",1,"","Hygiène"],["Shampoing",1,"bouteille","Hygiène"],["Gel douche",1,"bouteille","Hygiène"],["Lessive",1,"","Entretien"],["Liquide vaisselle",1,"bouteille","Entretien"],["Nettoyant pour sols",1,"bouteille","Entretien"],["Éponges",1,"paquet","Entretien"],["Sacs-poubelle",1,"paquet","Entretien"]]:[])
   ];
   const existing=new Set(current.filter(x=>!x.done).map(x=>liaText(x.name)));
   const stock=liaText(cfg.stock).replace(/\boeufs?\b/g,"oeuf");
@@ -887,11 +909,15 @@ function liaGroceryProposal(cfg,current=[]){
 }
 function liaFastShopping(p,s,text){
   const cfg=shoppingAiPrefs(p);
-  if(!liaSimpleGroceries(text,cfg))return false;
-  s.inventoryAwait=false;s.favoriteProposal=[];s.webQuery="";
-  s.proposal=liaGroceryProposal(cfg,shoppingList(p));
+  const q=liaText(text),wholeHome=liaHouseholdScope(text);
+  // Do not bypass the model for restrictions, named custom products or quantities.
+  const constrained=/\b(?:sans|sauf|allerg\w*|intoler\w*|vegetar\w*|vegan|halal|casher|budget|euros?|moins de|regime|diabet\w*|uniquement|\d+)\b/.test(q);
+  const generic=liaRefill(text)||wholeHome||liaFinishInventory(text);
+  if(!liaSimpleGroceries(text,cfg)&&(!generic||constrained||String(cfg.preferences||"").trim()||/\b(?:recettes?|menus?|repas)\b/.test(q)))return false;
+  s.inventoryAwait=false;s.inventoryGoal="";s.favoriteProposal=[];s.webQuery="";
+  s.proposal=liaGroceryProposal(cfg,shoppingList(p),wholeHome);
   s.intent="shopping";
-  const answer=s.proposal.length?"Voici une liste de base pour remplir ton frigo, avec des quantités indicatives. Sélectionne ce qui te manque, puis je l’ajouterai à tes courses.":"Les produits de base sont déjà dans ta liste ou ton inventaire. Dis-moi si tu veux d’autres suggestions.";
+  const answer=s.proposal.length?(wholeHome?"Voici une liste standard pour le frigo, l’épicerie, l’hygiène et l’entretien.":"Voici une liste de base pour remplir ton frigo.")+" J’ai tenu compte du stock déclaré. Vérifie les quantités et sélectionne les produits à ajouter.":"Les produits de base sont déjà dans ta liste ou ton inventaire. Dis-moi si tu veux d’autres suggestions.";
   shoppingAiLocalReply(s,text,answer,true);return true;
 }
 function shoppingAiLocalAction(p,s,text){
@@ -931,7 +957,7 @@ function shoppingAiLocalAction(p,s,text){
   }
   if(s.inventoryAwait&&(/^(?:il (?:me |nous )?reste|j ai|on a|dans (?:le|mon) frigo(?: il y a)?|il y a|ajoute|aussi|et)\b/.test(q)||(/\d|\b(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|des|du|de la)\b/.test(q)&&!/\?|\b(?:recette|menus?|pourquoi|comment|veux|voudrais|cherche|propose|courses)\b/.test(q))||text.includes(",")&&!/\?/.test(text)||shoppingCatalog.some(x=>shoppingKey(x.name)===shoppingKey(text)))){
     const previous=cfg.stock;const next=(s.inventoryAwait==="append"?[previous,text].filter(Boolean).join("\n"):text);if(next.length>5000){shoppingAiLocalReply(s,text,"L’inventaire est plein. Tu peux le raccourcir dans les réglages.",true);return true;}cfg.stock=next;
-    try{save();s.inventoryAwait="append";shoppingAiLocalReply(s,text,"C’est noté. Tu veux compléter l’inventaire ou voir ce qu’il manque ?",true);}catch{cfg.stock=previous;shoppingAiLocalReply(s,text,"Je n’ai pas pu enregistrer l’inventaire.",true);}return true;
+    try{save();s.inventoryAwait="append";shoppingAiLocalReply(s,text,s.inventoryGoal==="shopping"?"C’est noté. Dis-moi si tu as autre chose, ou dis « c’est tout » pour préparer les courses.":"C’est noté. Tu peux compléter ou me dire que c’est tout.",true);}catch{cfg.stock=previous;shoppingAiLocalReply(s,text,"Je n’ai pas pu enregistrer l’inventaire.",true);}return true;
   }
   if(s.inventoryAwait&&/\b(?:recettes?|menus?|courses|manquants?|manque)\b/.test(q))s.inventoryAwait=false;
   return false;
@@ -941,7 +967,26 @@ function shoppingAiSend(text,approvedWebQuery=""){
   text=String(text||"").trim().slice(0,2000);
   if(!text||s.pending||shoppingAiRequest)return;
   shoppingAiPauseAudio(s);
-  const intent=approvedWebQuery?"":liaIntent(text);
+  let intent=approvedWebQuery?"":liaIntent(text);
+  if(!approvedWebQuery){
+    const q=liaText(text);
+    if(liaStockOffer(text)){
+      s.inventoryAwait="replace";s.inventoryGoal=intent==="shopping"||/\b(?:courses|achats)\b/.test(q)?"shopping":"";
+      shoppingAiLocalReply(s,text,"Dis-moi ce qu’il reste dans ton frigo. Je le retiens pour la suite.",true);return;
+    }
+    const last=s.messages.slice().reverse().find(m=>m.role==="assistant");
+    const askedStock=last&&/\b(?:ingredients|frigo|stock|inventaire)\b/.test(liaText(last.text))&&/\?/.test(last.text);
+    if(liaStockStatement(text)&&(s.inventoryAwait||askedStock)){
+      if(!s.inventoryAwait)s.inventoryAwait="replace";
+      if(!s.inventoryGoal&&s.intent==="shopping")s.inventoryGoal="shopping";
+      if(shoppingAiLocalAction(p,s,text))return;
+    }
+    if(liaFinishInventory(text)&&(s.inventoryAwait||s.inventoryGoal==="shopping")){
+      const goal=s.inventoryGoal;s.inventoryAwait=false;s.inventoryGoal="";
+      if(goal==="shopping"||intent==="shopping")intent="shopping";
+    }
+    if(!intent&&liaHouseholdScope(text)&&s.intent==="shopping")intent="shopping";
+  }
   if(!approvedWebQuery&&intent==="repair"){
     s.inventoryAwait=false;s.webQuery="";
     const last=s.messages.slice().reverse().find(m=>m.role==="user"&&liaIntent(m.text)!=="repair");
@@ -975,13 +1020,13 @@ function shoppingAiSend(text,approvedWebQuery=""){
   const favoriteContext=/\b(favoris?|preferes?)\b/.test(scope)||habits;
   const freshObjective=!!intent&&!approvedWebQuery;
   const payload={request:text,intent:intent||"conversation",voiceMode:s.voiceMode,approvedWebQuery:String(approvedWebQuery).trim().slice(0,120),people:cfg.people,days:cfg.days,preferences:cfg.preferences,
-    stock:food?cfg.stock:"",
+    stock:(food||intent==="shopping")?cfg.stock:"",
     list:shopping?items(shoppingList(p).filter(x=>!x.done).slice(0,35)):[],
     favorites:favoriteContext?shoppingFavorites(p).slice(0,15):[],
     history:habits?shoppingHistory(p).slice(0,2).map(e=>({date:e.date,items:items(e.items.slice(0,15))})):[],
-    conversation:freshObjective?[]:s.messages.slice(food||followup?-4:-2).map(x=>({role:x.role,text:x.text.slice(0,350)}))};
+    conversation:(intent==="shopping"?s.messages.filter(x=>x.role==="user").slice(-6):freshObjective?[]:s.messages.slice(food||followup?-6:-4)).map(x=>({role:x.role,text:x.text.slice(0,350)}))};
   // Keep food preferences (including allergies) and the request intact. Drop optional context first.
-  const budget=s.voiceMode?(food?2700:1600):(food?3500:2300);
+  const budget=s.voiceMode?(food?3500:2000):(food?4000:2500);
   let compact=(shopping&&shoppingList(p).filter(x=>!x.done).length>35)||(habits&&shoppingHistory(p).length>2);
   while(JSON.stringify(payload).length>budget&&payload.history.length){payload.history.pop();compact=true;}
   while(JSON.stringify(payload).length>budget&&payload.favorites.length){payload.favorites.pop();compact=true;}
