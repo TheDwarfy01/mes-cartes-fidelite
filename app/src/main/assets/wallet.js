@@ -59,7 +59,9 @@ const priorityBrandIds={
 const regionalBrandIds={metro:["Q13610282","Q169167"],cora:["Q686643"]};
 const aliases={leclerc:["eleclerc"],decathlonfrance:["decathlon"],memphiscoffee:["memphis","memphisamericanrestaurant","memphisrestaurant"],memphisrestaurant:["memphiscoffee","memphis","memphisamericanrestaurant"],memphisamericanrestaurant:["memphiscoffee","memphis","memphisrestaurant"]};
 function knownIds(key,country){
-  return priorityBrandIds[key] || (["FR","BE","LU","DE"].includes(country)?regionalBrandIds[key]:undefined) || [];
+  const global=Object.hasOwn(priorityBrandIds,key)?priorityBrandIds[key]:undefined;
+  const regional=Object.hasOwn(regionalBrandIds,key)&&["FR","BE","LU","DE"].includes(country)?regionalBrandIds[key]:undefined;
+  return global||regional||[];
 }
 function matchBrand(card, ids, names, country="all") {
   const existing=ids.get(card.brand);
@@ -72,7 +74,15 @@ function matchBrand(card, ids, names, country="all") {
     const regional=country==="all"?[]:preferred.filter(b=>brandInCountry(b,country));
     return (regional.find(b=>b.logo)||regional[0]||preferred.find(b=>b.logo)||preferred[0]);
   }
-  const candidates=exact.length?exact:[...new Set((aliases[key]||[]).flatMap(k=>names.get(k)||[]))];
+  const aliasKeys=Object.hasOwn(aliases,key)?aliases[key]:[];
+  const aliasCandidates=[...new Set(aliasKeys.flatMap(k=>names.get(k)||[]))];
+  const candidates=exact.length?exact:aliasCandidates;
+  if(["memphiscoffee","memphisrestaurant","memphisamericanrestaurant"].includes(key)){
+    const official=[...new Set([...exact,...aliasCandidates])].filter(b=>{
+      try{return ["memphis-restaurant.com","memphis-coffee.com"].includes(new URL(b.website).hostname.replace(/^www\./,""));}catch{return false;}
+    });
+    if(official.length===1)return official[0];
+  }
   if(candidates.length===1)return candidates[0];
   if(country!=="all"){
     const regional=candidates.filter(b=>brandInCountry(b,country));
@@ -101,8 +111,8 @@ function cardVisual(card,p=profile()){
   if(!b){
     const preferred=allowed.find(id=>reviewedLogoIds[id]);
     if(preferred)logoId=reviewedLogoIds[preferred];
-    if(key==="corapro"&&["FR","BE","LU"].includes(visualCountry))logoId="Q686643";
   }
+  if(key==="corapro"&&["FR","BE","LU"].includes(visualCountry)&&(!b||brandKey(b.name)==="corapro"||b.id==="Q686643"))logoId="Q686643";
   if(logoId)return {...(b||card),name:card.name,logo:"reviewed-"+logoId+".webp"};
   if(!b){
     const candidates=brandNames.get(key)||[];
