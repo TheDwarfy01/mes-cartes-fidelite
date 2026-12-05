@@ -35,6 +35,21 @@ class WalletDeviceTest {
         }
         error("Portefeuille non chargé")
     }
+    @Test fun importedUnknownCardCanSelectBrandOrStayCustom() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            val previous=js(scenario,"profile().id")
+            try {
+                assertEquals("true",js(scenario,"(()=>{walletEvent('imported',JSON.stringify({version:1,name:'Test matching Android',cards:[{name:'Carrefor',brand:'',value:'001234567',format:'CODE_128',note:'À conserver',fav:true},{name:'Carte privée ZXYZQ',brand:'',value:'0001234',format:'CODE_128',note:'Personnel',fav:false}]}));return screen==='brand-review'&&profile().cards.length===2;})()"))
+                assertEquals("true",js(scenario,"(()=>{const choice=[...document.querySelectorAll('.brand-review-choice')].find(b=>b.querySelector('b')?.textContent==='Carrefour');if(!choice)return false;choice.click();return true;})()"))
+                assertEquals("true",js(scenario,"(()=>{const c=profile().cards.find(x=>x.name==='Carrefor');return !!c.brand&&byId.get(c.brand).name==='Carrefour'&&c.value==='001234567'&&c.note==='À conserver'&&c.fav;})()"))
+                assertEquals("true",js(scenario,"(()=>{const choice=[...document.querySelectorAll('button')].find(b=>b.textContent==='Conserver comme carte personnalisée');if(!choice)return false;choice.click();const c=profile().cards.find(x=>x.name==='Carte privée ZXYZQ');return screen==='home'&&c.brandCustom===true&&c.brand===''&&c.value==='0001234';})()"))
+                assertEquals("true",js(scenario,"decodeProfile(JSON.parse(backupData(profile()))).cards.some(c=>c.name==='Carte privée ZXYZQ'&&c.brandCustom===true)"))
+            } finally {
+                js(scenario,"(()=>{const old=JSON.parse(JSON.stringify("+previous+"));state.profiles=state.profiles.filter(p=>p.name!=='Test matching Android'||p.id===old);state.active=old;save();openWallet('dashboard');})()")
+            }
+        }
+    }
     @Test fun countryFilterUsesProfileAndCatalogueScopes() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
@@ -201,8 +216,14 @@ class WalletDeviceTest {
                 Thread.sleep(100)
             }
             assertTrue("Le saut vers Z doit afficher son en-tête et conserver la virtualisation",reachedZ)
-            assertEquals("La recherche doit afficher les enseignes correspondantes et désactiver les lettres absentes","true",js(scenario,"(()=>{const search=document.querySelector('.brand-picker-controls input');search.value='8 à Huit';search.dispatchEvent(new Event('input'));const hits=brands.filter(b=>b.key.includes(norm(search.value)));return hits.length>0&&document.querySelector('.brand-picker-count').textContent===hits.length.toLocaleString('fr-FR')+' enseignes'&&document.querySelector('[data-letter=Z]').disabled&&Array.from(document.querySelectorAll('.brand-picker-slot [data-brand-id]')).some(b=>b.textContent.includes('8 à Huit'));})()"))
-            assertEquals("true",js(scenario,"(()=>{document.querySelector('.brand-picker-custom').click();return screen==='edit'&&draft.brand===''&&draft.name==='';})()"))
+            js(scenario,"(()=>{const search=document.querySelector('.brand-picker-controls input');search.value='8 à Huit';search.dispatchEvent(new Event('input'));})()")
+            var searchReady=false
+            for(i in 1..50){
+                if(js(scenario,"(()=>{const hits=pickerBrandMatches('8 à Huit',document.querySelector('#picker-country').value);return hits.length>0&&document.querySelector('.brand-picker-count').textContent===hits.length.toLocaleString('fr-FR')+' enseignes'&&document.querySelector('[data-letter=Z]').disabled===!hits.some(b=>pickerLetter(b.name)==='Z')&&Array.from(document.querySelectorAll('.brand-picker-slot [data-brand-id]')).some(b=>b.textContent.includes('8 à Huit'));})()")=="true"){searchReady=true;break}
+                Thread.sleep(100)
+            }
+            assertTrue("La recherche normalisée doit afficher les enseignes correspondantes après le délai de saisie",searchReady)
+            assertEquals("true",js(scenario,"(()=>{document.querySelector('.brand-picker-custom').click();return screen==='edit'&&draft.brand===''&&draft.name==='8 à Huit';})()"))
         }
     }
     @Test fun shoppingListAddsQuantitiesAndPersists() {
@@ -265,6 +286,9 @@ class WalletDeviceTest {
             waitHome(scenario)
             js(scenario,"document.querySelector('#gift-tab').click();edit({kind:'voucher',brand:'',name:'Bon 30%',value:'',format:'CODE_128',note:'',fav:false,unit:'percent',amount:3000,validFrom:'2029-01-01',expiry:'2030-12-31',used:false});document.querySelector('.primary').click()")
             assertEquals("true",js(scenario,"profile().cards.some(c=>c.kind==='voucher'&&c.unit==='percent'&&c.amount===3000&&c.validFrom==='2029-01-01'&&c.expiry==='2030-12-31')"))
+            assertEquals("true",js(scenario,"screen==='brand-review'"))
+            js(scenario,"[...document.querySelectorAll('button')].find(b=>b.textContent==='Conserver comme carte personnalisée').click()")
+            assertEquals("true",js(scenario,"screen==='card'&&profile().cards.some(c=>c.kind==='voucher'&&c.brandCustom===true)"))
             js(scenario,"[...document.querySelectorAll('button')].find(b=>b.textContent==='Marquer utilisé').click()")
             assertEquals("true",js(scenario,"decodeProfile(JSON.parse(backupData(profile()))).cards.some(c=>c.kind==='voucher'&&c.used===true)"))
             js(scenario,"home();shareSettings()")
@@ -293,7 +317,10 @@ class WalletDeviceTest {
             js(scenario,"document.querySelector('.fab').click()")
             assertEquals("Le catalogue complet doit rester accessible avec un nombre borné de lignes rendues","true",js(scenario,"screen==='picker'&&document.querySelector('.brand-picker-count').textContent.includes(brands.length.toLocaleString('fr-FR'))&&document.querySelectorAll('.brand-picker-slot [data-brand-id]').length>0&&document.querySelectorAll('.brand-picker-slot').length<100"))
             js(scenario,"document.querySelector('.brand-picker-custom').click();const fields=document.querySelectorAll('#main input');fields[0].value='Carte test';fields[1].value='0012345';document.querySelector('#main textarea').value='Famille';document.querySelector('.primary').click()")
+            assertEquals("true",js(scenario,"screen==='brand-review'"))
+            js(scenario,"[...document.querySelectorAll('button')].find(b=>b.textContent==='Conserver comme carte personnalisée').click()")
             assertEquals("\"Famille\"",js(scenario,"document.querySelector('.note').textContent"))
+            assertEquals("true",js(scenario,"profile().cards.find(c=>c.name==='Carte test').brandCustom===true"))
             scenario.recreate()
             waitHome(scenario)
             assertEquals("\"0012345\"",js(scenario,"profile().cards.find(c=>c.name==='Carte test').value"))
