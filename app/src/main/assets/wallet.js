@@ -50,13 +50,14 @@ function brandKey(value) {
 }
 // Stable identities for international chains, plus exact regional aliases.
 const priorityBrandIds={
+  ikea:["Q54078"], ikeafamily:["Q54078"], starbucks:["Q37158"], starbuckscoffee:["Q37158"], starbucksrewards:["Q37158"],
   lidl:["Q151954"], mcdonalds:["Q38076","Q60766811"], mcdo:["Q38076","Q60766811"],
   burgerking:["Q177054"], costco:["Q715583"], costcowholesale:["Q715583"],
   autobacs:["Q7886426"], autobacsseven:["Q7886426"],
   metrocashcarry:["Q13610282","Q169167"], metrocashandcarry:["Q13610282","Q169167"],
   metrocashetcarry:["Q13610282","Q169167"]
 };
-const regionalBrandIds={metro:["Q13610282","Q169167"],cora:["Q686643"]};
+const regionalBrandIds={velizy2:["legacy-velizy2"],westfieldvelizy2:["legacy-velizy2"],zodio:["legacy-zodio"],metro:["Q13610282","Q169167"],cora:["Q686643"]};
 const aliases={leclerc:["eleclerc"],decathlonfrance:["decathlon"],memphiscoffee:["memphis","memphisamericanrestaurant","memphisrestaurant"],memphisrestaurant:["memphiscoffee","memphis","memphisamericanrestaurant"],memphisamericanrestaurant:["memphiscoffee","memphis","memphisrestaurant"]};
 function knownIds(key,country){
   const global=Object.hasOwn(priorityBrandIds,key)?priorityBrandIds[key]:undefined;
@@ -96,6 +97,7 @@ function cardBrand(card,p=profile()){
 }
 // Logo-only fallback: never modify a card's name, barcode or explicit brand identity.
 const reviewedLogoIds={
+  Q54078:"Q54078", Q37158:"Q37158", "legacy-velizy2":"legacy-velizy2", "legacy-zodio":"legacy-zodio",
   Q151954:"Q151954", Q38076:"Q38076", Q60766811:"Q38076",
   Q177054:"Q177054", Q715583:"Q715583", Q7886426:"Q7886426",
   Q13610282:"Q169167", Q169167:"Q169167", Q686643:"Q686643"
@@ -113,6 +115,9 @@ function cardVisual(card,p=profile()){
     if(preferred)logoId=reviewedLogoIds[preferred];
   }
   if(key==="corapro"&&["FR","BE","LU"].includes(visualCountry)&&(!b||brandKey(b.name)==="corapro"||b.id==="Q686643"))logoId="Q686643";
+  // Match exact programme and historical names even if the catalogue has another ID.
+  const explicitVisual={ikea:"Q54078",ikeafamily:"Q54078",starbucks:"Q37158",starbuckscoffee:"Q37158",starbucksrewards:"Q37158",velizy2:"legacy-velizy2",westfieldvelizy2:"legacy-velizy2",zodio:"legacy-zodio"};
+  if(!logoId&&Object.hasOwn(explicitVisual,key)&&(!b||brandKey(b.name)===key||allowed.includes(b.id)))logoId=explicitVisual[key];
   if(logoId)return {...(b||card),name:card.name,logo:"reviewed-"+logoId+".webp"};
   if(!b){
     const candidates=brandNames.get(key)||[];

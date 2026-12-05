@@ -136,6 +136,41 @@ PRIORITY_CARD_LOGOS = {
     }
 }
 
+PRIORITY_CARD_LOGOS.update({
+    "Q54078": {
+        "name": "IKEA",
+        "author": "IKEA International Group",
+        "license": "PD-textlogo",
+        "page": "https://commons.wikimedia.org/wiki/File:Ikea_logo.svg",
+        "source": "https://upload.wikimedia.org/wikipedia/commons/c/c5/Ikea_logo.svg",
+        "website": "https://www.ikea.com/"
+    },
+    "Q37158": {
+        "name": "Starbucks",
+        "author": "Starbucks Corporation",
+        "license": "PD-textlogo",
+        "page": "https://commons.wikimedia.org/wiki/File:Starbucks-wordmark-green.svg",
+        "source": "https://upload.wikimedia.org/wikipedia/commons/f/f6/Starbucks-wordmark-green.svg",
+        "website": "https://www.starbucks.com/"
+    },
+    "legacy-velizy2": {
+        "name": "Westfield Vélizy 2",
+        "author": "Westfield Group",
+        "license": "Trademark; rights retained by owner; no open license verified",
+        "page": "https://www.urw.com/portfolio/westfield-velizy-2",
+        "source": "https://images.eu.ctfassets.net/1e76kztii87u/7GVmYOq76xSy1MdO7ngO7U/0a678a43b3666bac4a84d23f21e74411/Westfield-Velizy-2-Logo.png",
+        "website": "https://www.westfield.com/fr/france/velizy2"
+    },
+    "legacy-zodio": {
+        "name": "Zôdio",
+        "author": "Zôdio",
+        "license": "Trademark; rights retained by owner; no open license verified",
+        "page": "https://www.pluxee.fr/enseignes-cadeaux/zodio",
+        "source": "https://images.prismic.io/test-glady/M2M3MTNhY2YtMjVhNy00NTk0LWI1ZTQtOThmODVmZmFkN2Fh_mtmyzge0zmytnzu3zi00ndc3lwi2ywutzdq2yzy5ztkxmmjk_ee58fc12-b314-4d48-a70d-510abb9c7010_zodio.png",
+        "website": ""
+    }
+})
+
 def reviewed_logos(rows, cache, logos, out):
     import io
     from urllib.request import Request
@@ -147,7 +182,8 @@ def reviewed_logos(rows, cache, logos, out):
         if not path.exists():
             req = Request(record['source'], headers={'User-Agent':'MesCartesFidelite/1.0 (github.com/TheDwarfy01/mes-cartes-fidelite)'})
             with urlopen(req, timeout=30) as response:
-                if urlsplit(response.geturl()).hostname != 'upload.wikimedia.org':
+                expected_host = urlsplit(record['source']).hostname
+                if expected_host not in ('upload.wikimedia.org','images.eu.ctfassets.net','images.prismic.io') or urlsplit(response.geturl()).hostname != expected_host:
                     raise ValueError('Unexpected logo host')
                 data = response.read(2*1024*1024+1)
             if not data or len(data)>2*1024*1024:
@@ -175,13 +211,26 @@ def reviewed_logos(rows, cache, logos, out):
             filename = 'reviewed-'+key+'.webp'
             square.convert('RGB').save(logos/filename,'WEBP',quality=93)
         if key in rows:
-            rows[key]['logo'] = filename
+            if key not in ('Q54078','Q37158') or not rows[key]['logo']:
+                rows[key]['logo'] = filename
             if key in REVIEWED_LOGOS and not rows[key]['website']:
                 rows[key]['website'] = record['website']
         # Known brand identities only; retain regional websites and links.
         for alternate in {'Q38076':['Q60766811'], 'Q169167':['Q13610282']}.get(key, []):
             if alternate in rows and not rows[alternate]['logo']:
                 rows[alternate]['logo'] = filename
+        # Old cards and shopping centres can be absent from NSI. Retain the original label.
+        if key.startswith('legacy-'):
+            aliases = {'legacy-velizy2': {'velizy2','westfieldvelizy2'}, 'legacy-zodio': {'zodio'}}[key]
+            found = []
+            for row in rows.values():
+                normalized = re.sub(r'[^a-z0-9]', '', fold(row['name']))
+                if normalized in aliases:
+                    found.append(row)
+                    if not row['logo']:
+                        row['logo'] = filename
+            if not found:
+                rows[key] = {'id':key,'name':record['name'],'category':'Maison et loisirs','fr':True,'regions':[[['fr'],[]]],'website':record['website'],'catalogue':'','promotion':'','logo':filename}
         credits[key] = {**record,'file':filename,'changes':'Redimensionnement, fond blanc, conversion WebP'}
     (out/'reviewed-logo-sources.json').write_text(json.dumps(credits,ensure_ascii=False),encoding='utf-8')
     print('REVIEWED LOGOS PACKAGED:',json.dumps(list(credits),ensure_ascii=False))
