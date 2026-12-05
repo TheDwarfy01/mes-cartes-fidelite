@@ -1145,15 +1145,16 @@ function localAiModelLabel(){
 }
 function refreshProfileAiModel(){
   if(screen!=="settings")return;
-  const label=document.getElementById("profile-ai-model"),status=document.getElementById("profile-ai-status"),action=document.getElementById("profile-ai-manage");
-  if(!label||!status||!action)return;
+  const label=document.getElementById("profile-ai-model"),status=document.getElementById("profile-ai-status"),actions=document.getElementById("profile-ai-actions");
+  if(!label||!status||!actions)return;
   const active=Wallet.shoppingAiDownloadActive(),installed=Wallet.shoppingAiConfigured();
   const model=localAiModelLabel(),message=Wallet.shoppingAiDownloadStatus();
   if(label.textContent!==model)label.textContent=model;
   if(status.textContent!==message)status.textContent=message;
-  const title=active?"Installation en cours…":installed?"Gérer le modèle IA":"Choisir et installer une IA";
-  if(action.textContent!==title)action.textContent=title;
-  action.disabled=active||!!shoppingAiRequest;
+  actions.querySelectorAll("button").forEach(b=>{
+    b.hidden=b.dataset.installed==="yes"?!installed:installed;
+    b.disabled=active||!!shoppingAiRequest;
+  });
 }
 function refreshShoppingModelDownload(){
   if(screen==="settings"){refreshProfileAiModel();return;}
@@ -1326,6 +1327,9 @@ const walletIconPaths={
   moon:["M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11z"],
   database:["M20 5c0 2-3.6 4-8 4S4 7 4 5s3.6-4 8-4 8 2 8 4z","M4 5v14c0 2 3.6 4 8 4s8-2 8-4V5M4 12c0 2 3.6 4 8 4s8-2 8-4"],
   globe:["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z","M2 12h20M12 2c5 5 5 15 0 20-5-5-5-15 0-20z"],
+  refresh:["M20 7v5h-5","M4 17v-5h5","M5 8a8 8 0 0 1 13-3l2 2","M19 16a8 8 0 0 1-13 3l-2-2"],
+  swap:["M4 7h16l-4-4","m20 7-4 4","M20 17H4l4 4","m4 17 4-4"],
+  trash:["M3 6h18","M9 6V3h6v3","m5 6 1 15h12l1-15","M10 10v7m4-7v7"],
   chevron:["m9 6 6 6-6 6"]
 };
 function walletIcon(name){
@@ -1891,8 +1895,19 @@ function prefs() {
   main.append(card("user","Profil","Gère tes profils d’utilisation.",field("Profil actif",ps),toggle,newPanel));
   const aiLabel=el("p",localAiModelLabel(),"settings-heading");aiLabel.id="profile-ai-model";
   const aiStatus=el("p","","settings-help");aiStatus.id="profile-ai-status";aiStatus.setAttribute("role","status");aiStatus.setAttribute("aria-live","polite");
-  const aiManage=button("",()=>Wallet.shoppingAiSettings(),"primary");aiManage.id="profile-ai-manage";
-  const aiCard=card("database","Intelligence artificielle locale · Lia","Choisis, change, actualise ou supprime le modèle avant de lancer Lia.",aiLabel,aiStatus,aiManage,el("p","Gemma E2B, Gemma E4B ou Qwen3.5-4B. Le modèle est commun aux profils de ce téléphone ; sa suppression ne touche pas aux cartes ni aux listes de courses.","settings-help"));
+  const aiActions=el("div",undefined,"profile-ai-actions");aiActions.id="profile-ai-actions";
+  const modelAction=(id,icon,label,fn,installed,extra="")=>{
+    const b=button("",fn,"profile-ai-action "+extra);b.id=id;b.dataset.installed=installed?"yes":"no";
+    b.title=label;b.setAttribute("aria-label",label);b.append(walletIcon(icon));return b;
+  };
+  aiActions.append(
+    modelAction("profile-ai-update","refresh","Actualiser ou réinstaller le modèle IA",()=>Wallet.shoppingAiModify(),true),
+    modelAction("profile-ai-change","swap","Changer de modèle IA",()=>Wallet.shoppingAiChoose(),true),
+    modelAction("profile-ai-delete","trash","Supprimer le modèle IA",()=>Wallet.shoppingAiDelete(),true,"profile-ai-delete"),
+    modelAction("profile-ai-add","plus","Ajouter un modèle IA",()=>Wallet.shoppingAiChoose(),false)
+  );
+  const modelRow=el("div",undefined,"profile-ai-row");modelRow.append(aiLabel,aiActions);
+  const aiCard=card("database","Intelligence artificielle locale · Lia","Gère le modèle avant de lancer Lia.",modelRow,aiStatus,el("p","Un modèle commun aux profils de ce téléphone. Le changement ou la suppression conserve tes cartes et listes de courses.","settings-help"));
   aiCard.id="profile-ai-card";main.append(aiCard);refreshProfileAiModel();
   const startupSelector=select(startupViews,startupView(p));startupSelector.id="startup-view";
   startupSelector.onchange=()=>{

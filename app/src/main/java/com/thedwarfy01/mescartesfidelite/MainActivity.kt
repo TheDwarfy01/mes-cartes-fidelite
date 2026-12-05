@@ -242,6 +242,39 @@ class MainActivity : ComponentActivity() {
         },"qwen-revision-check").start()
     }
 
+    private fun shoppingModelActionAllowed(): Boolean {
+        if (shoppingAiBusy.get() || ShoppingModelDownloadService.isActive() || shoppingUpdateChecking.get()) {
+            event("notice","Une opération IA est déjà en cours.")
+            return false
+        }
+        return true
+    }
+
+    private fun deleteShoppingModel() {
+        if (!shoppingModelActionAllowed() || !shoppingAi.configured()) return
+        android.app.AlertDialog.Builder(this).setTitle("Supprimer le modèle IA ?")
+        .setMessage("Libère le stockage de l’IA. Tes cartes, listes et préférences sont conservées.")
+        .setPositiveButton("Supprimer") { _, _ ->
+            if (shoppingAiBusy.get() || ShoppingModelDownloadService.isActive()) {
+                event("notice","Attends la fin de l’opération en cours.")
+            } else runCatching { releaseShoppingInference(); shoppingAi.deleteModel(); ShoppingModelDownloadService.clearStatus(this) }
+                .onSuccess { event("shopping-ai-config","Modèle supprimé.") }
+                .onFailure { event("notice","Suppression incomplète. Vérifie le stockage.") }
+        }.setNegativeButton("Annuler",null).show()
+    }
+
+    private fun modifyShoppingModel() {
+        if (!shoppingModelActionAllowed()) return
+        val installed = shoppingAi.installedRevision()
+        if (installed == null) { chooseShoppingModel(); return }
+        android.app.AlertDialog.Builder(this).setTitle("Actualiser ${installed.label}")
+            .setItems(arrayOf("Rechercher une mise à jour","Réinstaller le modèle")) { _, choice ->
+                if (shoppingModelActionAllowed()) {
+                    if (choice == 0) checkShoppingModelUpdate(true) else offerShoppingDownload(installed,true)
+                }
+            }.setNegativeButton("Annuler",null).show()
+    }
+
     private fun manageShoppingAi() {
         val installed = shoppingAi.installedRevision()
         val active = ShoppingModelDownloadService.isActive()
@@ -258,15 +291,7 @@ class MainActivity : ComponentActivity() {
                 } else when(choice) {
                     0 -> checkShoppingModelUpdate(true)
                     1 -> offerShoppingDownload(installed,true)
-                    2 -> android.app.AlertDialog.Builder(this).setTitle("Supprimer le modèle IA ?")
-                        .setMessage("Libère le stockage de l’IA. Tes cartes, listes et préférences sont conservées.")
-                        .setPositiveButton("Supprimer") { _, _ ->
-                            if (shoppingAiBusy.get() || ShoppingModelDownloadService.isActive()) {
-                                event("notice","Attends la fin de l’opération en cours.")
-                            } else runCatching { releaseShoppingInference(); shoppingAi.deleteModel(); ShoppingModelDownloadService.clearStatus(this) }
-                                .onSuccess { event("shopping-ai-config","Modèle supprimé.") }
-                                .onFailure { event("notice","Suppression incomplète. Vérifie le stockage.") }
-                        }.setNegativeButton("Annuler",null).show()
+                    2 -> deleteShoppingModel()
                     3 -> chooseShoppingModel()
                 }
             }
@@ -809,6 +834,9 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun shoppingAiDownloadActive(): Boolean = ShoppingModelDownloadService.isActive()
         @JavascriptInterface fun shoppingAiSettings() = runOnUiThread { configureShoppingAi() }
         @JavascriptInterface fun shoppingAiManage() = runOnUiThread { manageShoppingAi() }
+        @JavascriptInterface fun shoppingAiModify() = runOnUiThread { modifyShoppingModel() }
+        @JavascriptInterface fun shoppingAiChoose() = runOnUiThread { if (shoppingModelActionAllowed()) chooseShoppingModel() }
+        @JavascriptInterface fun shoppingAiDelete() = runOnUiThread { deleteShoppingModel() }
         @JavascriptInterface fun shoppingAiAsk(id: String, data: String) = runOnUiThread {
             if(data.length > 16000) { event("shopping-ai-error",id,"Demande trop longue."); return@runOnUiThread }
             startShoppingInference(id,data)

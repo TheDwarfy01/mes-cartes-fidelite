@@ -526,3 +526,15 @@ body[data-screen="shopping-ai"] .shopping-ai-household input[type="checkbox"]{wi
 .brand-review-choice>div{flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
 .brand-review-choice b,.brand-review-choice small{display:block;white-space:normal;line-height:1.3}
 .brand-review-choice small{font-size:11px}
+
+/* Direct model management, with high contrast in both themes. */
+.profile-ai-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px}
+.profile-ai-row .settings-heading{flex:1 1 100px;min-width:0;margin:0;overflow-wrap:anywhere}
+.profile-ai-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.settings-card .profile-ai-action{width:44px;min-width:44px;height:44px;min-height:44px;display:grid;place-items:center;padding:0;color:#24212e;background:var(--settings-tint);border-radius:11px}
+.settings-card .profile-ai-action svg{width:21px;height:21px;pointer-events:none}
+html[data-theme="dark"] .settings-card .profile-ai-action{color:#fff}
+.settings-card .profile-ai-action.profile-ai-delete{color:#b91c1c}
+html[data-theme="dark"] .settings-card .profile-ai-action.profile-ai-delete{color:#ff8585}
+.settings-card .profile-ai-action[hidden]{display:none}
+.settings-card .profile-ai-action:disabled{opacity:.5}
