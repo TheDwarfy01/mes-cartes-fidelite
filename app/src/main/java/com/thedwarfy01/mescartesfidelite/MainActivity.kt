@@ -392,7 +392,7 @@ class MainActivity : ComponentActivity() {
                                     nearbyBusy = false
                                     if (!isDestroyed && !signal.isCanceled) event("nearby-result",result.toString())
                                 } }
-                                .onFailure { nearbyFailure("Recherche des magasins indisponible. Vérifie Internet ou réessaie plus tard.") }
+                                .onFailure { error -> if (!signal.isCanceled && !isDestroyed) nearbyFailure((error as? NearbyStores.SearchFailure)?.userMessage ?: "Recherche cartographique indisponible. Réessaie plus tard.") }
                         }
                     }
                 }

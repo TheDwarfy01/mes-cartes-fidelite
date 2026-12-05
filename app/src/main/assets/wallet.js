@@ -1473,7 +1473,7 @@ function home(refresh=true) {
   const refreshNear=button("Actualiser la position",startNearby);
   const info=el("p",undefined,"money-hint");info.setAttribute("aria-live","polite");
   const credit=button("© OpenStreetMap · données cartographiques",()=>Wallet.site("https://www.openstreetmap.org/copyright"),"nearby-credit");
-  const disclosure=el("p","La recherche envoie une zone approximative à Overpass (OpenStreetMap), jamais tes cartes ni ton profil.","money-hint");
+  const disclosure=el("p","La recherche envoie une zone approximative à un serveur Overpass (Private.coffee ou overpass-api.de), jamais tes cartes ni ton profil.","money-hint");
   proximity.append(near,refreshNear,disclosure,info,credit);
   const fav = button("", () => {
     onlyFav = !onlyFav;
