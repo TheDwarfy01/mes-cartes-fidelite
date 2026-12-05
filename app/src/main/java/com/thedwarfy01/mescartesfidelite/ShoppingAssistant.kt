@@ -24,13 +24,14 @@ internal class ShoppingAssistant(private val context: Context) {
     }
     data class ModelRevision(val revision: String, val sha: String, val size: Long, val variant: String = "E4B") {
         init {
-            require(variant == "E2B" || variant == "E4B")
+            require(variant in setOf("E2B","E4B","QWEN35_4B"))
             require(revision.matches(Regex("[a-f0-9]{40}")))
             require(sha.matches(Regex("[a-f0-9]{64}")))
             require(size in 2_000_000_000L..6_000_000_000L || size == 0L && sha == MODEL_SHA256 && variant == "E4B")
         }
         fun json() = JSONObject().put("revision",revision).put("sha",sha).put("size",size).put("variant",variant).toString()
-        val url: String get() = "https://huggingface.co/litert-community/gemma-4-$variant-it-litert-lm/resolve/$revision/gemma-4-$variant-it.litertlm"
+        val label: String get() = if (variant == "QWEN35_4B") "Qwen3.5-4B INT4 (expérimental)" else "Gemma 4 $variant"
+        val url: String get() = if (variant == "QWEN35_4B") "https://huggingface.co/litert-community/Qwen3.5-4B/resolve/$revision/Qwen3.5-4B_mixed_int4.litertlm" else "https://huggingface.co/litert-community/gemma-4-$variant-it-litert-lm/resolve/$revision/gemma-4-$variant-it.litertlm"
     }
     private val initial = ModelRevision("28299f30ee4d43294517a4ac93abd6163412f07f",MODEL_SHA256,0L)
     private val dir = File(context.noBackupFilesDir,"shopping-model")
@@ -78,9 +79,12 @@ internal class ShoppingAssistant(private val context: Context) {
         marker.delete()
         File(dir,"verified-sha256").delete()
     }
-    fun checkPublishedUpdate(): ModelRevision {
-        val variant = installedRevision()?.variant ?: "E2B"
-        val conn = URL("https://huggingface.co/api/models/litert-community/gemma-4-$variant-it-litert-lm?blobs=true").openConnection() as HttpURLConnection
+    fun checkPublishedUpdate(): ModelRevision = resolvePublishedRevision(installedRevision()?.variant ?: "E2B")
+    fun resolvePublishedRevision(variant: String): ModelRevision {
+        require(variant in setOf("E2B","E4B","QWEN35_4B"))
+        val repo = if (variant == "QWEN35_4B") "litert-community/Qwen3.5-4B" else "litert-community/gemma-4-$variant-it-litert-lm"
+        val filename = if (variant == "QWEN35_4B") "Qwen3.5-4B_mixed_int4.litertlm" else "gemma-4-$variant-it.litertlm"
+        val conn = URL("https://huggingface.co/api/models/$repo?blobs=true").openConnection() as HttpURLConnection
         try {
             conn.instanceFollowRedirects = false
             conn.connectTimeout = 10000; conn.readTimeout = 15000
@@ -97,12 +101,12 @@ internal class ShoppingAssistant(private val context: Context) {
                 out.toString()
             }
             val info = JSONObject(body)
-            check(info.optString("id") == "litert-community/gemma-4-$variant-it-litert-lm")
+            check(info.optString("id") == repo)
             val revision = info.getString("sha")
             val files = info.getJSONArray("siblings")
             for (i in 0 until files.length()) {
                 val f = files.getJSONObject(i)
-                if (f.optString("rfilename") != "gemma-4-$variant-it.litertlm") continue
+                if (f.optString("rfilename") != filename) continue
                 val lfs = f.getJSONObject("lfs")
                 val sha = lfs.optString("sha256").ifBlank { lfs.optString("oid") }
                 val size = lfs.optLong("size",f.optLong("size"))
@@ -187,7 +191,7 @@ internal class ShoppingAssistant(private val context: Context) {
                 marker.delete()
                 File(dir,"gemma-4-E2B-it.litertlm").delete()
                 File(dir,"verified-sha256").delete()
-                dir.listFiles().orEmpty().filter { (it.name.startsWith("gemma-e4b-") || it.name.startsWith("gemma-e2b-")) && it != dest }.forEach { it.delete() }
+                dir.listFiles().orEmpty().filter { (it.name.startsWith("gemma-e4b-") || it.name.startsWith("gemma-e2b-") || it.name.startsWith("gemma-qwen35_4b-")) && it != dest }.forEach { it.delete() }
                 progress(100)
                 return
             }

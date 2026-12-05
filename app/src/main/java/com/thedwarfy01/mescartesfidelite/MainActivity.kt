@@ -209,7 +209,7 @@ class MainActivity : ComponentActivity() {
         val installed = shoppingAi.configured()
         val selected = target ?: shoppingAi.initialRevision()
         val gb = if (selected.size > 0) String.format(java.util.Locale.FRANCE,"%.2f",selected.size/1e9) else "3,66"
-        val title = if (force) "Réinstaller Gemma 4 ${selected.variant}" else "Installer Gemma 4 ${selected.variant}"
+        val title = if (force) "Réinstaller ${selected.label}" else "Installer ${selected.label}"
         android.app.AlertDialog.Builder(this).setTitle(title)
             .setMessage("Téléchargement de $gb Go, de préférence en Wi-Fi. Tu peux quitter l’écran. Un fichier incomplet est supprimé en cas d’échec." +
                 if (installed) " Le modèle actuel reste installé jusqu’à la validation du nouveau fichier, puis est remplacé. Il faut assez de place pour les deux." else "")
@@ -224,19 +224,32 @@ class MainActivity : ComponentActivity() {
     }
     private fun chooseShoppingModel() {
         android.app.AlertDialog.Builder(this).setTitle("Choisir le modèle IA local")
-            .setItems(arrayOf("Gemma 4 E2B · 2,59 Go · recommandé pour la voix","Gemma 4 E4B · 3,66 Go · réponses plus élaborées")) { _, choice ->
-                offerShoppingDownload(shoppingAi.initialRevision(if(choice==0) "E2B" else "E4B"))
+            .setItems(arrayOf("Gemma 4 E2B · 2,59 Go · recommandé pour la voix","Gemma 4 E4B · 3,66 Go · réponses plus élaborées","Qwen3.5-4B INT4 · 2,75 Go · expérimental")) { _, choice ->
+                if (choice == 2) chooseQwenRevision() else offerShoppingDownload(shoppingAi.initialRevision(if(choice==0) "E2B" else "E4B"))
             }.setNegativeButton("Annuler",null).show()
+    }
+
+    private fun chooseQwenRevision() {
+        if (ShoppingModelDownloadService.isActive() || !shoppingUpdateChecking.compareAndSet(false,true)) { event("notice","Une opération IA est déjà en cours."); return }
+        event("notice","Vérification du modèle Qwen…")
+        Thread({
+            try {
+                val revision = shoppingAi.resolvePublishedRevision("QWEN35_4B")
+                runOnUiThread { if (!isDestroyed && !isFinishing && !ShoppingModelDownloadService.isActive()) offerShoppingDownload(revision) }
+            } catch (e: Exception) {
+                runOnUiThread { if (!isDestroyed && !isFinishing) event("notice","Modèle Qwen indisponible. Ton modèle actuel reste installé.") }
+            } finally { shoppingUpdateChecking.set(false) }
+        },"qwen-revision-check").start()
     }
 
     private fun manageShoppingAi() {
         val installed = shoppingAi.installedRevision()
         val active = ShoppingModelDownloadService.isActive()
         val actions = if (active) arrayOf("Fermer") else if (installed != null)
-            arrayOf("Rechercher une mise à jour","Réinstaller le modèle","Supprimer le modèle","Changer de modèle E2B / E4B") else
-            arrayOf("Choisir un modèle Gemma","Rechercher la dernière révision")
+            arrayOf("Rechercher une mise à jour","Réinstaller le modèle","Supprimer le modèle","Changer de modèle Gemma / Qwen") else
+            arrayOf("Choisir un modèle local","Rechercher la dernière révision")
         val status = ShoppingModelDownloadService.status(this)
-        val description = if (installed == null) "IA non installée" else "Gemma 4 ${installed.variant} · IA locale\nRévision : ${installed.revision.take(12)}\nStockage : ${String.format(java.util.Locale.FRANCE,"%.2f",installed.size/1e9)} Go"
+        val description = if (installed == null) "IA non installée" else "${installed.label} · IA locale\nRévision : ${installed.revision.take(12)}\nStockage : ${String.format(java.util.Locale.FRANCE,"%.2f",installed.size/1e9)} Go"
         android.app.AlertDialog.Builder(this).setTitle("Paramètres de l’assistant")
             .setItems(actions) { _, choice ->
                 if (active) return@setItems
@@ -245,7 +258,7 @@ class MainActivity : ComponentActivity() {
                 } else when(choice) {
                     0 -> checkShoppingModelUpdate(true)
                     1 -> offerShoppingDownload(installed,true)
-                    2 -> android.app.AlertDialog.Builder(this).setTitle("Supprimer Gemma ?")
+                    2 -> android.app.AlertDialog.Builder(this).setTitle("Supprimer le modèle IA ?")
                         .setMessage("Libère le stockage de l’IA. Tes cartes, listes et préférences sont conservées.")
                         .setPositiveButton("Supprimer") { _, _ ->
                             if (shoppingAiBusy.get() || ShoppingModelDownloadService.isActive()) {
@@ -271,7 +284,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         shoppingUpdatePrefs.edit().putLong("lastAttempt",now).apply()
-        if (manual) event("notice","Recherche de mises à jour Gemma…")
+        if (manual) event("notice","Recherche de mises à jour du modèle IA…")
         Thread({
             try {
                 val latest = shoppingAi.checkPublishedUpdate()
@@ -283,7 +296,7 @@ class MainActivity : ComponentActivity() {
                         if (changed && announce) {
                             shoppingUpdatePrefs.edit().putString("lastNotified",latest.sha).apply()
                             offerShoppingDownload(latest)
-                        } else if (manual) event("notice","Gemma 4 est à jour.")
+                        } else if (manual) event("notice","Le modèle IA est à jour.")
                     }
                 }
             } catch (e: Exception) {
