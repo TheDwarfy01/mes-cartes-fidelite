@@ -48,23 +48,68 @@ const brandNames = new Map();
 function brandKey(value) {
   return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/&/g,"et").replace(/[^a-z0-9]/g,"");
 }
+// Stable identities for international chains, plus exact regional aliases.
+const priorityBrandIds={
+  lidl:["Q151954"], mcdonalds:["Q38076","Q60766811"], mcdo:["Q38076","Q60766811"],
+  burgerking:["Q177054"], costco:["Q715583"], costcowholesale:["Q715583"],
+  autobacs:["Q7886426"], autobacsseven:["Q7886426"],
+  metrocashcarry:["Q13610282","Q169167"], metrocashandcarry:["Q13610282","Q169167"],
+  metrocashetcarry:["Q13610282","Q169167"]
+};
+const regionalBrandIds={metro:["Q13610282","Q169167"],cora:["Q686643"]};
+const aliases={leclerc:["eleclerc"],decathlonfrance:["decathlon"],memphiscoffee:["memphis","memphisamericanrestaurant","memphisrestaurant"],memphisrestaurant:["memphiscoffee","memphis","memphisamericanrestaurant"],memphisamericanrestaurant:["memphiscoffee","memphis","memphisrestaurant"]};
+function knownIds(key,country){
+  return priorityBrandIds[key] || (["FR","BE","LU","DE"].includes(country)?regionalBrandIds[key]:undefined) || [];
+}
 function matchBrand(card, ids, names, country="all") {
   const existing=ids.get(card.brand);
   if(existing)return existing;
-  const aliases={leclerc:"eleclerc",decathlonfrance:"decathlon"};
   const key=brandKey(card.name);
   if(!key||!/[a-z]/.test(key))return undefined;
   const exact=names.get(key)||[];
-  const candidates=exact.length?exact:(names.get(aliases[key])||[]);
+  const preferred=knownIds(key,country).map(id=>ids.get(id)).filter(Boolean);
+  if(preferred.length){
+    const regional=country==="all"?[]:preferred.filter(b=>brandInCountry(b,country));
+    return (regional.find(b=>b.logo)||regional[0]||preferred.find(b=>b.logo)||preferred[0]);
+  }
+  const candidates=exact.length?exact:[...new Set((aliases[key]||[]).flatMap(k=>names.get(k)||[]))];
   if(candidates.length===1)return candidates[0];
   if(country!=="all"){
     const regional=candidates.filter(b=>brandInCountry(b,country));
     if(regional.length===1)return regional[0];
   }
+  // Multiple entries with identical logo may share visual identity, but not card IDs.
   return undefined;
 }
 function cardBrand(card,p=profile()){
   return matchBrand(card,byId,brandNames,effectiveCountry(p));
+}
+// Logo-only fallback: never modify a card's name, barcode or explicit brand identity.
+const reviewedLogoIds={
+  Q151954:"Q151954", Q38076:"Q38076", Q60766811:"Q38076",
+  Q177054:"Q177054", Q715583:"Q715583", Q7886426:"Q7886426",
+  Q13610282:"Q169167", Q169167:"Q169167", Q686643:"Q686643"
+};
+function cardVisual(card,p=profile()){
+  const b=cardBrand(card,p);
+  if(b?.logo)return {...b,name:card.name};
+  const key=brandKey(card.name), country=effectiveCountry(p);
+  const locale=String(navigator.language||"").split("-").pop().toUpperCase();
+  const visualCountry=country==="all"?locale:country;
+  const allowed=knownIds(key,visualCountry);
+  let logoId=b?reviewedLogoIds[b.id]:undefined;
+  if(!b){
+    const preferred=allowed.find(id=>reviewedLogoIds[id]);
+    if(preferred)logoId=reviewedLogoIds[preferred];
+    if(key==="corapro"&&["FR","BE","LU"].includes(visualCountry))logoId="Q686643";
+  }
+  if(logoId)return {...(b||card),name:card.name,logo:"reviewed-"+logoId+".webp"};
+  if(!b){
+    const candidates=brandNames.get(key)||[];
+    const images=[...new Set(candidates.map(x=>x.logo).filter(Boolean))];
+    if(candidates.length>1&&candidates.every(x=>x.logo)&&images.length===1)return {...card,logo:images[0]};
+  }
+  return b?{...b,name:card.name}:card;
 }
 function repairLocalBrands(){
   const changed=[];
@@ -198,6 +243,7 @@ function logo(b) {
     i.src = "logos/" + b.logo;
     i.alt = "";
     i.loading = "lazy";
+    i.onerror=()=>{i.onerror=null;i.replaceWith(logo({name:b.name}));};
     return i;
   }
   return el(
@@ -1064,7 +1110,7 @@ function dashboard(p){
       const grid=el("div",undefined,"dashboard-stores");
       for(const c of cards.slice(0,3)){
         const b=button("",()=>detail(c.id),"dashboard-store");
-        b.append(logo(cardBrand(c)||c),el("b",c.name),el("small",distanceText(nearbyDistance(c,nearbyData.index),nearbyData.accuracy)));grid.append(b);
+        b.append(logo(cardVisual(c,p)),el("b",c.name),el("small",distanceText(nearbyDistance(c,nearbyData.index),nearbyData.accuracy)));grid.append(b);
       }
       results.append(grid,button("Voir toutes mes cartes",()=>openWallet("cards"),"dashboard-link"));
     }
@@ -1151,7 +1197,7 @@ function home(refresh=true) {
       }
       const item=row(
           c.name,
-          cardBrand(c) || c,
+          cardVisual(c,p),
           () => detail(c.id),
           isGift(c) ? giftLabel(c)+(c.expiry&&c.expiry<todayLocal()?" · Expiré":c.validFrom&&c.validFrom>todayLocal()?" · À venir":"") : c.fav ? "★" : "›",
         );
@@ -1391,7 +1437,7 @@ function detail(id) {
   const b = cardBrand(c);
   giftMode=isGift(c);
   page("card",isVoucher(c)?"Mon bon d’achat":giftMode?"Ma carte cadeau":"Ma carte");
-  main.append(logo(b||c),el("h1",c.name));
+  main.append(logo(cardVisual(c)),el("h1",c.name));
   if(giftMode){
     const amounts=el("section",undefined,"gift-balance");
     if(isVoucher(c)){

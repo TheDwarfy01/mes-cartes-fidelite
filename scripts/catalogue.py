@@ -76,16 +76,73 @@ REVIEWED_LOGOS = {
     },
 }
 
+# Priority import icons are also packaged when a historical chain is absent from NSI.
+PRIORITY_CARD_LOGOS = {
+    "Q151954": {
+        "name": "Lidl",
+        "author": "Lidl Stiftung & Co. KG",
+        "license": "PD-textlogo",
+        "page": "https://commons.wikimedia.org/wiki/File:Lidl-Logo.svg",
+        "source": "https://upload.wikimedia.org/wikipedia/commons/9/91/Lidl-Logo.svg",
+        "website": "https://www.lidl.fr/"
+    },
+    "Q38076": {
+        "name": "McDonald's",
+        "author": "McDonald's",
+        "license": "PD-textlogo",
+        "page": "https://commons.wikimedia.org/wiki/File:McDonald%27s_Golden_Arches.svg",
+        "source": "https://upload.wikimedia.org/wikipedia/commons/3/36/McDonald%27s_Golden_Arches.svg",
+        "website": "https://www.mcdonalds.fr/"
+    },
+    "Q177054": {
+        "name": "Burger King",
+        "author": "Burger King",
+        "license": "PD-textlogo",
+        "page": "https://commons.wikimedia.org/wiki/File:Burger_King_2020.svg",
+        "source": "https://upload.wikimedia.org/wikipedia/commons/c/cc/Burger_King_2020.svg",
+        "website": "https://www.burgerking.fr/"
+    },
+    "Q715583": {
+        "name": "Costco Wholesale",
+        "author": "Costco Wholesale",
+        "license": "PD-textlogo",
+        "page": "https://commons.wikimedia.org/wiki/File:Costco_Wholesale_logo_2010-10-26.svg",
+        "source": "https://upload.wikimedia.org/wikipedia/commons/5/59/Costco_Wholesale_logo_2010-10-26.svg",
+        "website": "https://www.costco.fr/"
+    },
+    "Q7886426": {
+        "name": "Autobacs",
+        "author": "AUTOBACS SEVEN CO., LTD.",
+        "license": "PD-textlogo",
+        "page": "https://commons.wikimedia.org/wiki/File:Autobacs_Seven_logo.svg",
+        "source": "https://upload.wikimedia.org/wikipedia/commons/d/d2/Autobacs_Seven_logo.svg",
+        "website": "https://www.autobacs.com/"
+    },
+    "Q169167": {
+        "name": "METRO Cash & Carry",
+        "author": "Metro AG / ScotXW",
+        "license": "PD-textlogo",
+        "page": "https://commons.wikimedia.org/wiki/File:Logo_METRO.svg",
+        "source": "https://upload.wikimedia.org/wikipedia/commons/5/53/Logo_METRO.svg",
+        "website": "https://www.metro.fr/"
+    },
+    "Q686643": {
+        "name": "Cora",
+        "author": "Groupe Louis Delhaize",
+        "license": "PD-textlogo",
+        "page": "https://commons.wikimedia.org/wiki/File:Cora_logo.svg",
+        "source": "https://upload.wikimedia.org/wikipedia/commons/c/ce/Cora_logo.svg",
+        "website": "https://www.cora.be/"
+    }
+}
+
 def reviewed_logos(rows, cache, logos, out):
     import io
     from urllib.request import Request
     credits = {}
-    for key, record in REVIEWED_LOGOS.items():
-        if key not in rows:
+    for key, record in {**REVIEWED_LOGOS, **PRIORITY_CARD_LOGOS}.items():
+        if key not in rows and key in REVIEWED_LOGOS:
             raise ValueError('Reviewed logo brand missing: '+key)
-        if rows[key]['logo']:
-            # Prefer the explicitly matched and credited source for these reported brands.
-            pass
         path = cache / ('reviewed-' + key + ('.svg' if record['source'].endswith('.svg') else '.png'))
         if not path.exists():
             req = Request(record['source'], headers={'User-Agent':'MesCartesFidelite/1.0 (github.com/TheDwarfy01/mes-cartes-fidelite)'})
@@ -105,7 +162,7 @@ def reviewed_logos(rows, cache, logos, out):
                 raise ValueError('Invalid reviewed SVG')
             def deny(*args, **kwargs):
                 raise ValueError('External SVG resources disabled')
-            data = PNGSurface.convert(bytestring=data, output_width=240, output_height=80, unsafe=False, url_fetcher=deny)
+            data = PNGSurface.convert(bytestring=data, output_width=240, unsafe=False, url_fetcher=deny)
         with Image.open(io.BytesIO(data)) as original:
             if original.width*original.height>4_000_000:
                 raise ValueError('Reviewed logo too large')
@@ -117,9 +174,14 @@ def reviewed_logos(rows, cache, logos, out):
             square.alpha_composite(img,((128-img.width)//2,(128-img.height)//2))
             filename = 'reviewed-'+key+'.webp'
             square.convert('RGB').save(logos/filename,'WEBP',quality=93)
-        rows[key]['logo'] = filename
-        if not rows[key]['website']:
-            rows[key]['website'] = record['website']
+        if key in rows:
+            rows[key]['logo'] = filename
+            if key in REVIEWED_LOGOS and not rows[key]['website']:
+                rows[key]['website'] = record['website']
+        # Known brand identities only; retain regional websites and links.
+        for alternate in {'Q38076':['Q60766811'], 'Q169167':['Q13610282']}.get(key, []):
+            if alternate in rows and not rows[alternate]['logo']:
+                rows[alternate]['logo'] = filename
         credits[key] = {**record,'file':filename,'changes':'Redimensionnement, fond blanc, conversion WebP'}
     (out/'reviewed-logo-sources.json').write_text(json.dumps(credits,ensure_ascii=False),encoding='utf-8')
     print('REVIEWED LOGOS PACKAGED:',json.dumps(list(credits),ensure_ascii=False))
