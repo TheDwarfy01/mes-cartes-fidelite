@@ -51,20 +51,21 @@ function brandKey(value) {
 // Stable identities for international chains, plus exact regional aliases.
 const priorityBrandIds={
   ikea:["Q54078"], ikeafamily:["Q54078"], starbucks:["Q37158"], starbuckscoffee:["Q37158"], starbucksrewards:["Q37158"],
-  lidl:["Q151954"], mcdonalds:["Q38076","Q60766811"], mcdo:["Q38076","Q60766811"],
+  lidl:["Q151954"], mcdonalds:["Q38076","Q60766811"], mcdonald:["Q38076","Q60766811"], macdonalds:["Q38076","Q60766811"], macdonald:["Q38076","Q60766811"], mcdo:["Q38076","Q60766811"],
   burgerking:["Q177054"], costco:["Q715583"], costcowholesale:["Q715583"],
   autobacs:["Q7886426"], autobacsseven:["Q7886426"],
   metrocashcarry:["Q13610282","Q169167"], metrocashandcarry:["Q13610282","Q169167"],
   metrocashetcarry:["Q13610282","Q169167"]
 };
 const regionalBrandIds={velizy2:["legacy-velizy2"],westfieldvelizy2:["legacy-velizy2"],zodio:["legacy-zodio"],metro:["Q13610282","Q169167"],cora:["Q686643"]};
-const aliases={leclerc:["eleclerc"],decathlonfrance:["decathlon"],memphiscoffee:["memphis","memphisamericanrestaurant","memphisrestaurant"],memphisrestaurant:["memphiscoffee","memphis","memphisamericanrestaurant"],memphisamericanrestaurant:["memphiscoffee","memphis","memphisrestaurant"]};
+const aliases={mcdonald:["mcdonalds"],macdonald:["mcdonalds"],macdonalds:["mcdonalds"],mcdo:["mcdonalds"],ikeafamily:["ikea"],starbucksrewards:["starbucks"],leclerc:["eleclerc"],decathlonfrance:["decathlon"],memphiscoffee:["memphis","memphisamericanrestaurant","memphisrestaurant"],memphisrestaurant:["memphiscoffee","memphis","memphisamericanrestaurant"],memphisamericanrestaurant:["memphiscoffee","memphis","memphisrestaurant"]};
 function knownIds(key,country){
   const global=Object.hasOwn(priorityBrandIds,key)?priorityBrandIds[key]:undefined;
   const regional=Object.hasOwn(regionalBrandIds,key)&&["FR","BE","LU","DE"].includes(country)?regionalBrandIds[key]:undefined;
   return global||regional||[];
 }
 function matchBrand(card, ids, names, country="all") {
+  if(card.brandCustom===true)return undefined;
   const existing=ids.get(card.brand);
   if(existing)return existing;
   const key=brandKey(card.name);
@@ -103,6 +104,7 @@ const reviewedLogoIds={
   Q13610282:"Q169167", Q169167:"Q169167", Q686643:"Q686643"
 };
 function cardVisual(card,p=profile()){
+  if(card.brandCustom===true)return {name:card.name};
   const b=cardBrand(card,p);
   if(b?.logo)return {...b,name:card.name};
   const key=brandKey(card.name), country=effectiveCountry(p);
@@ -125,6 +127,147 @@ function cardVisual(card,p=profile()){
     if(candidates.length>1&&candidates.every(x=>x.logo)&&images.length===1)return {...card,logo:images[0]};
   }
   return b?{...b,name:card.name}:card;
+}
+// Fuzzy results are suggestions only. Exact and reviewed aliases remain automatic.
+function brandDistance(a,b){
+  if(Math.abs(a.length-b.length)>3)return 99;
+  let previous=Array.from({length:b.length+1},(_,i)=>i),older=null;
+  for(let i=1;i<=a.length;i++){
+    const current=[i];
+    for(let j=1;j<=b.length;j++){
+      current[j]=Math.min(previous[j]+1,current[j-1]+1,previous[j-1]+(a[i-1]===b[j-1]?0:1));
+      if(older&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])current[j]=Math.min(current[j],older[j-2]+1);
+    }
+    older=previous;previous=current;
+  }
+  return previous[b.length];
+}
+const suggestionLengths=new Map();
+let indexedBrandNames=null,indexedBrandSize=-1;
+function ensureSuggestionIndex(){
+  if(indexedBrandNames===brandNames&&indexedBrandSize===brandNames.size)return;
+  suggestionLengths.clear();
+  for(const [key,items] of brandNames){
+    if(!key||key.length>100)continue;
+    if(!suggestionLengths.has(key.length))suggestionLengths.set(key.length,[]);
+    suggestionLengths.get(key.length).push([key,items]);
+  }
+  indexedBrandNames=brandNames;indexedBrandSize=brandNames.size;
+}
+function brandSuggestions(name,country="all",manual=false){
+  const key=brandKey(name);
+  if(!key||key.length>100)return [];
+  const matches=new Map();
+  const offer=(b,score)=>{
+    if(!b)return;
+    const regional=country!=="all"&&brandInCountry(b,country);
+    const previous=matches.get(b.id);
+    if(!previous||score>previous.score)matches.set(b.id,{brand:b,score,regional});
+  };
+  const equivalent=knownIds(key,country);
+  for(const id of equivalent)offer(byId.get(id),1);
+  for(const b of brandNames.get(key)||[])offer(b,1);
+  for(const alias of Object.hasOwn(aliases,key)?aliases[key]:[])for(const b of brandNames.get(alias)||[])offer(b,.98);
+  if(key.length>=3){
+    ensureSuggestionIndex();
+    const limit=key.length<=4?1:key.length<=9?2:3;
+    for(let length=Math.max(2,key.length-limit);length<=key.length+limit;length++){
+      for(const [candidate,items] of suggestionLengths.get(length)||[]){
+        if(candidate===key)continue;
+        // Very short names are too ambiguous for loose automatic suggestions.
+        if(key.length<=3&&!manual)continue;
+        const distance=brandDistance(key,candidate);
+        const score=1-distance/Math.max(key.length,candidate.length);
+        if(distance<=limit&&score>=.65)for(const b of items)offer(b,score);
+      }
+    }
+  }
+  if(manual&&key.length>=2){
+    for(const [candidate,items] of brandNames){
+      if(candidate.includes(key)||key.includes(candidate)&&candidate.length>=4)
+        for(const b of items)offer(b,.8+.15*Math.min(key.length,candidate.length)/Math.max(key.length,candidate.length));
+    }
+  }
+  return [...matches.values()].sort((a,b)=>b.score-a.score||Number(b.regional)-Number(a.regional)||Number(!!b.brand.logo)-Number(!!a.brand.logo)||a.brand.name.localeCompare(b.brand.name,"fr")||String(a.brand.id).localeCompare(String(b.brand.id))).slice(0,manual?30:5);
+}
+function unresolvedBrandGroups(profiles){
+  const groups=[];
+  for(const p of profiles){
+    if(p.link)continue;
+    const names=new Map();
+    for(const c of p.cards){
+      if(c.brandCustom===true||cardBrand(c,p))continue;
+      const key=brandKey(c.name)||c.name;
+      if(!names.has(key)){const group={p,cards:[],name:c.name};names.set(key,group);groups.push(group);}
+      names.get(key).cards.push(c);
+    }
+  }
+  return groups;
+}
+let brandReviewSession=null,brandSearchTimer=0;
+function reviewBrands(profiles,done,onlyCard=null){
+  const groups=onlyCard?[{p:profiles[0],cards:[onlyCard],name:onlyCard.name}]:unresolvedBrandGroups(profiles);
+  if(!groups.length){done();return;}
+  brandReviewSession={groups,index:0,done,onlyCard:!!onlyCard,matched:0,custom:0};
+  renderBrandReview();
+}
+function endBrandReview(){
+  clearTimeout(brandSearchTimer);
+  const session=brandReviewSession;brandReviewSession=null;
+  if(session)session.done();
+}
+function renderBrandReview(){
+  clearTimeout(brandSearchTimer);
+  const session=brandReviewSession;
+  if(!session)return;
+  if(session.index>=session.groups.length){
+    endBrandReview();
+    notice(session.matched+" association(s), "+session.custom+" choix personnalisé(s).");return;
+  }
+  const group=session.groups[session.index],p=group.p,country=effectiveCountry(p);
+  if(!state.profiles.includes(p)||p.link){session.index++;renderBrandReview();return;}
+  page("brand-review","Reconnaissance des enseignes");settings.hidden=true;
+  const panel=el("section",undefined,"settings-card brand-review-card");
+  panel.append(el("small",session.onlyCard?"Choix manuel":("Enseigne "+(session.index+1)+" / "+session.groups.length),"money-hint"),
+    el("h1",group.name),el("p",p.name+" · "+group.cards.length+" carte(s) concernée(s)","money-hint"),
+    el("p","Choisis une enseigne pour associer son logo et ses liens. Tes noms, codes-barres et commentaires restent inchangés."));
+  const search=input("","search");search.placeholder="Rechercher une autre enseigne";search.setAttribute("aria-label","Rechercher une autre enseigne");
+  const results=el("div",undefined,"brand-review-results");results.setAttribute("aria-live","polite");
+  const choice=(brand,custom=false)=>{
+    if(!state.profiles.includes(p)||p.link||!canEdit(p)){endBrandReview();return;}
+    const snapshot=group.cards.map(c=>[c,c.brand,c.brandCustom]);
+    for(const c of group.cards){
+      c.brand=custom?"":brand.id;
+      if(custom)c.brandCustom=true;else delete c.brandCustom;
+    }
+    try{save();}catch{
+      for(const [c,old,flag] of snapshot){c.brand=old;if(flag===undefined)delete c.brandCustom;else c.brandCustom=flag;}
+      notice("Enregistrement impossible. Réessaie.");return;
+    }
+    if(custom)session.custom+=group.cards.length;else session.matched+=group.cards.length;
+    session.index++;renderBrandReview();
+  };
+  function draw(){
+    if(screen!=="brand-review"||brandReviewSession!==session||session.groups[session.index]!==group)return;
+    results.replaceChildren();
+    const manual=!!search.value.trim();
+    const options=brandSuggestions(manual?search.value:group.name,country,manual);
+    results.append(el("h2",manual?"Résultats de recherche":"Enseignes possibles"));
+    if(!options.length)results.append(el("p","Aucune correspondance fiable. Recherche une autre enseigne ou conserve la carte personnalisée.","money-hint"));
+    for(const item of options){
+      const b=item.brand;
+      const btn=button("",()=>choice(b),"row brand-review-choice");
+      const copy=el("div");copy.append(el("b",b.name));
+      const host=(()=>{try{return new URL(b.website).hostname.replace(/^www\./,"");}catch{return "";}})();
+      const label=[b.category,host,item.regional?"Dans ton pays":""].filter(Boolean).join(" · ");
+      if(label)copy.append(el("small",label,"money-hint"));
+      btn.append(logo(b),copy,el("span","›"));results.append(btn);
+    }
+  }
+  search.oninput=()=>{clearTimeout(brandSearchTimer);brandSearchTimer=setTimeout(draw,160);};
+  panel.append(search,results,button("Conserver comme carte personnalisée",()=>choice(null,true)),
+    button("Passer pour le moment",()=>{session.index++;renderBrandReview();}),button("Terminer plus tard",endBrandReview));
+  main.append(panel);draw();
 }
 function repairLocalBrands(){
   const changed=[];
@@ -1484,6 +1627,7 @@ function detail(id) {
         detail(id);
       }),
       button("Modifier", () => edit(c)),
+      ...(!profile().link?[button("Associer ou changer l’enseigne",()=>reviewBrands([profile()],()=>detail(id),c))]:[]),
     );
   if (state.links && b) {
     const links = el("section", undefined, "merchant-links");
@@ -1612,6 +1756,7 @@ function prefs() {
   const countryRow=el("div",undefined,"settings-country-row");countryRow.append(countrySelector,countryRefresh);
   main.append(card("pin","Pays des enseignes","Choisis les enseignes de ton pays.",countryRow,countryStatus,el("p","Le filtre concerne uniquement l’ajout de cartes. Tes cartes existantes restent visibles.","settings-help")));
   paintCountryStatus();requestCountry();
+  if(!p.link)main.append(card("cards","Reconnaissance des enseignes","Retrouve les logos des cartes importées ou non reconnues.",button("Vérifier mes cartes",()=>{repairLocalBrands();if(!unresolvedBrandGroups([p]).length){notice("Toutes les cartes sont associées ou personnalisées.");return;}reviewBrands([p],prefs);})));
   const t=select([["system","Automatique"],["light","Clair"],["dark","Noir (AMOLED)"]],state.theme);
   t.setAttribute("aria-label","Thème");t.onchange=()=>{state.theme=t.value;applyTheme();save();};
   startupSelector.setAttribute("aria-label","Écran au démarrage");
@@ -1676,7 +1821,8 @@ function decodeProfile(data,preserveIds=false) {
         return {
           id,
           name: c.name.slice(0, 150),
-          brand: (!preserveIds && matchBrand(c,byId,brandNames)?.id) || (typeof c.brand === "string" ? c.brand : ""),
+          brand: c.brandCustom===true?"":(typeof c.brand === "string" ? c.brand : ""),
+          ...(c.brandCustom===true?{brandCustom:true}:{}),
           value: c.value,
           format: c.format,
           note: String(c.note || "").slice(0, 10000),
@@ -1795,8 +1941,8 @@ window.walletEvent = (type, a, b, c, d) => {
           if(["system","light","dark"].includes(data.preferences?.theme))state.theme=data.preferences.theme;
           if(typeof data.preferences?.links==="boolean")state.links=data.preferences.links;
         }
-        state.setupDone=true;giftMode=false;save();applyTheme();openStartup();
-        notice("Sauvegarde restaurée. Reconfigure Drive si nécessaire.");return;
+        state.setupDone=true;giftMode=false;save();repairLocalBrands();applyTheme();
+        reviewBrands(restored,()=>{openStartup();notice("Sauvegarde restaurée. Reconfigure Drive si nécessaire.");});return;
       }
       if(type==="linked"){
         const existing=state.profiles.find(p=>p.link===b);
@@ -1824,11 +1970,11 @@ window.walletEvent = (type, a, b, c, d) => {
       state.active = p.id;
       if(type==="linked"){
         if(!Wallet.acceptNewShared(p.id,b,a,JSON.stringify(state)))throw Error();
-      }else save();
-      home();
-      notice(
-        type === "linked" ? "Profil familial actualisé" : "Profil importé",
-      );
+      }else {
+        save();repairLocalBrands();
+        reviewBrands([p],()=>{home();notice("Profil importé");});return;
+      }
+      home();notice("Profil familial actualisé");
     } catch {
       notice("Fichier de profil invalide");
     }
@@ -1836,6 +1982,7 @@ window.walletEvent = (type, a, b, c, d) => {
 };
 window.goBack = () => {
   const support=document.querySelector("#settings-support-dialog[open]");if(support){support.close();return;}
+  if(screen==="brand-review"){endBrandReview();return;}
   if (screen === "home" && homeView!=="dashboard") openWallet("dashboard");
   else if (screen === "home" || screen === "setup") Wallet.close();
   else if(screen==="shopping-ai"&&shoppingAiSession().settingsOpen)liaToggleSettings(shoppingAiSession());
@@ -1847,7 +1994,7 @@ window.goBack = () => {
   else home();
 };
 back.onclick = window.goBack;
-settings.onclick = () => screen==='shopping-ai' ? liaToggleSettings(shoppingAiSession()) : prefs();
+settings.onclick = () => screen==='brand-review'?endBrandReview():screen==='shopping-ai' ? liaToggleSettings(shoppingAiSession()) : prefs();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { requestReleaseCheck(); checkHomeStatus(); } });
 window.addEventListener("focus",()=>requestReleaseCheck());
 setInterval(()=>requestReleaseCheck(),5*60*1000);
