@@ -43,6 +43,42 @@ const norm = (s) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
+// Imported cards often contain only the merchant name. Match conservatively.
+const brandNames = new Map();
+function brandKey(value) {
+  return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/&/g,"et").replace(/[^a-z0-9]/g,"");
+}
+function matchBrand(card, ids, names, country="all") {
+  const existing=ids.get(card.brand);
+  if(existing)return existing;
+  const aliases={leclerc:"eleclerc",decathlonfrance:"decathlon"};
+  const key=brandKey(card.name);
+  if(!key||!/[a-z]/.test(key))return undefined;
+  const exact=names.get(key)||[];
+  const candidates=exact.length?exact:(names.get(aliases[key])||[]);
+  if(candidates.length===1)return candidates[0];
+  if(country!=="all"){
+    const regional=candidates.filter(b=>brandInCountry(b,country));
+    if(regional.length===1)return regional[0];
+  }
+  return undefined;
+}
+function cardBrand(card,p=profile()){
+  return matchBrand(card,byId,brandNames,effectiveCountry(p));
+}
+function repairLocalBrands(){
+  const changed=[];
+  for(const p of state.profiles){
+    if(p.link)continue; // Shared profiles are resolved visually without changing remote data.
+    for(const c of p.cards){
+      const b=cardBrand(c,p);
+      if(b&&c.brand!==b.id){changed.push([c,c.brand]);c.brand=b.id;}
+    }
+  }
+  if(changed.length){
+    try{save();}catch{for(const [c,old] of changed)c.brand=old;}
+  }
+}
 const profile = () =>
   state.profiles.find((p) => p.id === state.active) || state.profiles[0];
 
@@ -322,7 +358,7 @@ function nearbyIndex(stores){
 }
 function nearbyDistance(card,index){
   if(!index)return Infinity;
-  const brand=byId.get(card.brand);
+  const brand=cardBrand(card);
   const id=brand?.id||"";
   const key=nearbyKey(brand?.name||card.name);
   return /^Q[0-9]+$/.test(id)?Math.min(index.ids.get(id)??Infinity,index.unidentified.get(key)??Infinity):index.names.get(key)??Infinity;
@@ -1028,7 +1064,7 @@ function dashboard(p){
       const grid=el("div",undefined,"dashboard-stores");
       for(const c of cards.slice(0,3)){
         const b=button("",()=>detail(c.id),"dashboard-store");
-        b.append(logo(byId.get(c.brand)||c),el("b",c.name),el("small",distanceText(nearbyDistance(c,nearbyData.index),nearbyData.accuracy)));grid.append(b);
+        b.append(logo(cardBrand(c)||c),el("b",c.name),el("small",distanceText(nearbyDistance(c,nearbyData.index),nearbyData.accuracy)));grid.append(b);
       }
       results.append(grid,button("Voir toutes mes cartes",()=>openWallet("cards"),"dashboard-link"));
     }
@@ -1115,7 +1151,7 @@ function home(refresh=true) {
       }
       const item=row(
           c.name,
-          byId.get(c.brand) || c,
+          cardBrand(c) || c,
           () => detail(c.id),
           isGift(c) ? giftLabel(c)+(c.expiry&&c.expiry<todayLocal()?" · Expiré":c.validFrom&&c.validFrom>todayLocal()?" · À venir":"") : c.fav ? "★" : "›",
         );
@@ -1332,6 +1368,8 @@ function edit(c) {
           Object.assign(draft,{initialCents:start,balanceCents:left,expiry:expiry.value});
           delete draft.giftForm;
         }
+        const resolved=cardBrand(draft);
+        if(resolved)draft.brand=resolved.id;
         const cards = profile().cards;
         if (draft.id)
           cards[cards.findIndex((x) => x.id === draft.id)] = { ...draft };
@@ -1350,7 +1388,7 @@ function detail(id) {
   selected = id;
   const c = profile().cards.find((x) => x.id === id);
   if (!c) return home();
-  const b = byId.get(c.brand);
+  const b = cardBrand(c);
   giftMode=isGift(c);
   page("card",isVoucher(c)?"Mon bon d’achat":giftMode?"Ma carte cadeau":"Ma carte");
   main.append(logo(b||c),el("h1",c.name));
@@ -1577,7 +1615,7 @@ function decodeProfile(data,preserveIds=false) {
         return {
           id,
           name: c.name.slice(0, 150),
-          brand: typeof c.brand === "string" ? c.brand : "",
+          brand: (!preserveIds && matchBrand(c,byId,brandNames)?.id) || (typeof c.brand === "string" ? c.brand : ""),
           value: c.value,
           format: c.format,
           note: String(c.note || "").slice(0, 10000),
@@ -1762,7 +1800,10 @@ applyTheme();
     for (const b of brands) {
       b.key = norm(b.name);
       byId.set(b.id, b);
+      const key=brandKey(b.name);
+      if(key){if(!brandNames.has(key))brandNames.set(key,[]);brandNames.get(key).push(b);}
     }
+    repairLocalBrands();
     if (!state.setupDone) setup(); else openStartup();
     loadShoppingCatalog();
   } catch {
