@@ -1060,10 +1060,10 @@ function shoppingAiPage(follow=false){
   settingsBox.open=true;intro.append(settingsBox);
   const modelPanel=el("section",undefined,"shopping-ai-panel");modelPanel.id="shopping-model-panel";
   modelPanel.append(el("h2","Choisir une IA locale"),el("p","Gemma 4 E2B (2,59 Go), E4B (3,66 Go) ou Qwen3.5-4B INT4 (2,75 Go, expérimental). Sans compte ni clé API après téléchargement. Le modèle actuel est conservé jusqu’à validation du nouveau.","money-hint"));
-  const modelButton=button("Choisir Gemma ou Qwen",()=>Wallet.shoppingAiSettings());modelButton.id="shopping-model-button";
+  const modelButton=button("Gérer dans Profil",()=>{shoppingAiPauseAudio(s);prefs();document.getElementById("profile-ai-card")?.scrollIntoView({block:"start"});});modelButton.id="shopping-model-button";
   const modelProgress=el("p","","money-hint");modelProgress.id="shopping-model-status";modelProgress.setAttribute("aria-live","polite");
   modelPanel.append(modelButton,modelProgress);
-  main.append(modelPanel);if(s.settingsOpen){main.append(intro);modelPanel.append(button("Gérer le modèle IA",()=>Wallet.shoppingAiManage()));}
+  main.append(modelPanel);if(s.settingsOpen)main.append(intro);
   if(!s.settingsOpen&&!s.messages.length&&!s.pending){
     const welcome=el("section",undefined,"lia-welcome");
     welcome.append(el("small","Lia · ton assistante"),el("h1","Qu’est-ce qu’on prépare ?"),el("p",liaWelcome));
@@ -1139,14 +1139,31 @@ function shoppingAiPage(follow=false){
   else if(same)main.scrollTop=oldScroll;
   if(!same&&s.voiceMode&&!s.pending)shoppingAiRetry(s,350);
 }
+function localAiModelLabel(){
+  const model=Wallet.shoppingAiModel();
+  return model==="QWEN35_4B"?"Qwen3.5-4B INT4":model?"Gemma 4 "+model:"Aucun modèle installé";
+}
+function refreshProfileAiModel(){
+  if(screen!=="settings")return;
+  const label=document.getElementById("profile-ai-model"),status=document.getElementById("profile-ai-status"),action=document.getElementById("profile-ai-manage");
+  if(!label||!status||!action)return;
+  const active=Wallet.shoppingAiDownloadActive(),installed=Wallet.shoppingAiConfigured();
+  const model=localAiModelLabel(),message=Wallet.shoppingAiDownloadStatus();
+  if(label.textContent!==model)label.textContent=model;
+  if(status.textContent!==message)status.textContent=message;
+  const title=active?"Installation en cours…":installed?"Gérer le modèle IA":"Choisir et installer une IA";
+  if(action.textContent!==title)action.textContent=title;
+  action.disabled=active||!!shoppingAiRequest;
+}
 function refreshShoppingModelDownload(){
+  if(screen==="settings"){refreshProfileAiModel();return;}
   if(screen!=="shopping-ai")return;
   const btn=document.getElementById("shopping-model-button"),status=document.getElementById("shopping-model-status"),panel=document.getElementById("shopping-model-panel");
   if(!btn||!status||!panel)return;
   const active=Wallet.shoppingAiDownloadActive(), installed=Wallet.shoppingAiConfigured();
   panel.hidden=installed&&!shoppingAiSession().settingsOpen;
-  btn.textContent=active?"Téléchargement en arrière-plan…":"Choisir Gemma ou Qwen";
-  btn.disabled=active;
+  btn.textContent="Gérer dans Profil";
+  btn.disabled=false;
   const message=Wallet.shoppingAiDownloadStatus();
   if(status.textContent!==message)status.textContent=message;
   document.querySelectorAll("[data-requires-shopping-ai]").forEach(b=>b.disabled=!!shoppingAiRequest||shoppingAiSession().pending||(!b.dataset.basicAssistant&&(!installed||active)));
@@ -1172,8 +1189,8 @@ function shoppingAiEvent(type,a,b){
       else if(s.voiceMode){shoppingAiSend(String(a).trim());}else if(shoppingAiInput){shoppingAiInput.value=(shoppingAiInput.value+" "+a).trim().slice(0,2000);s.draft=shoppingAiInput.value;shoppingAiSetVoice(s,"idle","");}
     }return;
   }
-  if(type==="shopping-ai-download"){if(screen==="shopping-ai"){shoppingAiSession().status="Installation du modèle : "+a+" %";shoppingAiPage();}return;}
-  if(type==="shopping-ai-config"){if(screen==="shopping-ai")refreshShoppingModelDownload();notice(a);return;}
+  if(type==="shopping-ai-download"){if(screen==="shopping-ai"){shoppingAiSession().status="Installation du modèle : "+a+" %";shoppingAiPage();}else if(screen==="settings")refreshProfileAiModel();return;}
+  if(type==="shopping-ai-config"){refreshShoppingModelDownload();notice(a);return;}
   if(!shoppingAiRequest||shoppingAiRequest.id!==a)return;
   const p=state.profiles.find(p=>p.id===shoppingAiRequest.profile);
   if(type==="shopping-ai-progress"){
@@ -1872,6 +1889,11 @@ function prefs() {
   toggle.append(walletIcon("plus"),el("span","Créer un nouveau profil"));toggle.setAttribute("aria-expanded","false");
   newPanel.append(field("Nouveau profil",newName),create);
   main.append(card("user","Profil","Gère tes profils d’utilisation.",field("Profil actif",ps),toggle,newPanel));
+  const aiLabel=el("p",localAiModelLabel(),"settings-heading");aiLabel.id="profile-ai-model";
+  const aiStatus=el("p","","settings-help");aiStatus.id="profile-ai-status";aiStatus.setAttribute("role","status");aiStatus.setAttribute("aria-live","polite");
+  const aiManage=button("",()=>Wallet.shoppingAiSettings(),"primary");aiManage.id="profile-ai-manage";
+  const aiCard=card("database","Intelligence artificielle locale · Lia","Choisis, change, actualise ou supprime le modèle avant de lancer Lia.",aiLabel,aiStatus,aiManage,el("p","Gemma E2B, Gemma E4B ou Qwen3.5-4B. Le modèle est commun aux profils de ce téléphone ; sa suppression ne touche pas aux cartes ni aux listes de courses.","settings-help"));
+  aiCard.id="profile-ai-card";main.append(aiCard);refreshProfileAiModel();
   const startupSelector=select(startupViews,startupView(p));startupSelector.id="startup-view";
   startupSelector.onchange=()=>{
     const old=p.startupView;p.startupView=startupViews.some(([key])=>key===startupSelector.value)?startupSelector.value:"dashboard";
