@@ -256,6 +256,14 @@ class WalletDeviceTest {
             assertEquals("true",js(scenario,"(()=>{window.goBack();return screen==='shopping-ai'&&!shoppingAiSession().settingsOpen&&!document.querySelector('.shopping-ai-household');})()"))
         }
     }
+    @Test fun liaSwitchesFromRecipeToGroceryListWithoutModel() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true",js(scenario,"(()=>{shoppingAiPage();const p=profile(),s=shoppingAiSession(p),cfg=shoppingAiPrefs(p);const before={...cfg};try{cfg.preferences='';cfg.stock='œufs et fromage';s.messages=[{role:'assistant',text:'Que veux-tu cuisiner avec tes œufs ?'}];s.inventoryAwait='append';shoppingAiSend('je veux juste une liste de courses pour remplir le frigo');return s.intent==='shopping'&&!s.inventoryAwait&&!s.pending&&shoppingAiRequest===null&&s.proposal.length>5&&s.messages.at(-1).text.includes('liste de base')&&cfg.stock==='œufs et fromage'&&s.proposal.every(x=>x.qty>0);}finally{Object.assign(cfg,before);}})()"))
+            assertEquals("true",js(scenario,"(()=>{const s=shoppingAiSession();shoppingAiSend('tu m’écoutes pas');return !s.pending&&s.messages.at(-1).text.includes('Désolée');})()"))
+            assertEquals("true",js(scenario,"liaIntent('une liste de courses sans recettes')==='shopping'&&liaIntent('donne moi une recette')==='recipe'&&!liaSimpleGroceries('liste de courses sans lait',{preferences:''})&&!liaSimpleGroceries('liste de courses',{preferences:'allergie aux noix'})"))
+        }
+    }
     @Test fun shoppingAssistantAnswersSimpleGreetingWithoutLoadingModel() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

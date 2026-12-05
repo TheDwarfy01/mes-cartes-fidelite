@@ -844,6 +844,56 @@ function shoppingAiLocalReply(s,text,answer,action=false,slow=false){
   s.draft="";s.status="";shoppingAiPage(true);
   if(s.voiceMode){shoppingAiSetVoice(s,"speaking","Je te réponds…");if(slow)Wallet.shoppingSpeakSlow(answer);else Wallet.shoppingSpeak(answer);}
 }
+// Route the latest explicit request before using conversation history.
+function liaText(text){return norm(String(text||"")).replace(/[’']/g," ").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();}
+function liaIntent(text){
+  const q=liaText(text);
+  if(/^(?:tu ne m ecoutes pas|tu m ecoutes pas|tu n ecoutes pas|tu ne comprends pas|tu comprends pas|ce n est pas ce que je demande|c est pas ce que je demande|tu te repetes|arrete de te repeter)$/.test(q))return "repair";
+  const shopping=/\b(?:liste (?:de |des )?(?:courses|achats)|(?:mes|les|des) courses|faire (?:des|les) courses|quoi acheter|que dois je acheter|quoi prendre|produits a acheter|remplir (?:le|mon|notre) frigo|remplis (?:le|mon|notre) frigo)\b/.test(q);
+  const recipe=/\b(?:recettes?|menus?|cuisiner|cuisine|repas)\b/.test(q);
+  const noRecipe=/\b(?:pas (?:de |des )?(?:recettes?|menus?|repas)|sans (?:recettes?|menus?|repas)|pas (?:envie|besoin) de cuisiner)\b/.test(q);
+  const noShopping=/\b(?:pas (?:de |des )?(?:courses|liste de courses)|sans (?:courses|liste de courses))\b/.test(q);
+  if(shopping&&!noShopping&&(!recipe||noRecipe))return "shopping";
+  if(recipe&&!noRecipe&&(!shopping||noShopping))return "recipe";
+  if(shopping&&!noShopping&&recipe&&!noRecipe)return "mixed";
+  if(/\b(?:inventaire|stock|contenu du frigo|faire le point|fais le point)\b/.test(q))return "inventory";
+  return "";
+}
+// Deliberately narrow fast path: only plain grocery requests, never dietary or
+// budget restrictions, named products, or complex multi-part instructions.
+function liaSimpleGroceries(text,cfg){
+  if(String(cfg.preferences||"").trim())return false;
+  const q=liaText(text);
+  const clean=q.replace(/^(?:(?:coucou|salut|bonjour|alors|non|oui|en fait|s il te plait|stp|je veux|je voudrais|j aimerais|peux tu|pourrais tu|tu peux|juste|seulement|simplement|me|fais moi|fais|prepare moi|prepare|donne moi|donne|propose moi|propose|creer|faire|preparer|avoir|une|ma|mes|la|les) )+/,"").replace(/ (?:s il te plait|stp|merci|sans recettes?|sans menus?|pas de recettes?|pas de menus?)$/,"");
+  return /^(?:(?:liste (?:de |des )?courses|courses)(?: (?:pour )?(?:remplir|reapprovisionner|remplir a nouveau) (?:le|mon|notre) frigo)?|(?:remplir|reapprovisionner) (?:le|mon|notre) frigo)$/.test(clean);
+}
+function liaGroceryProposal(cfg,current=[]){
+  const people=Math.max(1,Math.min(30,Number(cfg.people)||4)),days=Math.max(1,Math.min(14,Number(cfg.days)||7));
+  const scale=Math.max(.5,Math.min(5,people*days/28));
+  // Suggestions only, not a claim that the stock is empty or that every item is needed.
+  const base=[
+    ["Lait",2,"L","Produits laitiers"],["Yaourts nature",8,"","Produits laitiers"],["Œufs",6,"","Produits laitiers"],["Fromage",.25,"kg","Produits laitiers"],["Beurre",.25,"kg","Produits laitiers"],
+    ["Carottes",1,"kg","Fruits et légumes"],["Tomates",.5,"kg","Fruits et légumes"],["Concombre",1,"","Fruits et légumes"],["Salade verte",1,"","Fruits et légumes"],["Pommes",1,"kg","Fruits et légumes"],["Bananes",1,"kg","Fruits et légumes"],
+    ["Poulet",.8,"kg","Viandes"],["Poisson",.5,"kg","Poissons"],["Jambon",1,"paquet","Charcuterie"]
+  ];
+  const existing=new Set(current.filter(x=>!x.done).map(x=>liaText(x.name)));
+  const stock=liaText(cfg.stock).replace(/\boeufs?\b/g,"oeuf");
+  const stockKnown=name=>{
+    const key=liaText(name).replace(/\boeufs?\b/g,"oeuf");
+    if(!key||/\b(?:pas|sans|plus|manque|acheter|vide)\b/.test(stock))return false;
+    return (" "+stock+" ").includes(" "+key+" ");
+  };
+  return base.filter(([name])=>!existing.has(liaText(name))&&!stockKnown(name)).map(([name,n,unit,category])=>({name,qty:unit==="kg"?Math.max(.1,Math.round(n*scale*10)/10):Math.max(1,Math.round(n*scale)),unit,category,selected:true}));
+}
+function liaFastShopping(p,s,text){
+  const cfg=shoppingAiPrefs(p);
+  if(!liaSimpleGroceries(text,cfg))return false;
+  s.inventoryAwait=false;s.favoriteProposal=[];s.webQuery="";
+  s.proposal=liaGroceryProposal(cfg,shoppingList(p));
+  s.intent="shopping";
+  const answer=s.proposal.length?"Voici une liste de base pour remplir ton frigo, avec des quantités indicatives. Sélectionne ce qui te manque, puis je l’ajouterai à tes courses.":"Les produits de base sont déjà dans ta liste ou ton inventaire. Dis-moi si tu veux d’autres suggestions.";
+  shoppingAiLocalReply(s,text,answer,true);return true;
+}
 function shoppingAiLocalAction(p,s,text){
   const q=norm(text).replace(/[’']/g," ").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
   const last=shoppingAiLastAnswer(s), rows=s.proposal.filter(x=>x.selected);
@@ -891,6 +941,20 @@ function shoppingAiSend(text,approvedWebQuery=""){
   text=String(text||"").trim().slice(0,2000);
   if(!text||s.pending||shoppingAiRequest)return;
   shoppingAiPauseAudio(s);
+  const intent=approvedWebQuery?"":liaIntent(text);
+  if(!approvedWebQuery&&intent==="repair"){
+    s.inventoryAwait=false;s.webQuery="";
+    const last=s.messages.slice().reverse().find(m=>m.role==="user"&&liaIntent(m.text)!=="repair");
+    if(last&&liaIntent(last.text)==="shopping"&&liaSimpleGroceries(last.text,cfg)){
+      s.proposal=liaGroceryProposal(cfg,shoppingList(p));s.favoriteProposal=[];s.intent="shopping";
+      shoppingAiLocalReply(s,text,"Désolée, tu veux une liste de courses, pas une recette. Voici les produits à vérifier.",true);return;
+    }
+    shoppingAiLocalReply(s,text,"Désolée, j’ai mal compris. Dis-moi ce que tu veux maintenant et je repars de ta dernière demande.",true);return;
+  }
+  if(!approvedWebQuery&&intent==="shopping"){
+    s.inventoryAwait=false;
+    if(liaFastShopping(p,s,text))return;
+  }
   if(!approvedWebQuery&&shoppingAiLocalAction(p,s,text))return;
   const quickReply=!approvedWebQuery?shoppingAiQuickReply(text):"";
   if(quickReply){
@@ -902,19 +966,20 @@ function shoppingAiSend(text,approvedWebQuery=""){
   }
   if(!Wallet.shoppingAiConfigured()){s.status="Installe Gemma E2B ou E4B pour une conversation libre. Les salutations restent accessibles.";shoppingAiSetVoice(s,"idle","Touche le frigo pour reprendre");shoppingAiPage();return;}
   const items=xs=>xs.map(({name,qty,unit,done})=>({name,qty,unit,done}));
-  const q=norm(text), previous=s.messages.slice(-2).map(x=>norm(x.text)).join(" ");
+  const q=norm(text), previous=s.messages.filter(x=>x.role==="user").slice(-1).map(x=>norm(x.text)).join(" ");
   const followup=/^(?:oui|non|ok|et |avec |sans |pour |plutot|continue|change|remplace|ajoute|fais|le meme|la meme|propose|donne|suggere)/.test(q);
-  const scope=q+(followup?" "+previous:"");
+  const scope=q+(!intent&&followup?" "+previous:"");
   const shopping=/\b(courses?|achats?|manquants?|produits?|liste|acheter|quantites?|stock|frigo)\b/.test(scope);
   const food=shopping||/\b(menus?|repas|recettes?|cuisin\w*|manger|dejeuner|diner|semaine|jours?|petit.dejeuner|idees?|propos\w*|suggestions?)\b/.test(scope);
   const habits=cfg.history&&/\b(habitudes?|historique|anciennes? listes?|dernieres? listes?|habituel\w*)\b/.test(scope);
   const favoriteContext=/\b(favoris?|preferes?)\b/.test(scope)||habits;
-  const payload={request:text,voiceMode:s.voiceMode,approvedWebQuery:String(approvedWebQuery).trim().slice(0,120),people:cfg.people,days:cfg.days,preferences:cfg.preferences,
+  const freshObjective=!!intent&&!approvedWebQuery;
+  const payload={request:text,intent:intent||"conversation",voiceMode:s.voiceMode,approvedWebQuery:String(approvedWebQuery).trim().slice(0,120),people:cfg.people,days:cfg.days,preferences:cfg.preferences,
     stock:food?cfg.stock:"",
     list:shopping?items(shoppingList(p).filter(x=>!x.done).slice(0,35)):[],
     favorites:favoriteContext?shoppingFavorites(p).slice(0,15):[],
     history:habits?shoppingHistory(p).slice(0,2).map(e=>({date:e.date,items:items(e.items.slice(0,15))})):[],
-    conversation:s.messages.slice(food||followup?-4:-2).map(x=>({role:x.role,text:x.text.slice(0,600)}))};
+    conversation:freshObjective?[]:s.messages.slice(food||followup?-4:-2).map(x=>({role:x.role,text:x.text.slice(0,350)}))};
   // Keep food preferences (including allergies) and the request intact. Drop optional context first.
   const budget=s.voiceMode?(food?2700:1600):(food?3500:2300);
   let compact=(shopping&&shoppingList(p).filter(x=>!x.done).length>35)||(habits&&shoppingHistory(p).length>2);
@@ -926,7 +991,7 @@ function shoppingAiSend(text,approvedWebQuery=""){
   if(JSON.stringify(payload).length>6000){s.status="Contexte trop volumineux. Raccourcis le stock ou les préférences dans Mon foyer et mon frigo.";shoppingAiSetVoice(s,"idle","Touche le frigo pour reprendre");shoppingAiPage();return;}
   if(compact)payload.contextPartial=true;
   s.messages.push({role:"user",text});s.pending=true;s.partial="";s.earlySpoken=false;s.status="Gemma prépare sa réponse…";s.proposal=[];s.favoriteProposal=[];s.webQuery="";
-  shoppingAiRequest={id:uid(),profile:p.id};s.draft="";
+  shoppingAiRequest={id:uid(),profile:p.id,intent,request:text};s.intent=intent||s.intent||"";s.draft="";
   try{Wallet.shoppingAiAsk(shoppingAiRequest.id,JSON.stringify(payload));}catch(e){shoppingAiRequest=null;s.pending=false;s.status="Impossible de lancer le moteur local. Réessaie.";}
   shoppingAiPage(true);
   if(!s.pending&&s.voiceMode)shoppingAiRetry(s);
@@ -1071,13 +1136,14 @@ function shoppingAiEvent(type,a,b){
     if(screen==="shopping-ai"&&profile().id===p.id){
       const follow=shoppingAiAtBottom(),preview=document.getElementById("shopping-ai-stream");if(preview){preview.textContent=partial;if(follow)shoppingAiFollow();}
       // Speak the complete answer field as soon as it closes, before remaining JSON fields finish.
-      if(s.voiceMode&&!s.earlySpoken&&!document.hidden){
+      if(s.voiceMode&&!s.earlySpoken&&!document.hidden&&shoppingAiRequest.intent!=="shopping"){
         const match=/"answer"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(String(b));
         if(match){let answer="";try{answer=JSON.parse(match[1]);}catch{}if(answer.trim()){s.earlySpoken=true;shoppingAiSetVoice(s,"speaking","Je te réponds…");Wallet.shoppingSpeak(answer);}}
       }
     }
     return;
   }
+  const completedRequest=shoppingAiRequest;
   shoppingAiRequest=null;
   if(!p)return;
   const s=shoppingAiSession(p);s.pending=false;
