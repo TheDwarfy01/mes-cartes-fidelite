@@ -8,9 +8,10 @@ const end = js.indexOf("const profile = () =>", start);
 assert.ok(start >= 0 && end > start);
 const logic = js.slice(start,end);
 const run = new Function("assert","navigator",logic + `
-let byId=new Map(), profile=()=>({brandRegion:"FR"}), effectiveCountry=p=>p.brandRegion||"all";
+const norm=s=>s.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
+let brands=[], byId=new Map(), profile=()=>({brandRegion:"FR"}), effectiveCountry=p=>p.brandRegion||"all";
 function brandInCountry(b,c){return c==="all"||(b.regions||[]).includes(c)}
-const add=(id,name,regions=["FR"])=>{const b={id,name,logo:id+".webp",regions};byId.set(id,b);let k=brandKey(name);brandNames.set(k,[...(brandNames.get(k)||[]),b]);return b;};
+const add=(id,name,regions=["FR"])=>{const b={id,name,logo:id+".webp",regions,category:"Alimentation"};brands.push(b);byId.set(id,b);let k=brandKey(name);brandNames.set(k,[...(brandNames.get(k)||[]),b]);return b;};
 const mc=add("Q38076","McDonald’s"),ca=add("carrefour","Carrefour"),st=add("Q37158","Starbucks"),ikea=add("Q54078","IKEA");
 for(const name of ["Mc Donald's","McDonald’s","McDonalds","McDonald","MacDonalds","McDo"])assert.equal(cardBrand({name}),mc,name);
 assert.equal(cardBrand({name:"IKEA Family"}),ikea);
@@ -31,6 +32,22 @@ assert.equal(unresolvedBrandGroups([p])[0].cards.length,2);
 assert.equal(unresolvedBrandGroups([{...p,link:"shared"}]).length,0);
 assert.equal(cardBrand({name:"constructor"}),undefined);
 assert.equal(cardBrand({name:"McDonald's",brand:metro1.id}),metro1);
+// Synthetic brands, absent from all hardcoded aliases, exercise the generic engine.
+const novel=add("future-1","Épicerie Lune");
+assert.equal(cardBrand({name:"EPICERIE-LUNE"}),novel);
+assert.equal(cardBrand({name:"Epicerie Lue"}),undefined);
+assert.equal(brandSuggestions("Epicerie Lue","FR")[0].brand,novel);
+assert.ok(brandSuggestions("Epicerie Lune Rewards","FR").some(x=>x.brand===novel));
+assert.ok(pickerBrandMatches("Epicerie Lue","FR","Alimentation").includes(novel));
+assert.ok(!pickerBrandMatches("Epicerie Lue","CA","Alimentation").includes(novel));
+assert.ok(!pickerBrandMatches("Epicerie Lue","FR","Auto").includes(novel));
+const international=add("future-2","東京商店",["JP"]);
+assert.equal(cardBrand({name:"東京 商店"}),international);
+assert.ok(pickerBrandMatches("東京","JP").includes(international));
+const synthetic=add("future-3","Maison Orbit");
+assert.equal(brandSuggestions("Maison Oribt","FR")[0].brand,synthetic);
+assert.ok(pickerBrandMatches("Maison Oribt").includes(synthetic));
+assert.ok(brandSuggestions("Maison Orbit Club","FR").some(x=>x.brand===synthetic));
 `);
 run(assert,{language:"fr-FR"});
 console.log("Merchant matching checks passed");

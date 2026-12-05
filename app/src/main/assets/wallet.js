@@ -46,7 +46,7 @@ const norm = (s) =>
 // Imported cards often contain only the merchant name. Match conservatively.
 const brandNames = new Map();
 function brandKey(value) {
-  return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/&/g,"et").replace(/[^a-z0-9]/g,"");
+  return String(value||"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/&/g,"et").replace(/[^\p{L}\p{N}]/gu,"");
 }
 // Stable identities for international chains, plus exact regional aliases.
 const priorityBrandIds={
@@ -69,7 +69,7 @@ function matchBrand(card, ids, names, country="all") {
   const existing=ids.get(card.brand);
   if(existing)return existing;
   const key=brandKey(card.name);
-  if(!key||!/[a-z]/.test(key))return undefined;
+  if(!key||!/[\p{L}]/u.test(key))return undefined;
   const exact=names.get(key)||[];
   const preferred=knownIds(key,country).map(id=>ids.get(id)).filter(Boolean);
   if(preferred.length){
@@ -154,12 +154,12 @@ function ensureSuggestionIndex(){
   }
   indexedBrandNames=brandNames;indexedBrandSize=brandNames.size;
 }
-function brandSuggestions(name,country="all",manual=false){
+function brandSuggestions(name,country="all",manual=false,accept=()=>true){
   const key=brandKey(name);
   if(!key||key.length>100)return [];
   const matches=new Map();
   const offer=(b,score)=>{
-    if(!b)return;
+    if(!b||!accept(b))return;
     const regional=country!=="all"&&brandInCountry(b,country);
     const previous=matches.get(b.id);
     if(!previous||score>previous.score)matches.set(b.id,{brand:b,score,regional});
@@ -168,6 +168,18 @@ function brandSuggestions(name,country="all",manual=false){
   for(const id of equivalent)offer(byId.get(id),1);
   for(const b of brandNames.get(key)||[])offer(b,1);
   for(const alias of Object.hasOwn(aliases,key)?aliases[key]:[])for(const b of brandNames.get(alias)||[])offer(b,.98);
+  // Common programme labels are treated as hints for ANY merchant, not a closed list.
+  // Never strip a label for automatic association: it may be a separate business.
+  const tokens=String(name||"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const suffixes=new Set(["family","rewards","reward","fidelite","loyalty","club","card","carte","membership","programme","program","plus","pro","vip"]);
+  let end=tokens.length;
+  while(end>1&&suffixes.has(tokens[end-1]))end--;
+  let start=0;
+  while(start<end-1&&suffixes.has(tokens[start]))start++;
+  if(start>0||end<tokens.length){
+    const base=brandKey(tokens.slice(start,end).join(" "));
+    if(base.length>=3)for(const b of brandNames.get(base)||[])offer(b,.94);
+  }
   if(key.length>=3){
     ensureSuggestionIndex();
     const limit=key.length<=4?1:key.length<=9?2:3;
@@ -189,6 +201,15 @@ function brandSuggestions(name,country="all",manual=false){
     }
   }
   return [...matches.values()].sort((a,b)=>b.score-a.score||Number(b.regional)-Number(a.regional)||Number(!!b.brand.logo)-Number(!!a.brand.logo)||a.brand.name.localeCompare(b.brand.name,"fr")||String(a.brand.id).localeCompare(String(b.brand.id))).slice(0,manual?30:5);
+}
+// Picker and import review share the same universal catalogue matching engine.
+function pickerBrandMatches(text,country="all",category=""){
+  const accept=b=>brandInCountry(b,country)&&(!category||b.category===category);
+  const raw=norm(String(text||"").trim()), key=brandKey(text);
+  if(!raw)return brands.filter(accept);
+  const direct=brands.filter(b=>accept(b)&&(norm(b.name).includes(raw)||(key&&brandKey(b.name).includes(key))));
+  const ranked=brandSuggestions(text,country,true,accept).map(x=>x.brand);
+  return [...new Map([...direct,...ranked].map(b=>[b.id,b])).values()];
 }
 function unresolvedBrandGroups(profiles){
   const groups=[];
@@ -225,7 +246,7 @@ function renderBrandReview(){
     notice(session.matched+" association(s), "+session.custom+" choix personnalisé(s).");return;
   }
   const group=session.groups[session.index],p=group.p,country=effectiveCountry(p);
-  if(!state.profiles.includes(p)||p.link){session.index++;renderBrandReview();return;}
+  if(!state.profiles.includes(p)||!canEdit(p)){session.index++;renderBrandReview();return;}
   page("brand-review","Reconnaissance des enseignes");settings.hidden=true;
   const panel=el("section",undefined,"settings-card brand-review-card");
   panel.append(el("small",session.onlyCard?"Choix manuel":("Enseigne "+(session.index+1)+" / "+session.groups.length),"money-hint"),
@@ -234,7 +255,7 @@ function renderBrandReview(){
   const search=input("","search");search.placeholder="Rechercher une autre enseigne";search.setAttribute("aria-label","Rechercher une autre enseigne");
   const results=el("div",undefined,"brand-review-results");results.setAttribute("aria-live","polite");
   const choice=(brand,custom=false)=>{
-    if(!state.profiles.includes(p)||p.link||!canEdit(p)){endBrandReview();return;}
+    if(!state.profiles.includes(p)||!canEdit(p)){endBrandReview();return;}
     const snapshot=group.cards.map(c=>[c,c.brand,c.brandCustom]);
     for(const c of group.cards){
       c.brand=custom?"":brand.id;
@@ -1411,7 +1432,7 @@ function picker() {
   const categories=[...new Set(brands.map(b=>b.category).filter(Boolean))].sort((a,b)=>pickerCollator.compare(a,b));
   const category=select([["","Toutes les catégories"],...categories.map(c=>[c,c])],"");
   filters.append(field("Zone",places),field("Catégorie",category));
-  const custom=button("＋ Autre enseigne",()=>edit({...newGift(),brand:"",name:"",value:"",format:"CODE_128",note:"",fav:false}),"brand-picker-custom");
+  const custom=button("＋ Autre enseigne",()=>edit({...newGift(),brand:"",name:query.trim(),value:"",format:"CODE_128",note:"",fav:false}),"brand-picker-custom");
   const count=el("p",undefined,"brand-picker-count");
   count.setAttribute("aria-live","polite");
   const meta=el("div",undefined,"brand-picker-meta");meta.append(count,filters);
@@ -1422,7 +1443,7 @@ function picker() {
   const visible=el("div",undefined,"brand-picker-visible");track.append(visible);viewport.append(track);
   const alphabet=el("nav",undefined,"brand-picker-alphabet");alphabet.setAttribute("aria-label","Accès alphabétique");
   const letterButtons=new Map(), anchors=new Map();
-  let entries=[],rowHeight=76,lastStart=-1,lastEnd=-1,frame=0,activeLetter="";
+  let entries=[],rowHeight=76,lastStart=-1,lastEnd=-1,frame=0,activeLetter="",searchTimer=0;
   function setActive(letter){
     if(activeLetter===letter)return;
     activeLetter=letter;
@@ -1477,8 +1498,7 @@ function picker() {
     track.style.height=entries.length?(entries.length*rowHeight+Math.max(0,viewport.clientHeight-rowHeight))+"px":"0px";
   }
   function draw(){
-    const q=norm(query.trim());
-    const hits=brands.filter(b=>b.key.includes(q)&&brandInCountry(b,places.value)&&(!category.value||b.category===category.value));
+    const hits=pickerBrandMatches(query,places.value,category.value);
     hits.sort((a,b)=>pickerLetters.indexOf(pickerLetter(a.name))-pickerLetters.indexOf(pickerLetter(b.name))||pickerCollator.compare(a.name,b.name)||Number(!!b.fr)-Number(!!a.fr)||String(a.id).localeCompare(String(b.id)));
     entries=[];anchors.clear();let previous=null;
     for(const b of hits){
@@ -1495,13 +1515,13 @@ function picker() {
     sizeTrack();
     viewport.scrollTop=0;lastStart=-1;lastEnd=-1;activeLetter=null;render();
   }
-  search.oninput=()=>{query=search.value;draw();};
+  search.oninput=()=>{query=search.value;clearTimeout(searchTimer);searchTimer=setTimeout(draw,160);};
   places.onchange=()=>{zoneOverridden=true;draw();};category.onchange=draw;
   pickerCountryRefresh=()=>{if(!zoneOverridden){places.value=effectiveCountry();draw();}};
   viewport.addEventListener("scroll",scheduleRender,{passive:true});
   const resize=new ResizeObserver(()=>{if(!viewport.isConnected)return;sizeTrack();scheduleRender();});
   resize.observe(viewport);
-  pickerCleanup=()=>{resize.disconnect();if(frame)cancelAnimationFrame(frame);pickerCountryRefresh=null;};
+  pickerCleanup=()=>{resize.disconnect();clearTimeout(searchTimer);if(frame)cancelAnimationFrame(frame);pickerCountryRefresh=null;};
   draw();requestCountry();
 }
 function edit(c) {
@@ -1572,9 +1592,11 @@ function edit(c) {
           Object.assign(draft,{initialCents:start,balanceCents:left,expiry:expiry.value});
           delete draft.giftForm;
         }
-        const resolved=cardBrand(draft);
+        const p=profile();
+        const resolved=cardBrand(draft,p);
         if(resolved)draft.brand=resolved.id;
-        const cards = profile().cards;
+        const needsReview=!resolved&&draft.brandCustom!==true&&(!draft.id||brandKey(draft.name)!==brandKey(c.name));
+        const cards = p.cards;
         if (draft.id)
           cards[cards.findIndex((x) => x.id === draft.id)] = { ...draft };
         else {
@@ -1582,6 +1604,8 @@ function edit(c) {
           cards.push({ ...draft });
         }
         save();
+        const saved=cards.find(x=>x.id===draft.id);
+        if(needsReview&&saved){reviewBrands([p],()=>detail(saved.id),saved);return;}
         detail(draft.id);
       },
       "primary",
@@ -1627,7 +1651,7 @@ function detail(id) {
         detail(id);
       }),
       button("Modifier", () => edit(c)),
-      ...(!profile().link?[button("Associer ou changer l’enseigne",()=>reviewBrands([profile()],()=>detail(id),c))]:[]),
+      button("Associer ou changer l’enseigne",()=>reviewBrands([profile()],()=>detail(id),c)),
     );
   if (state.links && b) {
     const links = el("section", undefined, "merchant-links");
