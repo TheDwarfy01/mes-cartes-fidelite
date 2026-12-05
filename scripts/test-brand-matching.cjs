@@ -1,0 +1,36 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const js = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/wallet.js"), "utf8");
+new Function(js);
+const start = js.indexOf("const brandNames = new Map();");
+const end = js.indexOf("const profile = () =>", start);
+assert.ok(start >= 0 && end > start);
+const logic = js.slice(start,end);
+const run = new Function("assert","navigator",logic + `
+let byId=new Map(), profile=()=>({brandRegion:"FR"}), effectiveCountry=p=>p.brandRegion||"all";
+function brandInCountry(b,c){return c==="all"||(b.regions||[]).includes(c)}
+const add=(id,name,regions=["FR"])=>{const b={id,name,logo:id+".webp",regions};byId.set(id,b);let k=brandKey(name);brandNames.set(k,[...(brandNames.get(k)||[]),b]);return b;};
+const mc=add("Q38076","McDonald’s"),ca=add("carrefour","Carrefour"),st=add("Q37158","Starbucks"),ikea=add("Q54078","IKEA");
+for(const name of ["Mc Donald's","McDonald’s","McDonalds","McDonald","MacDonalds","McDo"])assert.equal(cardBrand({name}),mc,name);
+assert.equal(cardBrand({name:"IKEA Family"}),ikea);
+assert.equal(cardBrand({name:"Carrefor"}),undefined);
+assert.equal(brandSuggestions("Carrefor","FR")[0].brand,ca);
+assert.equal(brandSuggestions("Starbuks","FR")[0].brand,st);
+assert.equal(brandDistance("carreforu","carrefour"),1);
+assert.ok(brandSuggestions("carre","FR",true).some(x=>x.brand===ca));
+const metro1=add("metro-fr","Metro"),metro2=add("metro-ca","Metro",["CA"]);
+assert.equal(matchBrand({name:"Metro"},byId,brandNames,"all"),undefined);
+assert.equal(brandSuggestions("Metro","FR").length,2);
+assert.equal(brandSuggestions("Metro","FR")[0].brand,metro1);
+assert.equal(cardBrand({name:"McDonald's",brandCustom:true}),undefined);
+assert.equal(cardVisual({name:"McDonald's",brandCustom:true}).logo,undefined);
+const p={name:"Test",cards:[{name:"Carrefor"},{name:"Carrefor"},{name:"McDonalds"},{name:"Autre",brandCustom:true}]};
+assert.equal(unresolvedBrandGroups([p]).length,1);
+assert.equal(unresolvedBrandGroups([p])[0].cards.length,2);
+assert.equal(unresolvedBrandGroups([{...p,link:"shared"}]).length,0);
+assert.equal(cardBrand({name:"constructor"}),undefined);
+assert.equal(cardBrand({name:"McDonald's",brand:metro1.id}),metro1);
+`);
+run(assert,{language:"fr-FR"});
+console.log("Merchant matching checks passed");

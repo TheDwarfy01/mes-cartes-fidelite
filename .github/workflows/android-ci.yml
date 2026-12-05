@@ -27,6 +27,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Verify semi-automatic merchant matching
+        run: node scripts/test-brand-matching.cjs
       - name: Verify the previously imported logo catalogue
         if: github.event_name != 'pull_request'
         env:

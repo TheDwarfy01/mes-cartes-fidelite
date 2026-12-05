@@ -514,3 +514,15 @@ body[data-screen="shopping-ai"] .shopping-ai-user{margin-left:auto;background:#8
 body[data-screen="shopping-ai"] .shopping-ai-message p{margin:8px 0;font-size:15px}
 body[data-screen="shopping-ai"] .shopping-ai-message button{min-height:34px;padding:6px 10px;font-size:12px}
 body[data-screen="shopping-ai"] .shopping-ai-household input[type="checkbox"]{width:20px;height:20px;margin:8px 0}
+
+/* Import review: follows the active light/dark palette, including AMOLED. */
+.brand-review-card{background:var(--panel);border-color:var(--line);display:grid;gap:10px}
+.brand-review-card h1,.brand-review-card h2,.brand-review-card p{margin:0}
+.brand-review-card input,.brand-review-card button{border-color:var(--line);background:var(--panel);color:var(--text);width:100%;min-width:0}
+.brand-review-results{display:grid;gap:8px;min-width:0}
+.brand-review-results h2{font-size:16px;margin:6px 0}
+.brand-review-choice{display:flex;align-items:center;text-align:left;gap:10px;min-height:64px;margin:0}
+.brand-review-choice .logo{width:48px;height:48px;flex:0 0 48px}
+.brand-review-choice>div{flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+.brand-review-choice b,.brand-review-choice small{display:block;white-space:normal;line-height:1.3}
+.brand-review-choice small{font-size:11px}
