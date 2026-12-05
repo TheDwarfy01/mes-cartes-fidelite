@@ -23,9 +23,9 @@ internal object NearbyStores {
         val connection = URL(endpoint).openConnection() as HttpURLConnection
         val raw = try {
             connection.requestMethod = "POST"
-            connection.instanceFollowRedirects = false
-            connection.connectTimeout = 7000
-            connection.readTimeout = 18000
+            connection.instanceFollowRedirects = true
+            connection.connectTimeout = 4000
+            connection.readTimeout = 11000
             connection.doOutput = true
             connection.setRequestProperty("User-Agent","MesCartesFidelite/Android (https://github.com/TheDwarfy01/mes-cartes-fidelite)")
             connection.setRequestProperty("Content-Type","application/x-www-form-urlencoded; charset=UTF-8")
@@ -51,37 +51,48 @@ internal object NearbyStores {
         if (response.has("remark") || response.optJSONArray("elements") == null) throw IncompleteResponse()
         return response
     }
-    private fun fetch(query: String): JSONObject {
+    // Bounding boxes use Overpass spatial indexes, unlike the more expensive around filter.
+    // Keep card identities and profile data on-device: only an approximate area is queried.
+    internal fun queryFor(latitude: Double, longitude: Double, radius: Int): String {
+        val lat = kotlin.math.round(latitude * 100.0) / 100.0
+        val lon = kotlin.math.round(longitude * 100.0) / 100.0
+        val pad = radius + 900.0 // include the rounding uncertainty
+        val dy = pad / 110574.0
+        val dx = pad / (111320.0 * kotlin.math.cos(Math.toRadians(lat)).coerceAtLeast(0.01))
+        val bounds = String.format(Locale.US, "%.5f,%.5f,%.5f,%.5f",
+            (lat-dy).coerceAtLeast(-90.0), (lon-dx).coerceAtLeast(-180.0),
+            (lat+dy).coerceAtMost(90.0), (lon+dx).coerceAtMost(180.0))
+        return "[out:json][timeout:8][bbox:$bounds];(" +
+            "nwr[brand];nwr[\"brand:wikidata\"];nwr[shop][name];" +
+            "nwr[amenity~\"^(restaurant|fast_food|cafe|fuel|pharmacy|cinema|bank)$\"][name];" +
+            "nwr[leisure][name];nwr[tourism][name];" +
+            ");out body center qt;"
+    }
+
+    private fun fetch(fix: Location): Pair<JSONObject, Int> {
         val failures = mutableListOf<Exception>()
-        for (endpoint in endpoints) {
+        // Try the usual range first, then a smaller area on the alternate server.
+        // Never retry an overloaded public endpoint in a tight loop.
+        val attempts = listOf(endpoints[0] to 4000, endpoints[1] to 1500)
+        for ((endpoint, radius) in attempts) {
             if (Thread.currentThread().isInterrupted) throw InterruptedException()
-            try { return fetchFrom(endpoint,query) }
+            try { return fetchFrom(endpoint, queryFor(fix.latitude, fix.longitude, radius)) to radius }
             catch (e: Exception) {
                 if (e is InterruptedException || Thread.currentThread().isInterrupted) throw InterruptedException()
                 failures.add(e)
-                // A malformed request will not improve by sending it to another public server.
-                if (e is HttpFailure && e.status == 400) break
             }
         }
         val message = when {
             failures.any { it is HttpFailure && it.status == 400 } -> "Requête cartographique refusée (HTTP 400)."
             failures.any { it is HttpFailure && (it.status == 429 || it.status == 503 || it.status == 504) } -> "Serveurs cartographiques occupés. Réessaie dans une minute."
-            failures.any { it is java.net.SocketTimeoutException || it is IncompleteResponse } -> "La recherche cartographique a expiré ou renvoyé un résultat incomplet. Réessaie dans une minute."
+            failures.any { it is java.net.SocketTimeoutException || it is IncompleteResponse } -> "Recherche de magasins indisponible momentanément. Réessaie dans une minute."
             failures.all { it is java.net.UnknownHostException || it is java.net.ConnectException } -> "Serveurs cartographiques injoignables. Vérifie ta connexion Internet."
-            else -> "Recherche cartographique indisponible sur les serveurs essayés. Réessaie dans une minute."
+            else -> "Recherche cartographique indisponible. Réessaie dans une minute."
         }
         throw SearchFailure(message)
     }
     fun lookup(fix: Location): JSONObject {
-        val lat = String.format(Locale.US,"%.2f",fix.latitude)
-        val lon = String.format(Locale.US,"%.2f",fix.longitude)
-        val area = "around:5000,$lat,$lon"
-        val query = "[out:json][timeout:12];(" +
-            "nwr($area)[shop][name];nwr($area)[shop][brand];" +
-            "nwr($area)[amenity~\"^(restaurant|fast_food|cafe|fuel|pharmacy|cinema|bank)$\"][name];" +
-            "nwr($area)[amenity][brand];nwr($area)[leisure][brand];nwr($area)[tourism][brand];" +
-            ");out center qt;"
-        val response = fetch(query)
+        val (response, radius) = fetch(fix)
         val elements = response.getJSONArray("elements")
         val results = JSONArray()
         val distance = FloatArray(1)
@@ -93,13 +104,13 @@ internal object NearbyStores {
             val x = center.optDouble("lon")
             if (!y.isFinite() || !x.isFinite() || y !in -90.0..90.0 || x !in -180.0..180.0) continue
             Location.distanceBetween(fix.latitude,fix.longitude,y,x,distance)
-            if (distance[0] > 4000f) continue
+            if (distance[0] > radius.toFloat()) continue
             val brand = tags.optString("brand").take(150)
             val name = tags.optString("name").take(150)
             val id = tags.optString("brand:wikidata").take(30)
             if (brand.isBlank() && name.isBlank() && id.isBlank()) continue
             results.put(JSONObject().put("brand",brand).put("name",name).put("id",id).put("meters",distance[0].toInt()))
         }
-        return JSONObject().put("accuracy",if(fix.hasAccuracy())fix.accuracy.toInt() else 1000).put("stores",results)
+        return JSONObject().put("accuracy",if(fix.hasAccuracy())fix.accuracy.toInt() else 1000).put("radiusMeters",radius).put("stores",results)
     }
 }

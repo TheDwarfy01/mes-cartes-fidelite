@@ -576,8 +576,8 @@ function nearbyIndex(stores){
     const d=item.meters;
     if(!Number.isFinite(d)||d<0||d>4000)continue;
     const id=/^Q[0-9]+$/.test(item.id)?item.id:"";
-    const key=nearbyKey(item.brand||item.name);
-    put(ids,id,d);put(names,key,d);if(!id)put(unidentified,key,d);
+    const keys=[nearbyKey(item.brand),nearbyKey(item.name)];
+    put(ids,id,d);for(const key of keys){put(names,key,d);if(!id)put(unidentified,key,d);}
   }
   return {ids,names,unidentified};
 }
@@ -588,6 +588,7 @@ function nearbyDistance(card,index){
   const key=nearbyKey(brand?.name||card.name);
   return /^Q[0-9]+$/.test(id)?Math.min(index.ids.get(id)??Infinity,index.unidentified.get(key)??Infinity):index.names.get(key)??Infinity;
 }
+function nearbyRadiusText(data){return (Number(data?.radiusMeters||4000)/1000).toLocaleString("fr-FR")+" km";}
 function distanceText(m,accuracy){
   if(accuracy>=500)return m<1000?"≈ moins de 1 km":"≈ "+Math.round(m/1000)+" km";
   if(m<100)return "< 100 m";
@@ -1416,7 +1417,9 @@ function dashboard(p){
       return;
     }
     const cards=loyalty.filter(c=>Number.isFinite(nearbyDistance(c,nearbyData.index))).sort((a,b)=>nearbyDistance(a,nearbyData.index)-nearbyDistance(b,nearbyData.index));
-    if(!cards.length)results.append(el("p","Aucun magasin correspondant à tes cartes repéré à moins de 4 km.","money-hint"));
+    if(nearbyMessage)results.append(el("p",nearbyMessage,"money-hint"));
+    if(nearbyData.radiusMeters<4000)results.append(el("p","Recherche de secours limitée à "+nearbyRadiusText(nearbyData)+".","money-hint"));
+    if(!cards.length)results.append(el("p","Aucun magasin correspondant à tes cartes repéré à moins de "+nearbyRadiusText(nearbyData)+".","money-hint"));
     else{
       const grid=el("div",undefined,"dashboard-stores");
       for(const c of cards.slice(0,3)){
@@ -1487,7 +1490,7 @@ function home(refresh=true) {
     disclosure.hidden=nearbyMode;info.hidden=!nearbyMode;credit.hidden=!nearbyMode;
     if(nearbyMode){
       const count=p.cards.filter(c=>isGift(c)===giftMode&&Number.isFinite(nearbyDistance(c,nearbyData?.index))).length;
-      info.textContent=nearbyBusy?nearbyMessage:nearbyMessage||(nearbyData?count+" carte(s) avec magasin repéré à moins de 4 km · distances à vol d’oiseau"+(nearbyData.accuracy>=500?" · position approximative":""):"Aucun résultat disponible.");
+      info.textContent=nearbyBusy?nearbyMessage:nearbyMessage||(nearbyData?(nearbyData.radiusMeters<4000?"Recherche de secours · ":"")+count+" carte(s) avec magasin repéré à moins de "+nearbyRadiusText(nearbyData)+" · distances à vol d’oiseau"+(nearbyData.accuracy>=500?" · position approximative":""):"Aucun résultat disponible.");
     }
     const distance=c=>nearbyMode?nearbyDistance(c,nearbyData?.index):Infinity;
     fav.textContent = onlyFav ? "★ Favoris uniquement" : "☆ Toutes mes cartes";
@@ -2022,13 +2025,13 @@ window.walletEvent = (type, a, b, c, d) => {
     nearbyBusy=false;
     try{
       const data=JSON.parse(a);
-      nearbyData={index:nearbyIndex(data.stores),accuracy:data.accuracy};
+      nearbyData={index:nearbyIndex(data.stores),accuracy:data.accuracy,radiusMeters:Number(data.radiusMeters)||4000};
       nearbyAt=Date.now();nearbyMessage="";
     }catch{nearbyData=null;nearbyMessage="Résultat de recherche invalide.";}
     redrawNearby?.();return;
   }
   if(type==="nearby-error"){
-    nearbyBusy=false;nearbyData=null;nearbyMessage=a;redrawNearby?.();return;
+    nearbyBusy=false;nearbyMessage=nearbyData?"Derniers résultats (position précédente). "+a:a;redrawNearby?.();return;
   }
   if(type==="invitation-link"){
     invitationLinks.set(a,b);
