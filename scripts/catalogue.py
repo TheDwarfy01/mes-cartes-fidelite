@@ -171,45 +171,83 @@ PRIORITY_CARD_LOGOS.update({
     }
 })
 
+# Reuse the exact reviewed images from the previously published, validated APK.
+# CI verifies its SHA-256 before supplying it; local builds can still fetch sources.
+REVIEWED_BASELINE_SHA256 = '8ed4ade6100220430bc609f79016b2f653fd80cd84fc1e03451cdb121ec6fad4'
+
+def baseline_reviewed_images(cache, records):
+    path = cache / 'reviewed-baseline.apk'
+    if not path.is_file():
+        return {}
+    with path.open('rb') as f:
+        if hashlib.file_digest(f, 'sha256').hexdigest() != REVIEWED_BASELINE_SHA256:
+            raise ValueError('Reviewed baseline APK checksum mismatch')
+    import io
+    found = {}
+    with zipfile.ZipFile(path) as apk:
+        metadata = json.loads(apk.read('assets/reviewed-logo-sources.json'))
+        for key, record in records.items():
+            previous = metadata.get(key, {})
+            filename = 'reviewed-' + key + '.webp'
+            if previous.get('file') != filename or any(previous.get(k) != v for k,v in record.items()):
+                continue
+            entry = apk.getinfo('assets/logos/' + filename)
+            if not 0 < entry.file_size <= 2*1024*1024:
+                raise ValueError('Invalid baseline logo size: '+key)
+            data = apk.read(entry)
+            with Image.open(io.BytesIO(data)) as image:
+                if image.format != 'WEBP' or image.size != (128,128):
+                    raise ValueError('Invalid baseline logo: '+key)
+                image.load()
+            found[key] = data
+    print('Reused verified reviewed logos:', len(found))
+    return found
+
 def reviewed_logos(rows, cache, logos, out):
     import io
     from urllib.request import Request
     credits = {}
-    for key, record in {**REVIEWED_LOGOS, **PRIORITY_CARD_LOGOS}.items():
+    records = {**REVIEWED_LOGOS, **PRIORITY_CARD_LOGOS}
+    baseline = baseline_reviewed_images(cache, records)
+    for key, record in records.items():
         if key not in rows and key in REVIEWED_LOGOS:
             raise ValueError('Reviewed logo brand missing: '+key)
-        path = cache / ('reviewed-' + key + ('.svg' if record['source'].endswith('.svg') else '.png'))
-        if not path.exists():
-            req = Request(record['source'], headers={'User-Agent':'MesCartesFidelite/1.0 (github.com/TheDwarfy01/mes-cartes-fidelite)'})
-            with urlopen(req, timeout=30) as response:
-                expected_host = urlsplit(record['source']).hostname
-                if expected_host not in ('upload.wikimedia.org','images.eu.ctfassets.net','images.prismic.io') or urlsplit(response.geturl()).hostname != expected_host:
-                    raise ValueError('Unexpected logo host')
-                data = response.read(2*1024*1024+1)
-            if not data or len(data)>2*1024*1024:
-                raise ValueError('Invalid reviewed logo size')
-            path.write_bytes(data)
-        data = path.read_bytes()
-        if path.suffix == '.svg':
-            from cairosvg.surface import PNGSurface
-            from defusedxml.ElementTree import fromstring
-            root = fromstring(data)
-            if root.tag not in ('svg','{http://www.w3.org/2000/svg}svg') or len(list(root.iter()))>1500:
-                raise ValueError('Invalid reviewed SVG')
-            def deny(*args, **kwargs):
-                raise ValueError('External SVG resources disabled')
-            data = PNGSurface.convert(bytestring=data, output_width=240, unsafe=False, url_fetcher=deny)
-        with Image.open(io.BytesIO(data)) as original:
-            if original.width*original.height>4_000_000:
-                raise ValueError('Reviewed logo too large')
-            img = original.convert('RGBA')
-            if img.getbbox() is None:
-                raise ValueError('Empty logo')
-            img.thumbnail((120,120),Image.Resampling.LANCZOS)
-            square = Image.new('RGBA',(128,128),'white')
-            square.alpha_composite(img,((128-img.width)//2,(128-img.height)//2))
+        if key in baseline:
             filename = 'reviewed-'+key+'.webp'
-            square.convert('RGB').save(logos/filename,'WEBP',quality=93)
+            (logos/filename).write_bytes(baseline[key])
+        else:
+            path = cache / ('reviewed-' + key + ('.svg' if record['source'].endswith('.svg') else '.png'))
+            if not path.exists():
+                req = Request(record['source'], headers={'User-Agent':'MesCartesFidelite/1.0 (github.com/TheDwarfy01/mes-cartes-fidelite)'})
+                with urlopen(req, timeout=30) as response:
+                    expected_host = urlsplit(record['source']).hostname
+                    if expected_host not in ('upload.wikimedia.org','images.eu.ctfassets.net','images.prismic.io') or urlsplit(response.geturl()).hostname != expected_host:
+                        raise ValueError('Unexpected logo host')
+                    data = response.read(2*1024*1024+1)
+                if not data or len(data)>2*1024*1024:
+                    raise ValueError('Invalid reviewed logo size')
+                path.write_bytes(data)
+            data = path.read_bytes()
+            if path.suffix == '.svg':
+                from cairosvg.surface import PNGSurface
+                from defusedxml.ElementTree import fromstring
+                root = fromstring(data)
+                if root.tag not in ('svg','{http://www.w3.org/2000/svg}svg') or len(list(root.iter()))>1500:
+                    raise ValueError('Invalid reviewed SVG')
+                def deny(*args, **kwargs):
+                    raise ValueError('External SVG resources disabled')
+                data = PNGSurface.convert(bytestring=data, output_width=240, unsafe=False, url_fetcher=deny)
+            with Image.open(io.BytesIO(data)) as original:
+                if original.width*original.height>4_000_000:
+                    raise ValueError('Reviewed logo too large')
+                img = original.convert('RGBA')
+                if img.getbbox() is None:
+                    raise ValueError('Empty logo')
+                img.thumbnail((120,120),Image.Resampling.LANCZOS)
+                square = Image.new('RGBA',(128,128),'white')
+                square.alpha_composite(img,((128-img.width)//2,(128-img.height)//2))
+                filename = 'reviewed-'+key+'.webp'
+                square.convert('RGB').save(logos/filename,'WEBP',quality=93)
         if key in rows:
             if key not in ('Q54078','Q37158') or not rows[key]['logo']:
                 rows[key]['logo'] = filename
