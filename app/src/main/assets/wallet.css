@@ -672,3 +672,16 @@ html[data-palette="white"] .settings-card .profile-ai-delete{color:#a62323}
 .loyalty-flip-details{right:4px;top:4px;width:32px;height:32px;min-height:32px;border-radius:8px;border:0;background:#ffffff;color:#333}
 .loyalty-flip-details svg{width:18px;height:18px;stroke-width:3}
 @media(max-width:350px){.loyalty-flip-visual{padding-inline:29px}.loyalty-flip-brand-name{font-size:19px}.loyalty-flip-visual.square-logo .logo{width:58px;height:58px}.loyalty-flip-meta>span{padding-inline:2px}.loyalty-flip-meta small{font-size:10px}}
+
+/* Gifts reuse all five loyalty layouts, with a compact balance and explicit validity. */
+.loyalty-gift-summary{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;margin:-4px 0 12px;font-size:12px}
+.loyalty-gift-summary b{font-size:19px}
+.loyalty-gift-summary small{opacity:.75}
+.loyalty-gift-item .loyalty-gift-value{font-size:13px;font-weight:700;flex:none;white-space:nowrap}
+.loyalty-gift-status{font-size:10px;line-height:1.2;opacity:.85;overflow-wrap:anywhere}
+.loyalty-flip-owner .loyalty-gift-value{font-size:17px}
+.loyalty-gift-no-code{display:grid;gap:4px;text-align:center;padding:4px}
+.loyalty-gift-no-code b{font-size:21px}
+.loyalty-gift-no-code small{font-size:11px}
+.layout-grid .loyalty-gift-item,.layout-tiles .loyalty-gift-item{min-height:110px}
+.layout-compact .loyalty-gift-item .loyalty-gift-value{font-size:11px}
