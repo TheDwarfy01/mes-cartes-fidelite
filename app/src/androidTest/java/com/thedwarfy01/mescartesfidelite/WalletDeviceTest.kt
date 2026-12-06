@@ -353,16 +353,25 @@ class WalletDeviceTest {
     @Test fun giftCardsAndFullBackupRoundTrip() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
-            js(scenario,"document.querySelector('#gift-tab').click();edit({kind:'gift',brand:'',name:'Cadeau test',value:'',format:'CODE_128',note:'',fav:false,initialCents:5000,balanceCents:3000,expiry:'2030-12-31'});document.querySelector('.primary').click()")
-            assertEquals("true", js(scenario,"profile().cards.some(c=>c.kind==='gift' && c.initialCents===5000 && c.balanceCents===3000 && c.expiry==='2030-12-31')"))
-            scenario.recreate()
-            waitHome(scenario)
-            js(scenario,"document.querySelector('#gift-tab').click()")
-            assertEquals("La carte cadeau doit rester visible après redémarrage dans la nouvelle interface","true",js(scenario,"homeView==='gifts'&&[...document.querySelectorAll('.loyalty-list .loyalty-item,.loyalty-list .loyalty-flip-trigger')].some(r=>r.textContent.includes('Cadeau test'))"))
-            js(scenario,"window.walletEvent('imported',fullExport())")
-            assertEquals("true",js(scenario,"profile().cards.some(c=>c.kind==='gift' && c.initialCents===5000 && c.balanceCents===3000 && c.expiry==='2030-12-31')"))
-            js(scenario,"document.querySelector('#loyalty-tab').click()")
-            assertEquals("Les cartes cadeaux doivent rester exclues de la liste de fidélité","true",js(scenario,"homeView==='cards'&&!!document.querySelector('.loyalty-list')&&![...document.querySelectorAll('.loyalty-list .loyalty-item,.loyalty-list .loyalty-flip-trigger')].some(r=>r.textContent.includes('Cadeau test'))"))
+            // Isolate this round trip from unresolved brands and preferences left by other tests.
+            val previous=js(scenario,"JSON.stringify({profiles:state.profiles,active:state.active})")
+            try {
+                assertEquals("Préparer un profil isolé","true",js(scenario,"(()=>{const p=fresh('Test restauration cadeau');p.startupView='gifts';p.cards=[{id:uid(),name:'Fidelite temoin',brand:'',brandCustom:true,value:'12345',format:'CODE_128',note:'',fav:false}];state.profiles=[p];state.active=p.id;save();openWallet('gifts');return homeView==='gifts';})()"))
+                js(scenario,"edit({kind:'gift',brand:'',brandCustom:true,name:'Cadeau test',value:'',format:'CODE_128',note:'',fav:false,initialCents:5000,balanceCents:3000,expiry:'2030-12-31'});document.querySelector('.primary').click()")
+                assertEquals("Montant initial, solde et échéance enregistrés","true",js(scenario,"profile().cards.some(c=>c.kind==='gift'&&c.initialCents===5000&&c.balanceCents===3000&&c.expiry==='2030-12-31')"))
+                scenario.recreate()
+                waitHome(scenario)
+                assertEquals("La carte cadeau doit rester visible après redémarrage","true",js(scenario,"(()=>{document.querySelector('#gift-tab').click();return homeView==='gifts'&&[...document.querySelectorAll('.loyalty-list .loyalty-item,.loyalty-list .loyalty-flip-trigger')].some(r=>r.textContent.includes('Cadeau test'));})()"))
+                js(scenario,"window.walletEvent('imported',fullExport())")
+                assertEquals("Les données du cadeau doivent survivre à la restauration","true",js(scenario,"profile().cards.some(c=>c.kind==='gift'&&c.initialCents===5000&&c.balanceCents===3000&&c.expiry==='2030-12-31')"))
+                assertEquals("La restauration du profil personnalisé doit ouvrir le portefeuille","true",js(scenario,"screen==='home'&&!!document.querySelector('#loyalty-tab')"))
+                assertEquals("Navigation vers Cartes","true",js(scenario,"(()=>{document.querySelector('#loyalty-tab').click();return screen==='home'&&homeView==='cards'&&!!document.querySelector('.loyalty-list');})()"))
+                assertEquals("La carte de fidélité témoin doit rester visible","true",js(scenario,"[...document.querySelectorAll('.loyalty-list .loyalty-item,.loyalty-list .loyalty-flip-trigger')].some(r=>r.textContent.includes('Fidelite temoin'))"))
+                assertEquals("Le cadeau ne doit pas apparaître parmi les cartes de fidélité","true",js(scenario,"![...document.querySelectorAll('.loyalty-list .loyalty-item,.loyalty-list .loyalty-flip-trigger')].some(r=>r.textContent.includes('Cadeau test'))"))
+                assertEquals("Le cadeau doit rester visible dans Bons après restauration","true",js(scenario,"(()=>{document.querySelector('#gift-tab').click();return homeView==='gifts'&&[...document.querySelectorAll('.loyalty-list .loyalty-item,.loyalty-list .loyalty-flip-trigger')].some(r=>r.textContent.includes('Cadeau test'))&&![...document.querySelectorAll('.loyalty-list .loyalty-item,.loyalty-list .loyalty-flip-trigger')].some(r=>r.textContent.includes('Fidelite temoin'));})()"))
+            } finally {
+                js(scenario,"(()=>{const old=JSON.parse("+previous+");state.profiles=old.profiles;state.active=old.active;save();openWallet('dashboard');})()")
+            }
         }
     }
     @Test fun offlineCardPersistsAndCodesDecode() {
