@@ -227,6 +227,23 @@ class WalletDeviceTest {
         }
     }
 
+    @Test fun cardDetailsUseWhiteFrameAndInlineEditor() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            val previous=js(scenario,"profile().id")
+            try {
+                assertEquals("true",js(scenario,"(()=>{const p=fresh('Test fiche intégrée');p.cards=[{id:uid(),name:'Carte test fiche',value:'123456789',format:'CODE_128',note:'Note initiale',fav:false,brandCustom:true}];state.profiles.push(p);state.active=p.id;save();detail(p.cards[0].id);const frame=document.querySelector('.card-code-frame');return screen==='card'&&!!frame.querySelector('.code')&&frame.querySelector('.num').textContent==='123456789'&&getComputedStyle(frame).backgroundColor==='rgb(255, 255, 255)'&&document.querySelector('.card-inline-editor').hidden;})()"))
+                assertEquals("true",js(scenario,"(()=>{document.querySelector('.card-favorite').click();return profile().cards[0].fav===true&&document.querySelector('.card-favorite').getAttribute('aria-pressed')==='true';})()"))
+                assertEquals("true",js(scenario,"(()=>{document.querySelector('.card-edit-toggle').click();const editor=document.querySelector('.card-inline-editor');return screen==='card'&&!editor.hidden&&!!document.querySelector('.card-code-frame')&&editor.querySelector('textarea').value==='Note initiale';})()"))
+                assertEquals("true",js(scenario,"(()=>{const editor=document.querySelector('.card-inline-editor');editor.querySelector('textarea').value='Note modifiée';editor.querySelector('textarea').dispatchEvent(new Event('input'));window.walletEvent('scanned','987654321','CODE_128');return screen==='card'&&!editor.hidden&&editor.querySelector('textarea').value==='Note modifiée'&&[...editor.querySelectorAll('input')].some(i=>i.value==='987654321');})()"))
+                assertEquals("true",js(scenario,"(()=>{document.querySelector('.card-inline-editor .primary').click();const c=profile().cards[0];return screen==='card'&&document.querySelector('.card-inline-editor').hidden&&c.note==='Note modifiée'&&c.value==='987654321'&&document.querySelector('.card-code-frame .num').textContent===c.value;})()"))
+                assertEquals("true",js(scenario,"(()=>{document.querySelector('.card-edit-toggle').click();document.querySelector('.card-inline-editor textarea').value='Non enregistré';document.querySelector('.card-edit-cancel').click();return screen==='card'&&document.querySelector('.card-inline-editor').hidden&&profile().cards[0].note==='Note modifiée';})()"))
+            } finally {
+                js(scenario,"(()=>{state.profiles=state.profiles.filter(p=>p.name!=='Test fiche intégrée');state.active="+previous+";save();openWallet('dashboard');})()")
+            }
+        }
+    }
+
     @Test fun flipCardsStayOnListAndLayoutSurvivesRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
