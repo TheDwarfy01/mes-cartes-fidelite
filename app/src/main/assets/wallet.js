@@ -1420,6 +1420,7 @@ const walletIconPaths={
   tiles:["M3 4h18v7H3zM3 14h18v7H3z"],
   flip:["M3 6h18v12H3z","M7 10h10M7 14h4","M19 3l2 3-3 2"],
   star:["m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"],
+  edit:["M13 6l5 5M4 20l5-1 12-12-5-5L4 14z"],
   chevron:["m9 6 6 6-6 6"]
 };
 function walletIcon(name){
@@ -1860,11 +1861,12 @@ function picker() {
   pickerCleanup=()=>{resize.disconnect();clearTimeout(searchTimer);if(frame)cancelAnimationFrame(frame);pickerCountryRefresh=null;};
   draw();requestCountry();
 }
-function edit(c) {
+function edit(c,inline=null) {
   if(!canEdit(profile()))return home();
   draft = { ...c };
   const gift=isGift(c),voucher=isVoucher(c);
-  page("edit",voucher?(c.id?"Modifier le bon d’achat":"Nouveau bon d’achat"):gift?(c.id?"Modifier la carte cadeau":"Nouvelle carte cadeau"):c.id?"Modifier la carte":"Nouvelle carte");
+  if(!inline)page("edit",voucher?(c.id?"Modifier le bon d’achat":"Nouveau bon d’achat"):gift?(c.id?"Modifier la carte cadeau":"Nouvelle carte cadeau"):c.id?"Modifier la carte":"Nouvelle carte");
+  const target=inline||main;if(inline)target.replaceChildren();
   const name = input(c.name),
     v = input(c.value),
     f = select(
@@ -1900,8 +1902,8 @@ function edit(c) {
     if(gift)draft.giftForm={initial:initial.value,balance:balance.value,expiry:expiry.value,unit:unit.value,amount:amount.value,validFrom:validFrom.value};
   }
   for (const i of [name,v,f,n,holderFirstName,holderLastName,cardScope,initial,balance,expiry,unit,amount,validFrom]) i.oninput=sync;
-  main.append(
-    el("h1", c.name || "Carte personnalisée"),
+  target.append(
+    ...(inline?[]:[el("h1", c.name || "Carte personnalisée")]),
     field("Enseigne", name),
     ...(voucher?[field("Type d’avantage",unit),field("Valeur (€ ou % selon le type)",amount),field("Utilisable à partir du (facultatif)",validFrom),field("À utiliser avant le / inclus (facultatif)",expiry)]:gift?[field("Montant initial (€)",initial),field("Solde restant (€)",balance),field("Date de validité (facultative)",expiry),el("p","Solde renseigné manuellement, sans connexion au magasin.","money-hint")]:[]),
     button("Scanner le code", () => {
@@ -1940,8 +1942,10 @@ function edit(c) {
         if(resolved)draft.brand=resolved.id;
         const needsReview=!resolved&&draft.brandCustom!==true&&(!draft.id||brandKey(draft.name)!==brandKey(c.name));
         const cards = p.cards;
-        if (draft.id)
-          cards[cards.findIndex((x) => x.id === draft.id)] = { ...draft };
+        if (draft.id){
+          const index=cards.findIndex((x)=>x.id===draft.id);if(index<0){notice("Cette carte n’est plus disponible.");return;}
+          cards[index]={...draft};
+        }
         else {
           draft.id = uid();
           cards.push({ ...draft });
@@ -1962,10 +1966,23 @@ function detail(id) {
   const b = cardBrand(c);
   giftMode=isGift(c);
   page("card",isVoucher(c)?"Mon bon d’achat":giftMode?"Ma carte cadeau":"Ma carte");
-  main.append(logo(cardVisual(c)),el("h1",c.name));
-  const holder=[c.holderFirstName,c.holderLastName].filter(Boolean).join(" ");if(holder)main.append(el("p",holder,"money-hint"));
-  if(!giftMode&&["personal","family"].includes(c.cardScope))main.append(el("p",c.cardScope==="family"?"Carte familiale":"Carte personnelle","money-hint"));
-  main.append(el("p",cardTimestamp(c.modifiedAt)?"Dernière modification : "+new Date(c.modifiedAt).toLocaleString("fr-FR"):"Dernière modification : non connue (ancienne carte)","money-hint"));
+  const hero=el("section",undefined,"card-detail-shell");
+  const heading=el("div",undefined,"card-detail-heading");
+  const merchant=el("div",undefined,"card-detail-merchant");
+  merchant.append(logo(cardVisual(c)),el("h1",c.name));
+  heading.append(merchant);
+  if(canEdit(profile())){
+    const favorite=button("",()=>{
+      if(!canEdit(profile()))return;
+      c.fav=!c.fav;save();paintFavorite();
+    },"card-detail-icon card-favorite");
+    function paintFavorite(){favorite.replaceChildren(walletIcon("star"));favorite.setAttribute("aria-pressed",String(c.fav));favorite.setAttribute("aria-label",c.fav?"Retirer des favoris":"Ajouter aux favoris");favorite.title=favorite.getAttribute("aria-label");}
+    paintFavorite();heading.append(favorite);
+  }
+  hero.append(heading);main.append(hero);
+  const holder=[c.holderFirstName,c.holderLastName].filter(Boolean).join(" ");if(holder)hero.append(el("p",holder,"card-detail-holder"));
+  if(!giftMode&&["personal","family"].includes(c.cardScope))hero.append(el("p",c.cardScope==="family"?"Carte familiale":"Carte personnelle","card-detail-holder"));
+  const modified=el("p",cardTimestamp(c.modifiedAt)?"Dernière modification : "+new Date(c.modifiedAt).toLocaleString("fr-FR"):"Dernière modification : non connue (ancienne carte)","card-detail-updated");
   if(giftMode){
     const amounts=el("section",undefined,"gift-balance");
     if(isVoucher(c)){
@@ -1974,31 +1991,37 @@ function detail(id) {
       if(canEdit(profile()))amounts.append(button(c.used?"Marquer non utilisé":"Marquer utilisé",()=>{c.used=!c.used;save();detail(id)}));
     }else{
       amounts.append(el("small","Solde restant"),el("h2",money(c.balanceCents)),el("p","Montant initial : "+money(c.initialCents)));
-      if(canEdit(profile()))amounts.append(button("Modifier le solde",()=>edit(c)));
+      if(canEdit(profile()))amounts.append(button("Modifier le solde",()=>toggleEditor(true)));
     }
     if(c.expiry)amounts.append(el("p",(c.expiry<todayLocal()?"Expirée le ":"Valable jusqu’au ")+c.expiry.split("-").reverse().join("/")));
-     main.append(amounts);
+     hero.append(amounts);
   }
   const image=c.value?Wallet.barcode(c.value,c.format):"";
-  if (image) {
-    const i = el("img", undefined, "code");
-    i.src = image;
-    i.alt = "Code de fidélité";
-    main.append(i);
+  if(image){
+    const frame=el("div",undefined,"card-code-frame");
+    const i=el("img",undefined,"code");i.src=image;i.alt="Code de la carte";
+    if(["QR_CODE","DATA_MATRIX","AZTEC"].includes(c.format))frame.classList.add("card-code-square");
+    frame.append(i,el("p",c.value,"num"));hero.append(frame);
+  }else if(c.value){hero.append(el("p","Code indisponible","money-hint"),el("p",c.value,"num"));}
+  if(c.note)hero.append(el("p",c.note,"note card-detail-note"));
+  hero.append(modified);
+  const actions=el("div",undefined,"card-detail-actions");
+  const editor=el("section",undefined,"card-inline-editor");editor.hidden=true;
+  const editorToggle=button("",()=>toggleEditor(editor.hidden),"card-detail-action card-edit-toggle");
+  editorToggle.append(walletIcon("edit"),el("span","Modifier les informations"),walletIcon("chevron"));
+  editorToggle.setAttribute("aria-expanded","false");
+  function toggleEditor(open){
+    if(!canEdit(profile()))return;
+    if(open){edit(c,editor);editor.append(button("Annuler",()=>toggleEditor(false),"card-edit-cancel"));}
+    else editor.replaceChildren();
+    editor.hidden=!open;editorToggle.setAttribute("aria-expanded",String(open));
   }
-  if(c.value)main.append(el("p",c.value,"num"));
-  if (c.note) main.append(el("h2", "Commentaire"), el("p", c.note, "note"));
-  const actions = el("div", undefined, "actions");
-  if (canEdit(profile()))
-    actions.append(
-      button(c.fav ? "★ Retirer des favoris" : "☆ Ajouter aux favoris", () => {
-        c.fav = !c.fav;
-        save();
-        detail(id);
-      }),
-      button("Modifier", () => edit(c)),
-      button("Associer ou changer l’enseigne",()=>reviewBrands([profile()],()=>detail(id),c)),
-    );
+  if(canEdit(profile())){
+    actions.append(editorToggle);
+    const associate=button("",()=>reviewBrands([profile()],()=>detail(id),c),"card-detail-action");
+    associate.append(walletIcon("swap"),el("span","Changer l’enseigne"),walletIcon("chevron"));actions.append(associate);
+    hero.append(editorToggle,editor,associate);
+  }
   if (state.links && b) {
     const links = el("section", undefined, "merchant-links");
     const linkActions = el("div", undefined, "actions");
@@ -2010,15 +2033,15 @@ function detail(id) {
     }
     if (seen.size) {
       links.append(el("h2","Liens de l’enseigne"), linkActions);
-      main.append(links);
+      hero.append(links);
     }
   }
   if (canEdit(profile()))
     actions.append(
-      button("Supprimer", () => {
+      button("Mettre à la corbeille", () => {
         page("delete", "Supprimer la carte");
         main.append(
-          el("h1", "Supprimer « " + c.name + " » ?"),
+          el("h1", "Mettre « " + c.name + " » à la corbeille ?"),
           button("Annuler", () => detail(id)),
           button("Confirmer la suppression", () => {
             profile().cards = profile().cards.filter((x) => x.id !== id);
@@ -2026,9 +2049,9 @@ function detail(id) {
             home();
           }),
         );
-      }),
+      },"card-detail-delete"),
     );
-  main.append(actions);
+  if(actions.children.length){actions.firstChild.prepend(walletIcon("trash"));hero.append(actions);}
 }
 const invitationLinks = new Map();
 function trashPage(){
@@ -2331,10 +2354,12 @@ window.walletEvent = (type, a, b, c, d) => {
     return;
   }
   if(type === "resume-check") { requestReleaseCheck(true); checkHomeStatus(); if(brands.length)requestCountry(); if(screen==="shopping-ai"){const s=shoppingAiSession();if(s.voiceMode&&!s.pending)shoppingAiRetry(s,650);} return; }
-  if (type === "scanned" && screen === "edit") {
+  if (type === "scanned" && (screen === "edit" || (screen==="card" && document.querySelector(".card-inline-editor:not([hidden])")))) {
     if (!formats.includes(b))
       return notice("Format de code non pris en charge");
-    edit({ ...draft, value: a, format: b });
+    const inline=screen==="card"?document.querySelector(".card-inline-editor:not([hidden])"):null;
+    if(inline){edit({...draft,value:a,format:b},inline);inline.append(button("Annuler",()=>detail(selected),"card-edit-cancel"));}
+    else edit({ ...draft, value: a, format: b });
     return;
   }
   if (type === "imported" || type === "linked") {
