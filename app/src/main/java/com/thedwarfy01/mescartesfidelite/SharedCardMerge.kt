@@ -45,8 +45,6 @@ internal object SharedCardMerge {
         val other = if (winner === a) b else a
         return if (!winner.has("card") && other.has("card")) JSONObject(winner.toString()).put("card", other.getJSONObject("card")) else winner
     }
-    private fun tombstone(id: String, card: JSONObject, now: Long) =
-        JSONObject().put("id",id).put("deletedAt",maxOf(now,date(card)+1)).put("card",card)
 
     fun equivalent(a: String, b: String): Boolean {
         val x=JSONObject(a); val y=JSONObject(b)
@@ -60,7 +58,7 @@ internal object SharedCardMerge {
         }
     }
 
-    fun merge(local: String, remote: String, baseline: String, now: Long = System.currentTimeMillis()): String {
+    fun merge(local: String, remote: String, baseline: String): String {
         val l=JSONObject(local); val r=JSONObject(remote); val base=JSONObject(baseline)
         require(l.getInt("version")==1 && r.getInt("version")==1 && base.getInt("version")==1)
         val lc=cards(l); val rc=cards(r); val bc=cards(base)
@@ -71,11 +69,8 @@ internal object SharedCardMerge {
             val a=lc[id]; val b=rc[id]; val old=bc[id]
             // Explicit deletion is permanent for this ID. Restore creates a fresh ID.
             var removed=deletion(deletion(lt[id],rt[id]),bt[id])
-            // An older device can delete without writing a tombstone: infer from a known common base only.
-            if (removed==null && old!=null && (a==null || b==null)) {
-                val recoverable=listOfNotNull(a,b,old).maxByOrNull { date(it) }!!
-                removed=tombstone(id,recoverable,now)
-            }
+            // Absence alone is not a deletion: an older or concurrently overwritten file
+            // may lack a card. Only an explicit tombstone can suppress that stable ID.
             if (removed!=null) {
                 val recoverable=listOfNotNull(removed.optJSONObject("card"),a,b,old).maxByOrNull { date(it) }
                 if(recoverable!=null) removed=JSONObject(removed.toString()).put("card",recoverable)
@@ -86,6 +81,7 @@ internal object SharedCardMerge {
                 a==null -> b
                 b==null -> a
                 same(a,b) -> a
+                date(a)>0 || date(b)>0 -> latest(a,b)
                 same(a,old) -> b
                 same(b,old) -> a
                 else -> latest(a,b)
