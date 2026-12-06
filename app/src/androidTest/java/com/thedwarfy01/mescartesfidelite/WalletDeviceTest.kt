@@ -163,11 +163,12 @@ class WalletDeviceTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
             assertEquals("true", js(scenario, "(()=>{const r=document.querySelector('.fab').getBoundingClientRect();return r.bottom <= innerHeight-20 && r.top>=0 && r.right<=innerWidth-12})()"))
-            js(scenario, "prefs();const t=document.querySelector('select option[value=dark]').parentElement;t.value='dark';t.onchange();")
+            js(scenario, "prefs();const t=document.querySelector('select option[value=dark]').parentElement;t.value='black';t.onchange();")
             assertEquals("\"rgb(0, 0, 0)\"", js(scenario, "getComputedStyle(document.body).backgroundColor"))
             scenario.recreate()
             waitHome(scenario)
             assertEquals("\"dark\"", js(scenario, "document.documentElement.dataset.theme"))
+            assertEquals("\"black\"", js(scenario, "document.documentElement.dataset.palette"))
             assertEquals("\"rgb(0, 0, 0)\"", js(scenario, "getComputedStyle(document.body).backgroundColor"))
             js(scenario, "state.theme='system';applyTheme();save()")
         }

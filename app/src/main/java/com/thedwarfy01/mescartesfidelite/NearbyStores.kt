@@ -54,16 +54,16 @@ internal object NearbyStores {
     // Bounding boxes use Overpass spatial indexes, unlike the more expensive around filter.
     // Keep card identities and profile data on-device: only an approximate area is queried.
     internal fun queryFor(latitude: Double, longitude: Double, radius: Int): String {
-        val lat = kotlin.math.round(latitude * 100.0) / 100.0
-        val lon = kotlin.math.round(longitude * 100.0) / 100.0
-        val pad = radius + 900.0 // include the rounding uncertainty
+        val lat = kotlin.math.round(latitude * 200.0) / 200.0
+        val lon = kotlin.math.round(longitude * 200.0) / 200.0
+        val pad = radius + 400.0 // include the rounding uncertainty
         val dy = pad / 110574.0
         val dx = pad / (111320.0 * kotlin.math.cos(Math.toRadians(lat)).coerceAtLeast(0.01))
         val bounds = String.format(Locale.US, "%.5f,%.5f,%.5f,%.5f",
             (lat-dy).coerceAtLeast(-90.0), (lon-dx).coerceAtLeast(-180.0),
             (lat+dy).coerceAtMost(90.0), (lon+dx).coerceAtMost(180.0))
         return "[out:json][timeout:8][bbox:$bounds];(" +
-            "nwr[brand];nwr[\"brand:wikidata\"];nwr[shop][name];" +
+            "nwr[brand];nwr[\"brand:wikidata\"];nwr[shop][name];nwr[shop][operator];" +
             "nwr[amenity~\"^(restaurant|fast_food|cafe|fuel|pharmacy|cinema|bank)$\"][name];" +
             "nwr[leisure][name];nwr[tourism][name];" +
             ");out body center qt;"
@@ -73,7 +73,7 @@ internal object NearbyStores {
         val failures = mutableListOf<Exception>()
         // Try the usual range first, then a smaller area on the alternate server.
         // Never retry an overloaded public endpoint in a tight loop.
-        val attempts = listOf(endpoints[0] to 4000, endpoints[1] to 1500)
+        val attempts = listOf(endpoints[0] to 2000, endpoints[1] to 2000)
         for ((endpoint, radius) in attempts) {
             if (Thread.currentThread().isInterrupted) throw InterruptedException()
             try { return fetchFrom(endpoint, queryFor(fix.latitude, fix.longitude, radius)) to radius }
@@ -109,7 +109,7 @@ internal object NearbyStores {
             val name = tags.optString("name").take(150)
             val id = tags.optString("brand:wikidata").take(30)
             if (brand.isBlank() && name.isBlank() && id.isBlank()) continue
-            results.put(JSONObject().put("brand",brand).put("name",name).put("id",id).put("meters",distance[0].toInt()))
+            results.put(JSONObject().put("brand",brand).put("name",name).put("operator",tags.optString("operator").take(150)).put("altName",tags.optString("alt_name").take(150)).put("id",id).put("meters",distance[0].toInt()).put("lat",y).put("lon",x))
         }
         return JSONObject().put("accuracy",if(fix.hasAccuracy())fix.accuracy.toInt() else 1000).put("radiusMeters",radius).put("stores",results)
     }

@@ -333,9 +333,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var safeRoot: FrameLayout
     private fun applyTheme(theme: String) {
-        val dark = theme == "dark" || (theme != "light" &&
+        val dark = theme in setOf("dark","black") || (theme !in setOf("light","white") &&
             (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
-        val background = if (dark) Color.BLACK else Color.rgb(245, 246, 250)
+        val background = if (dark) Color.BLACK else if (theme=="white") Color.WHITE else Color.rgb(245, 246, 250)
         safeRoot.setBackgroundColor(background)
         web.setBackgroundColor(background)
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
@@ -351,6 +351,7 @@ class MainActivity : ComponentActivity() {
     private val nearbyIo = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var nearbyBusy = false
     private var nearbyLastRequest = 0L
+    private var nearbyLastResult: String? = null
     private var nearbyCancel: android.os.CancellationSignal? = null
     private val locationPermissions = arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION,android.Manifest.permission.ACCESS_FINE_LOCATION)
     private fun hasLocationPermission() = locationPermissions.any {
@@ -390,7 +391,7 @@ class MainActivity : ComponentActivity() {
                             runCatching { NearbyStores.lookup(fix) }
                                 .onSuccess { result -> runOnUiThread {
                                     nearbyBusy = false
-                                    if (!isDestroyed && !signal.isCanceled) event("nearby-result",result.toString())
+                                    if (!isDestroyed && !signal.isCanceled) { nearbyLastResult=result.toString(); event("nearby-result",result.toString()) }
                                 } }
                                 .onFailure { error -> if (!signal.isCanceled && !isDestroyed) nearbyFailure((error as? NearbyStores.SearchFailure)?.userMessage ?: "Recherche cartographique indisponible. Réessaie plus tard.") }
                         }
@@ -898,9 +899,11 @@ class MainActivity : ComponentActivity() {
         }
         @JavascriptInterface fun findNearby() = runOnUiThread {
             if (nearbyBusy) return@runOnUiThread
-            if (nearbyLastRequest != 0L && android.os.SystemClock.elapsedRealtime()-nearbyLastRequest < 60000L) {
-                event("nearby-error","Attends une minute avant une nouvelle recherche."); return@runOnUiThread
+            val cached = nearbyLastResult
+            if (cached != null && android.os.SystemClock.elapsedRealtime()-nearbyLastRequest < 15000L) {
+                event("nearby-result",cached); return@runOnUiThread
             }
+            nearbyLastResult=null
             nearbyBusy = true
             if (hasLocationPermission()) locateNearby() else nearbyPermission.launch(locationPermissions)
         }
