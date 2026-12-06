@@ -28,7 +28,7 @@ class WalletDeviceTest {
     }
     private fun waitHome(scenario: ActivityScenario<MainActivity>) {
         for (i in 1..100) {
-            if (js(scenario,"document.querySelector('.fab') !== null") == "true") return
+            if (js(scenario,"document.querySelector('.fab,.loyalty-toolbar') !== null") == "true") return
             if (js(scenario,"screen === 'setup'") == "true")
                 js(scenario,"document.querySelector('#main input').value='Profil test';Array.from(document.querySelectorAll('#main button')).find(b=>b.textContent.startsWith('Continuer sans')).click()")
             Thread.sleep(200)
@@ -171,6 +171,22 @@ class WalletDeviceTest {
             assertEquals("\"black\"", js(scenario, "document.documentElement.dataset.palette"))
             assertEquals("\"rgb(0, 0, 0)\"", js(scenario, "getComputedStyle(document.body).backgroundColor"))
             js(scenario, "state.theme='system';applyTheme();save()")
+        }
+    }
+    @Test fun flipCardsStayOnListAndLayoutSurvivesRecreation() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            val previous=js(scenario,"profile().id")
+            try {
+                assertEquals("true",js(scenario,"(()=>{const p=fresh('Test XXL');p.startupView='cards';p.cards=[{id:uid(),name:'Test A',value:'123456789',format:'CODE_128',note:'Note',fav:false,brandCustom:true},{id:uid(),name:'Test B',value:'QR test',format:'QR_CODE',note:'',fav:false,brandCustom:true}];state.profiles.push(p);state.active=p.id;save();setViewPrefs(p,'cards',{layout:'flip'});openWallet('cards');const items=[...document.querySelectorAll('.loyalty-flip-trigger')];items[0].click();return screen==='home'&&items.length===2&&items[0].classList.contains('is-flipped')&&!!items[0].querySelector('.loyalty-flip-code img')&&!items[1].classList.contains('is-flipped');})()"))
+                assertEquals("true",js(scenario,"(()=>{const items=[...document.querySelectorAll('.loyalty-flip-trigger')];items[1].click();return !items[0].classList.contains('is-flipped')&&items[1].classList.contains('is-flipped')&&!!items[1].querySelector('.loyalty-flip-code img')&&screen==='home';})()"))
+                assertEquals("true",js(scenario,"(()=>{const item=document.querySelectorAll('.loyalty-flip-trigger')[1];item.click();return !item.classList.contains('is-flipped');})()"))
+                scenario.recreate()
+                waitHome(scenario)
+                assertEquals("true",js(scenario,"viewPrefs(profile(),'cards').layout==='flip'&&JSON.parse(Wallet.load()).profiles.find(p=>p.id===profile().id).viewPrefs.cards.layout==='flip'&&document.querySelectorAll('.loyalty-flip-trigger').length===2&&!document.querySelector('.is-flipped')"))
+            } finally {
+                js(scenario,"(()=>{state.profiles=state.profiles.filter(p=>p.name!=='Test XXL');state.active="+previous+";save();openWallet('dashboard');})()")
+            }
         }
     }
     @Test fun displayPreferencesSurviveActivityRecreation() {
