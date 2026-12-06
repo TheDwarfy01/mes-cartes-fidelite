@@ -1521,7 +1521,30 @@ function dashboard(p){
 
 function loyaltyFlipTile(c,p,holder,distance,initiallyFlipped,toggle){
   const root=el("article",undefined,"loyalty-flip-tile");
-  const trigger=button("",toggle,"loyalty-flip-trigger");
+  let start=null, suppressClickUntil=0;
+  const trigger=button("",event=>{
+    if(event?.detail>0&&Date.now()<suppressClickUntil)return;
+    toggle();
+  },"loyalty-flip-trigger");
+  trigger.addEventListener("pointerdown",event=>{
+    if(!event.isPrimary||event.button!==0)return;
+    suppressClickUntil=0;
+    start={id:event.pointerId,x:event.clientX,y:event.clientY};
+  });
+  trigger.addEventListener("pointerup",event=>{
+    if(!start||start.id!==event.pointerId)return;
+    const dx=event.clientX-start.x,dy=event.clientY-start.y;
+    start=null;
+    if(Math.max(Math.abs(dx),Math.abs(dy))>=18)suppressClickUntil=Date.now()+650;
+    if(Math.abs(dx)>=45&&Math.abs(dx)>Math.abs(dy)*1.5)toggle();
+  });
+  trigger.addEventListener("pointercancel",event=>{
+    if(start?.id===event.pointerId){start=null;suppressClickUntil=Date.now()+650;}
+  });
+  trigger.addEventListener("pointerleave",event=>{
+    if(start?.id===event.pointerId&&event.pointerType==="mouse")start=null;
+  });
+  trigger.addEventListener("dragstart",event=>event.preventDefault());
   const inner=el("span",undefined,"loyalty-flip-inner");
   const front=el("span",undefined,"loyalty-flip-face loyalty-flip-front");
   const back=el("span",undefined,"loyalty-flip-face loyalty-flip-back");
@@ -1533,11 +1556,11 @@ function loyaltyFlipTile(c,p,holder,distance,initiallyFlipped,toggle){
   const visual=el("span",undefined,"loyalty-flip-visual");visual.append(logo(cardVisual(c,p)),label);
   const bottom=el("span",undefined,"loyalty-flip-hint");
   if(c.fav)bottom.append(el("span","★","loyalty-star"));
-  bottom.append(walletIcon("flip"),el("small","Afficher le code"));
+  bottom.append(walletIcon("flip"),el("small","Appuie ou balaie ← →"));
   front.append(visual,bottom);
   const codeBox=el("span",undefined,"loyalty-flip-code");
   const number=el("small",c.value||"","loyalty-flip-number");
-  back.append(el("b",c.name),codeBox,number,el("small","Appuie pour retourner","loyalty-flip-back-hint"));
+  back.append(el("b",c.name),codeBox,number,el("small","Appuie ou balaie ← → pour retourner","loyalty-flip-back-hint"));
   inner.append(front,back);trigger.append(inner);root.append(trigger);
   const more=button("",()=>detail(c.id),"loyalty-flip-details");
   more.append(walletIcon("settings"));more.setAttribute("aria-label","Ouvrir la fiche de "+c.name);more.title="Fiche et modification";root.append(more);
