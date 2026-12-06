@@ -634,3 +634,7 @@ html[data-palette="white"] .settings-card .profile-ai-delete{color:#a62323}
 .loyalty-flip-details svg{width:19px;height:19px}
 @media(max-width:350px){.loyalty-flip-visual{gap:9px}.loyalty-flip-visual .logo{width:66px;height:66px}.loyalty-flip-label b{font-size:17px}}
 @media(prefers-reduced-motion:reduce){.loyalty-flip-inner{transition:none}}
+
+/* Horizontal swipe stays local to the card; vertical scroll and pinch zoom remain native. */
+.loyalty-flip-trigger{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+.loyalty-flip-trigger img{-webkit-user-drag:none}
