@@ -558,3 +558,51 @@ html[data-palette="white"] .settings-card .profile-ai-delete{color:#a62323}
 .profile-ai-action svg{stroke-width:2.2}
 .nearby-panel .nearby-attribution,.dashboard-nearby-results .nearby-attribution{border:0;background:transparent;min-height:20px;padding:2px 0;font-size:10px;opacity:.72;color:var(--ink);text-align:left;text-decoration:underline}
 .nearby-card-result{margin-bottom:8px}.nearby-card-result .row{margin-bottom:0}.nearby-route{min-height:36px;font-size:12px;padding:5px 12px;margin:4px 0 4px auto;display:block}
+
+/* Compact loyalty card toolbar and persistent per-profile display modes. */
+.loyalty-toolbar{display:flex;align-items:center;gap:4px;margin:0 0 12px}
+.loyalty-heading{flex:1;min-width:0}
+.loyalty-heading h1{font-size:clamp(17px,5vw,24px);line-height:1.16;margin:0 0 4px;overflow-wrap:normal}
+.loyalty-heading small{display:block;font-size:12px}
+.loyalty-icon{display:inline-grid;place-items:center;flex:none;width:40px;height:44px;min-height:44px;padding:0;border-radius:11px;background:var(--panel)}
+.loyalty-icon svg{width:21px;height:21px}
+.loyalty-icon[aria-pressed="true"],.loyalty-layout-choice[aria-pressed="true"]{border:2px solid var(--ink);font-weight:700}
+.loyalty-search{margin:0 0 10px;width:100%}
+.loyalty-search[hidden],.loyalty-layout-menu[hidden],.loyalty-near-status[hidden]{display:none!important}
+.loyalty-layout-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 12px}
+.loyalty-layout-choice{display:flex;align-items:center;gap:8px;justify-content:center;min-height:44px;padding:8px;font-size:13px}
+.loyalty-layout-choice svg{width:20px;flex:none}
+.loyalty-favorite-choice{grid-column:1/-1}
+.loyalty-near-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px;font-size:12px}
+.loyalty-near-status>span{flex:1}
+.loyalty-near-status .nearby-attribution{font-size:10px;min-height:22px;border:0;background:transparent;padding:2px;text-decoration:underline}
+.loyalty-list{display:grid;gap:7px;grid-template-columns:minmax(0,1fr)}
+.loyalty-item{width:100%;display:flex;align-items:center;text-align:left;gap:9px;padding:9px;min-width:0;min-height:70px}
+.loyalty-item .logo{width:48px;height:48px}
+.loyalty-label{flex:1;min-width:0;display:grid;gap:2px}
+.loyalty-label b,.loyalty-holder,.loyalty-note-preview{overflow:hidden;text-overflow:ellipsis}
+.loyalty-label b{font-size:15px;overflow-wrap:anywhere}
+.loyalty-holder{font-size:12px;opacity:.8;white-space:nowrap}
+.loyalty-note-preview{font-size:11px;opacity:.8;max-width:29%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.loyalty-item>svg{width:15px;height:15px;flex:none;opacity:.7}
+.loyalty-star{font-size:14px;flex:none}
+.layout-compact{gap:4px}
+.layout-compact .loyalty-item{min-height:46px;padding:5px 8px;gap:8px;border-radius:9px}
+.layout-compact .logo{width:32px;height:32px;border-radius:6px;padding:2px}
+.layout-compact .loyalty-label b{font-size:13px}
+.layout-compact .loyalty-holder,.layout-compact .loyalty-note-preview{font-size:10px}
+.layout-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.layout-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.layout-grid .loyalty-item,.layout-tiles .loyalty-item{flex-direction:column;justify-content:center;text-align:center;height:100%;padding:8px;gap:5px}
+.layout-grid .loyalty-item{min-height:98px}
+.layout-tiles .loyalty-item{min-height:142px}
+.layout-grid .loyalty-label,.layout-tiles .loyalty-label{width:100%;flex:none}
+.layout-grid .loyalty-label b{font-size:12px}
+.layout-tiles .loyalty-item .logo{width:72px;height:72px}
+.layout-grid .loyalty-note-preview,.layout-tiles .loyalty-note-preview{max-width:100%;-webkit-line-clamp:1}
+.layout-grid .loyalty-holder,.layout-tiles .loyalty-holder{font-size:10px}
+.layout-grid .loyalty-item>svg,.layout-tiles .loyalty-item>svg{display:none}
+.loyalty-near-item{min-width:0;display:flex;flex-direction:column}
+.loyalty-near-item .nearby-route{margin:4px 0 0 auto;min-height:36px}
+.loyalty-empty{grid-column:1/-1}
+@media(max-width:350px){.loyalty-toolbar{gap:2px}.loyalty-icon{width:36px}.loyalty-heading h1{font-size:16px}.layout-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
