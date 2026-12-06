@@ -1382,6 +1382,9 @@ const walletIconPaths={
   gift:["M3 8h18v4H3z","M5 12v9h14v-9","M12 8v13","M12 8c-2-7-10-4-6-1 1 1 4 1 6 1zm0 0c2-7 10-4 6-1-1 1-4 1-6 1z"],
   cart:["M2 3h3l3 13h11l3-10H6","M9 21h.01M19 21h.01"],
   user:["M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z","M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"],
+  users:["M15 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z","M3 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2","M17 3a4 4 0 0 1 0 8M22 21v-2a6 6 0 0 0-3-5"],
+  note:["M4 3h16v12l-6 6H4z","M14 21v-6h6M8 8h8M8 12h5"],
+  more:["M5 12h.01M12 12h.01M19 12h.01"],
   download:["M12 3v12m-5-5 5 5 5-5","M4 16v4h16v-4"],
   cloud:["M7 18H6a5 5 0 0 1 0-10 6 6 0 0 1 11-2 6 6 0 0 1 1 12h-1","M12 21V10m-4 4 4-4 4 4"],
   settings:["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z","M10 2h4l1 3 3 1 3-1 2 4-2 2v2l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-2L1 9l2-4 3 1 3-1z"],
@@ -1521,7 +1524,9 @@ function dashboard(p){
 
 function loyaltyFlipTile(c,p,holder,distance,initiallyFlipped,toggle){
   const root=el("article",undefined,"loyalty-flip-tile");
-  let start=null, suppressClickUntil=0;
+  let start=null, suppressClickUntil=0, holdTimer=null;
+  const cancelHold=()=>{clearTimeout(holdTimer);holdTimer=null;};
+  const openDetails=()=>{cancelHold();start=null;suppressClickUntil=Date.now()+1000;detail(c.id);};
   const trigger=button("",event=>{
     if(event?.detail>0&&Date.now()<suppressClickUntil)return;
     toggle();
@@ -1530,40 +1535,54 @@ function loyaltyFlipTile(c,p,holder,distance,initiallyFlipped,toggle){
     if(!event.isPrimary||event.button!==0)return;
     suppressClickUntil=0;
     start={id:event.pointerId,x:event.clientX,y:event.clientY};
+    cancelHold();holdTimer=setTimeout(()=>{if(start&&trigger.isConnected)openDetails();},550);
   });
+  trigger.addEventListener("pointermove",event=>{if(start?.id===event.pointerId&&Math.hypot(event.clientX-start.x,event.clientY-start.y)>12)cancelHold();});
+  trigger.addEventListener("contextmenu",event=>{event.preventDefault();if(trigger.isConnected)openDetails();});
   trigger.addEventListener("pointerup",event=>{
     if(!start||start.id!==event.pointerId)return;
+    cancelHold();
     const dx=event.clientX-start.x,dy=event.clientY-start.y;
     start=null;
     if(Math.max(Math.abs(dx),Math.abs(dy))>=18)suppressClickUntil=Date.now()+650;
     if(Math.abs(dx)>=45&&Math.abs(dx)>Math.abs(dy)*1.5)toggle();
   });
   trigger.addEventListener("pointercancel",event=>{
-    if(start?.id===event.pointerId){start=null;suppressClickUntil=Date.now()+650;}
+    if(start?.id===event.pointerId){cancelHold();start=null;suppressClickUntil=Date.now()+650;}
   });
   trigger.addEventListener("pointerleave",event=>{
-    if(start?.id===event.pointerId&&event.pointerType==="mouse")start=null;
+    if(start?.id===event.pointerId&&event.pointerType==="mouse"){cancelHold();start=null;}
   });
   trigger.addEventListener("dragstart",event=>event.preventDefault());
   const inner=el("span",undefined,"loyalty-flip-inner");
   const front=el("span",undefined,"loyalty-flip-face loyalty-flip-front");
   const back=el("span",undefined,"loyalty-flip-face loyalty-flip-back");
-  const label=el("span",undefined,"loyalty-flip-label");
-  label.append(el("b",c.name));
-  if(holder)label.append(el("small",holder,"loyalty-holder"));
-  if(c.note)label.append(el("small",c.note,"loyalty-note-preview"));
-  if(Number.isFinite(distance))label.append(el("small",distanceText(distance,nearbyData.accuracy)+" à vol d’oiseau","nearby-distance"));
-  const visual=el("span",undefined,"loyalty-flip-visual");visual.append(logo(cardVisual(c,p)),label);
-  const bottom=el("span",undefined,"loyalty-flip-hint");
-  if(c.fav)bottom.append(el("span","★","loyalty-star"));
-  bottom.append(walletIcon("flip"),el("small","Appuie ou balaie ← →"));
-  front.append(visual,bottom);
+  const visual=el("span",undefined,"loyalty-flip-visual");
+  const graphic=logo(cardVisual(c,p)),brandName=el("b",c.name,"loyalty-flip-brand-name");
+  if(graphic.tagName==="IMG"){
+    const ratio=()=>{visual.classList.toggle("square-logo",graphic.naturalWidth/Math.max(1,graphic.naturalHeight)<1.65);};
+    graphic.addEventListener("load",ratio);if(graphic.complete)ratio();
+  }
+  visual.append(graphic,brandName);
+  if(c.fav)visual.append(el("span","★","loyalty-banner-star"));
+  const footer=el("span",undefined,"loyalty-flip-meta");
+  const scope=el("span",undefined,"loyalty-flip-scope");
+  const scopeType=c.cardScope==="family"?"Familiale":c.cardScope==="personal"?"Personnelle":"Non précisé";
+  scope.append(walletIcon(c.cardScope==="family"?"users":c.cardScope==="personal"?"user":"cards"),el("small",scopeType));
+  const owner=el("span",undefined,"loyalty-flip-owner");
+  owner.append(el("small","Titulaire","loyalty-meta-label"),el("b",holder||"Non renseigné"));
+  const notes=el("span",undefined,"loyalty-flip-notes");notes.append(walletIcon("note"),el("small",c.note||"—"));
+  if(c.note)notes.title=c.note;
+  footer.append(scope,owner,notes);
+  front.append(visual,footer);
+  if(Number.isFinite(distance))front.append(el("small",distanceText(distance,nearbyData.accuracy)+" à vol d’oiseau","loyalty-flip-distance"));
+  if(["QR_CODE","DATA_MATRIX","AZTEC"].includes(c.format))trigger.classList.add("loyalty-square-code");
   const codeBox=el("span",undefined,"loyalty-flip-code");
   const number=el("small",c.value||"","loyalty-flip-number");
-  back.append(el("b",c.name),codeBox,number,el("small","Appuie ou balaie ← → pour retourner","loyalty-flip-back-hint"));
+  back.append(el("b",c.name),codeBox,number);
   inner.append(front,back);trigger.append(inner);root.append(trigger);
   const more=button("",()=>detail(c.id),"loyalty-flip-details");
-  more.append(walletIcon("settings"));more.setAttribute("aria-label","Ouvrir la fiche de "+c.name);more.title="Fiche et modification";root.append(more);
+  more.append(walletIcon("more"));more.setAttribute("aria-label","Ouvrir la fiche de "+c.name);more.title="Fiche et modification (ou appui long)";root.append(more);
   let generated=false;
   function setFlipped(on){
     if(on&&!generated){
@@ -1910,6 +1929,7 @@ function edit(c) {
   initial.placeholder="Ex. 50,00";balance.placeholder="Montant initial si vide";
   const holderFirstName=input(c.holderFirstName||""),holderLastName=input(c.holderLastName||"");
   holderFirstName.maxLength=holderLastName.maxLength=100;
+  const cardScope=select([["","Non précisé"],["personal","Personnelle"],["family","Familiale"]],["personal","family"].includes(c.cardScope)?c.cardScope:"");
   n.rows = 3;
   n.value = c.note||"";
   n.maxLength = 10000;
@@ -1921,11 +1941,11 @@ function edit(c) {
       value: v.value,
       format: f.value,
       note: n.value,
-      holderFirstName:holderFirstName.value.trim(),holderLastName:holderLastName.value.trim(),
+      holderFirstName:holderFirstName.value.trim(),holderLastName:holderLastName.value.trim(),cardScope:cardScope.value,
     });
     if(gift)draft.giftForm={initial:initial.value,balance:balance.value,expiry:expiry.value,unit:unit.value,amount:amount.value,validFrom:validFrom.value};
   }
-  for (const i of [name,v,f,n,holderFirstName,holderLastName,initial,balance,expiry,unit,amount,validFrom]) i.oninput=sync;
+  for (const i of [name,v,f,n,holderFirstName,holderLastName,cardScope,initial,balance,expiry,unit,amount,validFrom]) i.oninput=sync;
   main.append(
     el("h1", c.name || "Carte personnalisée"),
     field("Enseigne", name),
@@ -1936,6 +1956,7 @@ function edit(c) {
     }),
     field(gift?"Numéro ou code (facultatif)":"Numéro ou contenu du code", v),
     field("Format du code", f),
+    ...(!gift?[field("Utilisation de la carte",cardScope)]:[]),
     field("Prénom du titulaire (facultatif)",holderFirstName),
     field("Nom du titulaire (facultatif)",holderLastName),
     field("Commentaire personnel", n),
@@ -1989,6 +2010,7 @@ function detail(id) {
   page("card",isVoucher(c)?"Mon bon d’achat":giftMode?"Ma carte cadeau":"Ma carte");
   main.append(logo(cardVisual(c)),el("h1",c.name));
   const holder=[c.holderFirstName,c.holderLastName].filter(Boolean).join(" ");if(holder)main.append(el("p",holder,"money-hint"));
+  if(!giftMode&&["personal","family"].includes(c.cardScope))main.append(el("p",c.cardScope==="family"?"Carte familiale":"Carte personnelle","money-hint"));
   if(giftMode){
     const amounts=el("section",undefined,"gift-balance");
     if(isVoucher(c)){
@@ -2237,6 +2259,7 @@ function decodeProfile(data,preserveIds=false) {
           note: String(c.note || "").slice(0, 10000),
           holderFirstName:typeof c.holderFirstName==="string"?c.holderFirstName.slice(0,100):"",
           holderLastName:typeof c.holderLastName==="string"?c.holderLastName.slice(0,100):"",
+          cardScope:["personal","family"].includes(c.cardScope)?c.cardScope:"",
           fav: c.fav === true,
           ...giftFields(c),
         };
