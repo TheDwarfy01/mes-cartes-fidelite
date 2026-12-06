@@ -20,6 +20,15 @@ assert.equal(brandSuggestions("Carrefor","FR")[0].brand,ca);
 assert.equal(brandSuggestions("Starbuks","FR")[0].brand,st);
 assert.equal(brandDistance("carreforu","carrefour"),1);
 assert.ok(brandSuggestions("carre","FR",true).some(x=>x.brand===ca));
+const leclerc=add("Q1273376","E.Leclerc"), leclercExpress=add("Q1273376--express","E.Leclerc Express"), leclercCentre=add("Q1273376--centre","Centre Commercial E.Leclerc"), leclercLocation=add("location","E.Leclerc Location");
+for(const name of ["Leclerc","E.Leclerc","E Leclerc","E-LECLERC"]){
+  assert.equal(cardBrand({name}),leclerc);
+  assert.equal(brandSuggestions(name,"FR",true)[0].brand,leclerc);
+  assert.equal(pickerBrandMatches(name,"FR")[0],leclerc);
+}
+assert.equal(cardBrand({name:"E.Leclerc Express"}),leclercExpress);
+assert.equal(cardBrand({name:"Centre Commercial E.Leclerc"}),leclercCentre);
+assert.equal(cardBrand({name:"E.Leclerc Location"}),leclercLocation);
 const metro1=add("metro-fr","Metro"),metro2=add("metro-ca","Metro",["CA"]);
 assert.equal(matchBrand({name:"Metro"},byId,brandNames,"all"),undefined);
 assert.equal(brandSuggestions("Metro","FR").length,2);

@@ -50,6 +50,7 @@ function brandKey(value) {
 }
 // Stable identities for international chains, plus exact regional aliases.
 const priorityBrandIds={
+  leclerc:["Q1273376"], eleclerc:["Q1273376"],
   ikea:["Q54078"], ikeafamily:["Q54078"], starbucks:["Q37158"], starbuckscoffee:["Q37158"], starbucksrewards:["Q37158"],
   lidl:["Q151954"], mcdonalds:["Q38076","Q60766811"], mcdonald:["Q38076","Q60766811"], macdonalds:["Q38076","Q60766811"], macdonald:["Q38076","Q60766811"], mcdo:["Q38076","Q60766811"],
   burgerking:["Q177054"], costco:["Q715583"], costcowholesale:["Q715583"],
@@ -209,7 +210,7 @@ function pickerBrandMatches(text,country="all",category=""){
   if(!raw)return brands.filter(accept);
   const direct=brands.filter(b=>accept(b)&&(norm(b.name).includes(raw)||(key&&brandKey(b.name).includes(key))));
   const ranked=brandSuggestions(text,country,true,accept).map(x=>x.brand);
-  return [...new Map([...direct,...ranked].map(b=>[b.id,b])).values()];
+  return [...new Map([...ranked,...direct].map(b=>[b.id,b])).values()];
 }
 function unresolvedBrandGroups(profiles){
   const groups=[];

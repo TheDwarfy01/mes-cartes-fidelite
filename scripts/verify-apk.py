@@ -15,7 +15,15 @@ with ZipFile(sys.argv[1]) as apk:
     assert all(r[field].startswith('https://') for r in rows for field in ('catalogue','promotion') if r[field])
     def fold(s):
         return ''.join(ch for ch in unicodedata.normalize('NFKD', s.casefold()) if ch.isalnum())
-    priority = {'atol','atollesopticiens','atolopticiens','atolmonopticien','arkose','aromazone','8ahuit','acaiconcept','kyriad','lidl','mcdonalds','burgerking','costco','costcowholesale','metro','metrocashcarry','autobacs','cora','corapro','memphis','memphiscoffee','memphisrestaurant','memphisamericanrestaurant','ikea','ikeafamily','starbucks','starbuckscoffee','starbucksrewards','velizy2','westfieldvelizy2','zodio'}
+    leclerc = next(r for r in rows if r['id'] == 'Q1273376')
+    assert fold(leclerc['name']) == 'eleclerc', 'Missing canonical E.Leclerc'
+    assert leclerc['fr'] and leclerc['category'] == 'Alimentation'
+    assert leclerc['website'] == 'https://www.e.leclerc/'
+    assert leclerc['catalogue'] == 'https://www.e.leclerc/prospectus'
+    assert leclerc['logo'] and 'assets/logos/'+leclerc['logo'] in files, 'Missing E.Leclerc logo'
+    for name in ('eleclercexpress','centrecommercialeleclerc'):
+        assert any(fold(r['name']) == name and r['id'] != leclerc['id'] for r in rows), 'Missing Leclerc variant: '+name
+    priority = {'eleclerc','eleclercexpress','centrecommercialeleclerc','atol','atollesopticiens','atolopticiens','atolmonopticien','arkose','aromazone','8ahuit','acaiconcept','kyriad','lidl','mcdonalds','burgerking','costco','costcowholesale','metro','metrocashcarry','autobacs','cora','corapro','memphis','memphiscoffee','memphisrestaurant','memphisamericanrestaurant','ikea','ikeafamily','starbucks','starbuckscoffee','starbucksrewards','velizy2','westfieldvelizy2','zodio'}
     print('PRIORITY APK ICON AUDIT:',json.dumps([{'name':r['name'],'id':r['id'],'website':r['website'],'logo':r['logo']} for r in rows if fold(r['name']) in priority],ensure_ascii=False))
     reviewed = json.loads(apk.read('assets/reviewed-logo-sources.json'))
     for key in ('Q2818601','Q56317220'):

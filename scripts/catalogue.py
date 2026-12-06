@@ -281,6 +281,45 @@ def country_scope(entry):
                        re.fullmatch(r'001|[a-zA-Z]{2}(?:-[a-zA-Z0-9]+)*',v)})
     return [codes(location.get('include',[])), codes(location.get('exclude',[]))]
 
+def merchant_name_key(name):
+    """Match display spelling variants, not different banners of a parent company."""
+    return ''.join(c for c in fold(name).replace('&', 'et') if c.isalnum())
+
+
+def catalogue_identities(nsi):
+    """Retain the original ID for a canonical banner and stable IDs for other names."""
+    groups = {}
+    for key, group in nsi.items():
+        _, family, sector = key.split('/')
+        if family not in ('shop','tourism','leisure') and not (family == 'amenity' and sector in AMENITIES):
+            continue
+        for entry in group['items']:
+            tags = entry['tags']
+            name = tags.get('brand') or entry['displayName']
+            identity = tags.get('brand:wikidata') or fold(name)
+            name_key = merchant_name_key(name)
+            if not name_key:
+                name_key = fold(name)
+            names = groups.setdefault(identity, {})
+            info = names.setdefault(name_key, [False, name])
+            if 'fr' in entry.get('locationSet',{}).get('include',[]):
+                info[0] = True
+    result = {}
+    preferred = {key: merchant_name_key(record['name']) for key,record in
+                 {**REVIEWED_LOGOS, **PRIORITY_CARD_LOGOS}.items()}
+    preferred['Q1273376'] = 'eleclerc'
+    for identity, names in groups.items():
+        # Prefer reviewed primary names; otherwise a French banner (if present),
+        # then the shortest normalized name. No dependence on source iteration order.
+        canonical = min(names, key=lambda k: (k != preferred.get(identity),
+                                               not names[k][0], len(k), k))
+        for name_key in names:
+            result[(identity, name_key)] = (identity if name_key == canonical else
+                identity + '--' + hashlib.sha256(name_key.encode('utf-8')).hexdigest()[:20])
+    assert len(set(result.values())) == len(result), 'Catalogue identity collision'
+    return result
+
+
 def build(cache, out):
     cache.mkdir(parents=True, exist_ok=True)
     nsi = get_data(cache, 'json/nsi.min.json', 'nsi.json')['nsi']
@@ -293,6 +332,7 @@ def build(cache, out):
     subprocess.run(['git','-C',str(repo),'checkout','-q','--detach',REV],check=True)
     with (repo/'nsi/brand-match.csv').open() as f:
         matched = {r['nsi_id']:r['matched_image_png'] for r in csv.DictReader(f)}
+    identities = catalogue_identities(nsi)
     rows = {}
     for key, group in nsi.items():
         _, family, sector = key.split('/')
@@ -301,7 +341,8 @@ def build(cache, out):
         for entry in group['items']:
             tags = entry['tags']
             name = tags.get('brand') or entry['displayName']
-            identity = tags.get('brand:wikidata') or fold(name)
+            source_identity = tags.get('brand:wikidata') or fold(name)
+            identity = identities[(source_identity, merchant_name_key(name) or fold(name))]
             row = rows.setdefault(identity, {'id':identity,'name':name,'category':category(family,sector),'fr':False,'regions':[],'website':'','catalogue':'','promotion':'','logo':''})
             scope = country_scope(entry)
             if scope[0] and scope not in row['regions']:
@@ -309,7 +350,7 @@ def build(cache, out):
             france = 'fr' in entry.get('locationSet',{}).get('include',[])
             if france:
                 row.update(name=name, fr=True)
-            sites = wiki.get(identity,{}).get('officialWebsites',[])
+            sites = wiki.get(source_identity,{}).get('officialWebsites',[])
             secure = [u for u in sites if u.startswith('https://') and urlsplit(u).hostname]
             if secure and (france or not row['website']):
                 row['website'] = next((u for u in secure if france and urlsplit(u).hostname.endswith('.fr')),secure[0])
@@ -319,6 +360,19 @@ def build(cache, out):
             logo = matched.get(entry['id']) or (slug + '.png' if slug else '')
             if logo and not row['logo'] and (repo/'xx/stores'/logo).is_file():
                 row['logo'] = logo
+    # Every distinct source name must remain searchable after grouping.
+    assert set(identities.values()) == set(rows), 'Source merchant missing from generated catalogue'
+    for (source_identity, name_key), identity in identities.items():
+        assert (merchant_name_key(rows[identity]['name']) or fold(rows[identity]['name'])) == name_key
+    # The main E.Leclerc record must retain its identity and French links.
+    leclerc = rows['Q1273376']
+    assert merchant_name_key(leclerc['name']) == 'eleclerc'
+    leclerc.update(name='E.Leclerc', category='Alimentation', website='https://www.e.leclerc/',
+                   catalogue=CATALOGUES['e.leclerc'])
+    if not leclerc['logo'] and (repo/'xx/stores'/'e-leclerc.png').is_file():
+        leclerc['logo'] = 'e-leclerc.png'
+    print('Catalogue source audit:', len(identities), 'distinct banner identities;',
+          sum(key != value for (key,_),value in identities.items()), 'separate variants')
     # Exact French brand names with independently checked official sites.
     official_fr = {'atol mon opticien': 'https://www.atol.fr/', 'atol': 'https://www.atol.fr/', 'atol les opticiens': 'https://www.atol.fr/', 'atol opticiens': 'https://www.atol.fr/', 'arkose': 'https://arkose.com/',
                    'aroma-zone': 'https://www.aroma-zone.com/'}
@@ -417,6 +471,7 @@ def build(cache, out):
                     parsed = urlsplit(value)
                     if parsed.scheme == 'https' and parsed.hostname and not parsed.username and not parsed.password:
                         rows[key][field] = value
+    assert set(identities.values()) <= set(rows), 'Source banner lost during enrichment'
     data = sorted(rows.values(),key=lambda r:(not r['fr'],fold(r['name']),r['id']))
     assert len(data)>=10000 and len(images)>1000 and any(r['catalogue'] for r in data)
     (out/'catalogue.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')))
