@@ -186,6 +186,47 @@ class WalletDeviceTest {
             }
         }
     }
+    @Test fun sharedCardMergePreservesIndependentEditsAndDeletions() {
+        fun card(id: String, note: String, time: Long) = org.json.JSONObject()
+            .put("id",id).put("name",id).put("value","123").put("format","CODE_128")
+            .put("note",note).put("modifiedAt",time)
+        fun profile(cards: List<org.json.JSONObject>, trash: List<org.json.JSONObject> = emptyList()) =
+            org.json.JSONObject().put("version",1).put("name","Famille")
+                .put("cards",org.json.JSONArray(cards)).put("deletedCards",org.json.JSONArray(trash)).toString()
+        val a=card("A","ancien A",100)
+        val b=card("B","ancien B",100)
+        val base=profile(listOf(a,b))
+        val local=profile(listOf(card("A","modifié localement",200),b,card("C","ajout",210)))
+        val remote=profile(listOf(a,card("B","modifié à distance",220)))
+        val merged=SharedCardMerge.merge(local,remote,base)
+        val expected=profile(listOf(card("A","modifié localement",200),card("B","modifié à distance",220),card("C","ajout",210)))
+        assertTrue(SharedCardMerge.equivalent(merged,expected))
+        val deletion=org.json.JSONObject().put("id","A").put("deletedAt",300).put("card",a)
+        val removed=SharedCardMerge.merge(merged,profile(listOf(b),listOf(deletion)),base)
+        val decoded=org.json.JSONObject(removed)
+        assertFalse((0 until decoded.getJSONArray("cards").length()).any { decoded.getJSONArray("cards").getJSONObject(it).getString("id")=="A" })
+        assertEquals("modifié localement",decoded.getJSONArray("deletedCards").getJSONObject(0).getJSONObject("card").getString("note"))
+        val stale=SharedCardMerge.merge(removed,base,removed)
+        assertTrue(SharedCardMerge.equivalent(removed,stale))
+        val newer=SharedCardMerge.merge(profile(listOf(card("A","dernier",500))),profile(listOf(card("A","avant",400))),profile(listOf(card("A","dernier",500))))
+        assertEquals("dernier",org.json.JSONObject(newer).getJSONArray("cards").getJSONObject(0).getString("note"))
+        val legacy=SharedCardMerge.merge(profile(listOf(a)),profile(listOf(b)),profile(emptyList()))
+        assertEquals(2,org.json.JSONObject(legacy).getJSONArray("cards").length())
+    }
+
+    @Test fun deletedCardsCanBeRestoredWithNewIdentityAndTimestamp() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            val previous=js(scenario,"profile().id")
+            try {
+                assertEquals("true",js(scenario,"(()=>{const p=fresh('Test corbeille');p.cards=[{id:uid(),name:'Carte corbeille',value:'1234',format:'CODE_128',note:'Note',fav:false,brandCustom:true}];state.profiles.push(p);state.active=p.id;save();const c=p.cards[0],time=c.modifiedAt;setViewPrefs(p,'cards',{layout:'flip'});if(!time||c.modifiedAt!==time)return false;c.note='Modifiée';save();if(c.modifiedAt<=time)return false;p.cards=[];save();const t=deletedCards(p)[0];return t.id===c.id&&t.card.note==='Modifiée'&&t.deletedAt>c.modifiedAt;})()"))
+                assertEquals("true",js(scenario,"(()=>{const p=profile(),t=deletedCards(p)[0];const decoded=decodeProfile(JSON.parse(backupData(p)),true);if(decoded.deletedCards[0].id!==t.id)return false;trashPage();[...document.querySelectorAll('button')].find(b=>b.textContent==='Restaurer la carte').click();return p.cards.length===1&&p.cards[0].id!==t.id&&p.cards[0].restoredFrom===t.id&&p.cards[0].modifiedAt>0&&deletedCards(p).length===1;})()"))
+            } finally {
+                js(scenario,"(()=>{state.profiles=state.profiles.filter(p=>p.name!=='Test corbeille');state.active="+previous+";save();openWallet('dashboard');})()")
+            }
+        }
+    }
+
     @Test fun flipCardsStayOnListAndLayoutSurvivesRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
