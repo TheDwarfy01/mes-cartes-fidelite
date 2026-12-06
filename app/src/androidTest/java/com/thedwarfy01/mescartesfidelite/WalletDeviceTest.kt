@@ -173,6 +173,20 @@ class WalletDeviceTest {
             js(scenario, "state.theme='system';applyTheme();save()")
         }
     }
+    @Test fun displayPreferencesSurviveActivityRecreation() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            val previous=js(scenario,"JSON.stringify({theme:state.theme,active:state.active,viewPrefs:profile().viewPrefs,brandRegion:profile().brandRegion,startupView:profile().startupView})")
+            try {
+                assertEquals("true",js(scenario,"(()=>{const p=profile();state.theme='black';p.brandRegion='FR';p.startupView='dashboard';save();applyTheme();return setViewPrefs(p,'cards',{nearby:true,favorites:true})})()"))
+                scenario.recreate()
+                waitHome(scenario)
+                assertEquals("true",js(scenario,"state.theme==='black'&&countryMode()==='FR'&&viewPrefs(profile(),'cards').nearby&&viewPrefs(profile(),'cards').favorites&&!viewPrefs(fresh('Test'),'cards').nearby"))
+            } finally {
+                js(scenario,"(()=>{const old=JSON.parse("+previous+");state.theme=old.theme;state.active=old.active;const p=profile();p.viewPrefs=old.viewPrefs;p.brandRegion=old.brandRegion;p.startupView=old.startupView;save();applyTheme();openStartup()})()")
+            }
+        }
+    }
     @Test fun invitationContainsInstallLinkAndNoFileAttachment() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

@@ -480,7 +480,7 @@ function fullExport() {
   const own=state.profiles.filter(p=>!p.link);
   return JSON.stringify({version:2,type:"wallet-backup",exportedAt:new Date().toISOString(),
     preferences:{theme:state.theme,links:state.links},
-    profiles:own.map(p=>({version:1,name:p.name,cards:p.cards,startupView:startupView(p),brandRegion:countryMode(p),shopping:shoppingList(p),shoppingHistory:shoppingHistory(p)})),
+    profiles:own.map(p=>({version:1,name:p.name,cards:p.cards,startupView:startupView(p),brandRegion:countryMode(p),detectedCountry:countryCode(p.detectedCountry),viewPrefs:Object.fromEntries(["dashboard","cards","gifts"].map(v=>[v,viewPrefs(p,v)])),shopping:shoppingList(p),shoppingHistory:shoppingHistory(p)})),
     activeIndex:Math.max(0,own.findIndex(p=>p.id===state.active))});
 }
 function backupData(p) {
@@ -569,6 +569,22 @@ function checkHomeStatus(force = false) {
 }
 // Session only: do not put location or store distances in profile backups.
 let nearbyMode=false, nearbyBusy=false, nearbyData=null, nearbyAt=0, nearbyMessage="";
+let nearbyAttemptAt=0;
+function viewPrefs(p=profile(),view=homeView){
+  const v=p.viewPrefs?.[view];
+  return {nearby:v?.nearby===true,favorites:v?.favorites===true};
+}
+function setViewPrefs(p,view,patch){
+  const old=p.viewPrefs;
+  p.viewPrefs={...old,[view]:{...viewPrefs(p,view),...patch}};
+  try{save();return true;}catch{p.viewPrefs=old;notice("Préférences non enregistrées. Réessaie.");return false;}
+}
+function restoreViewPrefs(p=profile(),view=homeView){
+  const v=viewPrefs(p,view);nearbyMode=v.nearby;onlyFav=v.favorites;
+}
+function maybeRefreshNearby(){
+  if(nearbyMode&&!nearbyBusy&&Date.now()-nearbyAttemptAt>300000&&(!nearbyData||Date.now()-nearbyAt>300000))startNearby();
+}
 let redrawNearby=null;
 const nearbyKey=s=>brandKey(s);
 const nearFamilies=[
@@ -643,6 +659,7 @@ function distanceText(m,accuracy){
 }
 function startNearby(){
   if(nearbyBusy)return;
+  nearbyAttemptAt=Date.now();
   nearbyBusy=true;nearbyData=null;nearbyMessage="Recherche de tes enseignes dans un rayon de 2 km…";
   redrawNearby?.();
   Wallet.findNearby();
@@ -1423,7 +1440,7 @@ function openStartup(){
   else openWallet(view);
 }
 function openWallet(view){
-  homeView=view;giftMode=view==="gifts";onlyFav=false;home();
+  homeView=view;giftMode=view==="gifts";restoreViewPrefs(profile(),view);home();
 }
 function walletNavigation(active){
   const footer=document.querySelector("#home-actions"),nav=el("nav",undefined,"wallet-bottom-nav");
@@ -1451,7 +1468,7 @@ function dashboard(p){
   }
   const section=el("section",undefined,"dashboard-nearby");
   const heading=el("div",undefined,"dashboard-heading");heading.append(el("h2","Mes cartes à proximité"));
-  const near=button("",()=>{nearbyMode=true;startNearby();},"dashboard-location");near.append(walletIcon("pin"));
+  const near=button("",()=>{if(setViewPrefs(p,"dashboard",{nearby:true})){nearbyMode=true;startNearby();}},"dashboard-location");near.append(walletIcon("pin"));
   near.setAttribute("aria-label","Actualiser les magasins à proximité");heading.append(near);section.append(heading);
   const results=el("div",undefined,"dashboard-nearby-results");section.append(results);main.append(section);
   function drawNearby(){
@@ -1459,7 +1476,7 @@ function dashboard(p){
     if(nearbyBusy){results.append(el("p",nearbyMessage,"money-hint"));return;}
     if(!nearbyData){
       results.append(el("p",nearbyMessage||"Repère les enseignes de tes cartes autour de toi.","money-hint"));
-      const b=button("À proximité · Activer la localisation",()=>{nearbyMode=true;startNearby();},"dashboard-nearby-enable");results.append(b);
+      const b=button("À proximité · Activer la localisation",()=>{if(setViewPrefs(p,"dashboard",{nearby:true})){nearbyMode=true;startNearby();}},"dashboard-nearby-enable");results.append(b);
       results.append(el("small","Une zone approximative est utilisée ; tes cartes restent sur ton téléphone.","dashboard-privacy"));
       return;
     }
@@ -1478,7 +1495,7 @@ function dashboard(p){
     results.append(nearbyAttribution());
   }
   redrawNearby=()=>{if(screen==="home"&&homeView==="dashboard")drawNearby();};
-  drawNearby();
+  drawNearby();maybeRefreshNearby();
   const tiles=el("div",undefined,"dashboard-tiles");
   const tile=(name,caption,icon,fn,cls)=>{
     const b=button("",fn,"dashboard-tile "+cls);
@@ -1496,6 +1513,7 @@ function dashboard(p){
 function home(refresh=true) {
   page("home", "Fidélia");
   const p=profile();
+  restoreViewPrefs(p,homeView);
   walletHeader();
   walletNavigation(homeView);
   if(refresh)checkHomeStatus();
@@ -1515,8 +1533,10 @@ function home(refresh=true) {
   const list = el("div");
   const proximity=el("section",undefined,"nearby-panel");
   const near=button("",()=>{
-    if(nearbyMode){nearbyMode=false;draw();return;}
-    nearbyMode=true;
+    const enabled=!nearbyMode;
+    if(!setViewPrefs(p,homeView,{nearby:enabled}))return;
+    nearbyMode=enabled;
+    if(!enabled){draw();return;}
     if(!nearbyData||Date.now()-nearbyAt>300000)startNearby();
     draw();
   });
@@ -1526,8 +1546,7 @@ function home(refresh=true) {
   const disclosure=el("p","Une zone approximative est utilisée pour repérer les magasins à moins de 2 km. Tes cartes restent sur ton téléphone.","money-hint");
   proximity.append(near,refreshNear,disclosure,info,credit);
   const fav = button("", () => {
-    onlyFav = !onlyFav;
-    draw();
+    if(setViewPrefs(p,homeView,{favorites:!onlyFav})){onlyFav=!onlyFav;draw();}
   });
   function draw() {
     list.replaceChildren();
@@ -1581,7 +1600,7 @@ function home(refresh=true) {
   s.oninput = draw;
   redrawNearby=()=>{if(screen==="home"&&homeView!=="dashboard")draw();};
   main.append(s, field("Affichage", fav), proximity, list);
-  draw();
+  draw();maybeRefreshNearby();
 }
 let giftKind="gift";
 function giftType(){
@@ -1932,7 +1951,7 @@ function prefs() {
     const content=el("div",undefined,"settings-content");content.append(...children);panel.append(summary,content);return panel;
   };
   const ps=select(state.profiles.map(x=>[x.id,x.name]),p.id);
-  ps.onchange=()=>{state.active=ps.value;save();prefs();};
+  ps.onchange=()=>{const old=state.active;state.active=ps.value;try{save();prefs();}catch{state.active=old;ps.value=old;notice("Profil actif non enregistré.");}};
   const newName=input();newName.maxLength=100;newName.placeholder="Nom du profil";
   const newPanel=el("div",undefined,"settings-new-profile");newPanel.hidden=true;
   const create=button("Créer le profil",()=>{
@@ -1980,7 +1999,7 @@ function prefs() {
   paintCountryStatus();requestCountry();
   if(!p.link)main.append(card("cards","Reconnaissance des enseignes","Retrouve les logos des cartes importées ou non reconnues.",button("Vérifier mes cartes",()=>{repairLocalBrands();if(!unresolvedBrandGroups([p]).length){notice("Toutes les cartes sont associées ou personnalisées.");return;}reviewBrands([p],prefs);})));
   const t=select([["system","Automatique (défaut)"],["light","Clair coloré"],["dark","Sombre coloré"],["black","Noir AMOLED"],["white","Blanc monochrome"]],state.theme);
-  t.setAttribute("aria-label","Thème");t.onchange=()=>{state.theme=t.value;applyTheme();save();};
+  t.setAttribute("aria-label","Thème");t.onchange=()=>{const old=state.theme;state.theme=t.value;try{save();applyTheme();}catch{state.theme=old;t.value=old;applyTheme();notice("Thème non enregistré. Réessaie.");}};
   startupSelector.setAttribute("aria-label","Écran au démarrage");
   const compact=(icon,title,description,control)=>{const panel=card(icon,title,description,control);panel.classList.add("settings-compact");return panel;};
   main.append(compact("home","Écran au démarrage","Rubrique ouverte pour ce profil.",startupSelector),compact("moon","Thème","Apparence de l’application.",t));
@@ -2097,7 +2116,7 @@ window.walletEvent = (type, a, b, c, d) => {
       const incoming=JSON.parse(b),expected=JSON.parse(c);
       if(current.name!==expected.name||JSON.stringify(current.cards)!==JSON.stringify(expected.cards))return;
       const next=decodeProfile(incoming,true);
-      next.id=current.id;next.startupView=startupView(current);next.brandRegion=countryMode(current);next.detectedCountry=current.detectedCountry;
+      next.id=current.id;next.startupView=startupView(current);next.brandRegion=countryMode(current);next.detectedCountry=current.detectedCountry;next.viewPrefs=current.viewPrefs;
       if(current.link){next.link=current.link;next.sharedEditable=incoming.sharingEditable===true;}
       const before=state.profiles;
       state.profiles=before.map(p=>p.id===a?next:p);
@@ -2146,7 +2165,7 @@ window.walletEvent = (type, a, b, c, d) => {
         if(type!=="imported"||!Array.isArray(data.profiles)||!data.profiles.length||data.profiles.length>100)throw Error();
         const restored=data.profiles.map((x)=>decodeProfile(x));
         data.profiles.forEach((source,index)=>{
-          const p=restored[index];p.startupView=startupView(source);p.brandRegion=countryMode(source);shoppingList(p).push(...cleanShoppingItems(source.shopping));
+          const p=restored[index];p.startupView=startupView(source);p.brandRegion=countryMode(source);p.detectedCountry=countryCode(source.detectedCountry);p.viewPrefs=Object.fromEntries(["dashboard","cards","gifts"].map(v=>[v,viewPrefs(source,v)]));shoppingList(p).push(...cleanShoppingItems(source.shopping));
           if(Array.isArray(source.shoppingHistory)){
             const history=shoppingHistory(p);
             for(const x of source.shoppingHistory.slice(0,shoppingHistoryLimit)){
@@ -2181,7 +2200,7 @@ window.walletEvent = (type, a, b, c, d) => {
         const idx = state.profiles.findIndex((existing) => existing.link === b);
         if (idx >= 0) {
           p.id = state.profiles[idx].id;
-          p.startupView=startupView(state.profiles[idx]);p.brandRegion=countryMode(state.profiles[idx]);p.detectedCountry=state.profiles[idx].detectedCountry;
+          p.startupView=startupView(state.profiles[idx]);p.brandRegion=countryMode(state.profiles[idx]);p.detectedCountry=state.profiles[idx].detectedCountry;p.viewPrefs=state.profiles[idx].viewPrefs;
           state.profiles[idx] = p;
         } else state.profiles.push(p);
       } else {
