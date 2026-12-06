@@ -503,6 +503,7 @@ class MainActivity : ComponentActivity() {
                 if (owner != null) {
                     check(digest(readProfile(uri))==digest(text))
                     val local = JSONObject(text).apply { remove("sharingEditable") }.toString()
+                    retireBackup(owner,uri.toString())
                     prefs.edit().putString("owner:$owner", uri.toString()).putString("hash:$owner",digest(text))
                         .putString("sync-remote:owner:$owner",digest(text)).putString("sync-local:owner:$owner",digest(local)).putString("sync-base:owner:$owner",local).apply()
                 }
@@ -589,11 +590,75 @@ class MainActivity : ComponentActivity() {
             else status("error","$label · Non vérifiable, copie locale conservée")
         }
     }
+    private fun documentIdentity(raw: String): String {
+        val uri=Uri.parse(raw)
+        return runCatching { uri.authority.orEmpty()+":"+android.provider.DocumentsContract.getDocumentId(uri) }.getOrDefault(raw)
+    }
+    private fun sameDocument(a: String, b: String) = a.isNotBlank() && b.isNotBlank() && documentIdentity(a)==documentIdentity(b)
+    private fun activeDatabase(key: String): String? {
+        val link=linkedKey(key)
+        return if(link.isNotBlank())prefs.getString("reader:$link",null)
+            else prefs.getString("owner:$key",null) ?: prefs.getString("backup:$key",null)
+    }
+    private fun activeDocument(raw: String): Boolean = prefs.all.any { (key,value) ->
+        (key.startsWith("owner:")||key.startsWith("reader:")||key.startsWith("backup:")) &&
+            value is String && sameDocument(raw,value)
+    }
+    private fun rememberRetired(key: String, raw: String) {
+        val records=runCatching { org.json.JSONArray(prefs.getString("retired:$key","[]")) }.getOrDefault(org.json.JSONArray())
+        if((0 until records.length()).none { sameDocument(records.optString(it),raw) }){
+            records.put(raw);prefs.edit().putString("retired:$key",records.toString()).commit()
+        }
+    }
+    private fun retireBackup(key: String, keep: String? = null) {
+        val raw=prefs.getString("backup:$key",null) ?: return
+        if(keep==null||!sameDocument(raw,keep))rememberRetired(key,raw)
+        prefs.edit().remove("backup:$key").remove("backup-hash:$key").remove("backup-status:$key").commit()
+    }
+    private fun normalizeDatabase(key: String) {
+        val link=linkedKey(key)
+        val primary=if(link.isNotBlank())prefs.getString("reader:$link",null) else prefs.getString("owner:$key",null)
+        if(primary!=null)retireBackup(key,primary)
+    }
+    private fun databaseName(raw: String): String = runCatching {
+        contentResolver.query(Uri.parse(raw),arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),null,null,null)?.use {
+            if(it.moveToFirst())it.getString(0) else null
+        }
+    }.getOrNull() ?: "Fichier JSON"
+    private fun databaseCandidates(key: String): org.json.JSONArray {
+        val local=snapshot(key,true) ?: return org.json.JSONArray()
+        val name=JSONObject(local).getString("name")
+        val active=activeDatabase(key)
+        val retired=runCatching { org.json.JSONArray(prefs.getString("retired:$key","[]")) }.getOrDefault(org.json.JSONArray())
+        val known=(0 until retired.length()).map { retired.optString(it) }.filter { it.isNotBlank() }
+        val candidates=(known+contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri.toString() })
+            .distinctBy { documentIdentity(it) }
+        val result=org.json.JSONArray()
+        for(raw in candidates){
+            if((active!=null&&sameDocument(raw,active))||activeDocument(raw))continue
+            val wasRetired=known.any { sameDocument(it,raw) }
+            val remote=runCatching { readProfile(Uri.parse(raw)) }.getOrNull()
+            if(remote==null){if(wasRetired)result.put(JSONObject().put("uri",raw).put("name",databaseName(raw)).put("state","Ancienne liaison · fichier inaccessible").put("deletable",false));continue}
+            val data=runCatching { JSONObject(remote) }.getOrNull() ?: continue
+            if(data.optInt("version")!=1||data.optJSONArray("cards")==null)continue
+            if(!wasRetired&&data.optString("name")!=name)continue
+            val exact=runCatching { SharedCardMerge.equivalent(local,remote) }.getOrDefault(false)
+            // Do not propose automatic deletion of divergent or previously shared files.
+            val safe=wasRetired&&exact&&!data.has("sharingEditable")&&writeGrant(Uri.parse(raw))
+            result.put(JSONObject().put("uri",raw).put("name",databaseName(raw)).put("count",data.getJSONArray("cards").length())
+                .put("state",if(exact)"Copie identique" else "Contenu différent · à vérifier")
+                .put("deletable",safe))
+        }
+        return result
+    }
     private fun backupStatus(key: String): String {
+        if(prefs.contains("owner:$key")||linkedKey(key).isNotBlank())return "Base partagée active · sauvegarde séparée inactive"
         if (prefs.getString("backup:$key", null) == null) return "Non configurée"
         return prefs.getString("backup-status:$key", "Sauvegarde à vérifier") ?: "Sauvegarde à vérifier"
     }
     private fun backupNow(key: String) {
+        normalizeDatabase(key)
+        if(prefs.contains("owner:$key")||linkedKey(key).isNotBlank())return
         val raw = prefs.getString("backup:$key", null) ?: return
         val text = snapshot(key) ?: return
         val hash = digest(text)
@@ -615,10 +680,13 @@ class MainActivity : ComponentActivity() {
     private fun checkDriveStatus(key: String, linked: String) {
         io.execute {
             if(linked.isNotBlank()){
+                normalizeDatabase(key)
                 event("drive-check",key,sharedStatus(key,linked))
                 return@execute
             }
-            val shared = if(prefs.contains("owner:$key")) sharedStatus(key,"") else null
+            normalizeDatabase(key)
+            if(prefs.contains("owner:$key")){event("drive-check",key,sharedStatus(key,""));return@execute}
+            val shared: String? = null
             val raw = prefs.getString("backup:$key", null)
             if (raw == null) {
                 if(shared!=null){event("drive-check",key,shared);return@execute}
@@ -701,6 +769,8 @@ class MainActivity : ComponentActivity() {
         prefs.edit().remove("backup-pending").apply()
         if (uri != null && key != null) io.execute {
             runCatching {
+                check(!prefs.contains("owner:$key")&&linkedKey(key).isBlank()&&activeDatabase(key)==null)
+                check(!activeDocument(uri.toString()))
                 val text = checkNotNull(snapshot(key))
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 writeProfile(uri, text)
@@ -964,13 +1034,41 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun checkLatestVersion() = checkRelease()
         @JavascriptInterface fun configureBackup(key: String, data: String) = runOnUiThread {
             if (snapshot(key) == null) return@runOnUiThread
+            normalizeDatabase(key)
+            if(prefs.contains("owner:$key")){checkDriveStatus(key,"");event("notice","La base partagée existante est utilisée.");return@runOnUiThread}
+            if(prefs.contains("backup:$key")){io.execute{backupNow(key);event("notice",backupStatus(key))};return@runOnUiThread}
             prefs.edit().putString("backup-pending", key).apply()
             backup.launch("sauvegarde-fidelite.json")
         }
         @JavascriptInterface fun backupStatus(key: String): String = this@MainActivity.backupStatus(key)
         @JavascriptInterface fun retryBackup(key: String) { io.execute { backupNow(key) } }
         @JavascriptInterface fun disableBackup(key: String) {
-            prefs.edit().remove("backup:$key").remove("backup-hash:$key").remove("backup-status:$key").commit()
+            io.execute { retireBackup(key);event("backup-status",key) }
+        }
+        @JavascriptInterface fun databaseInventory(key: String) {
+            io.execute {
+                normalizeDatabase(key)
+                val raw=activeDatabase(key)
+                val data=JSONObject().put("active",raw?.let { databaseName(it) } ?: "Aucun fichier configuré")
+                    .put("candidates",databaseCandidates(key))
+                event("database-inventory",key,data.toString())
+            }
+        }
+        @JavascriptInterface fun deleteRetiredDatabase(key: String, raw: String) {
+            io.execute {
+                val result=runCatching {
+                    normalizeDatabase(key)
+                    val list=databaseCandidates(key)
+                    check((0 until list.length()).any { val c=list.getJSONObject(it);c.optString("uri")==raw&&c.optBoolean("deletable") })
+                    check(!activeDocument(raw))
+                    check(android.provider.DocumentsContract.deleteDocument(contentResolver,Uri.parse(raw)))
+                    val old=org.json.JSONArray(prefs.getString("retired:$key","[]"))
+                    val next=org.json.JSONArray();for(i in 0 until old.length())if(!sameDocument(old.optString(i),raw))next.put(old.getString(i))
+                    prefs.edit().putString("retired:$key",next.toString()).commit()
+                }
+                event("notice",if(result.isSuccess)"Ancienne copie supprimée." else "Suppression non autorisée ou fichier différent. Aucune base active modifiée.")
+                databaseInventory(key)
+            }
         }
         @JavascriptInterface fun setTheme(theme: String) = runOnUiThread { applyTheme(theme) }
         @JavascriptInterface fun systemDark(): Boolean =
@@ -1015,6 +1113,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun acceptNewShared(key: String, link: String, remote: String, data: String): Boolean {
             if(!prefs.contains("reader:$link"))return false
             if(!prefs.edit().putString("data",data).commit())return false
+            normalizeDatabase(key)
             val local=snapshot(key,true) ?: return false
             return prefs.edit().putString("sync-remote:reader:$link",digest(remote))
                 .putString("sync-local:reader:$link",digest(local)).putString("sync-base:reader:$link",remote)
@@ -1045,6 +1144,20 @@ class MainActivity : ComponentActivity() {
             val local=snapshot(key) ?: return@runOnUiThread
             prefs.edit().putBoolean("share-edit:$key",editable).apply()
             if(!prefs.contains("owner:$key")){
+                val existing=prefs.getString("backup:$key",null)
+                if(existing!=null){
+                    io.execute {
+                        val result=runCatching {
+                            val uri=Uri.parse(existing);val current=checkNotNull(snapshot(key));val remote=readProfile(uri)
+                            check(writeGrant(uri));check(digest(remote)==prefs.getString("backup-hash:$key",null)||SharedCardMerge.equivalent(current,remote))
+                            val next=sharedFile(current,editable);check(digest(readProfile(uri))==digest(remote));writeProfile(uri,next);check(digest(readProfile(uri))==digest(next))
+                            check(prefs.edit().putString("owner:$key",existing).putString("hash:$key",digest(next)).putString("sync-remote:owner:$key",digest(next)).putString("sync-local:owner:$key",digest(current)).putString("sync-base:owner:$key",next).commit())
+                            retireBackup(key,existing)
+                        }
+                        event("notice",if(result.isSuccess)"Base existante réutilisée pour le partage." else "Base existante à vérifier. Aucune nouvelle base créée.")
+                        event("backup-status",key);checkDriveStatus(key,"")
+                    };return@runOnUiThread
+                }
                 prefs.edit().putString("pending",sharedFile(local,editable)).putString("pendingOwner",key).apply()
                 export.launch("profil-partage-fidelite.json")
             }else io.execute {
