@@ -638,3 +638,37 @@ html[data-palette="white"] .settings-card .profile-ai-delete{color:#a62323}
 /* Horizontal swipe stays local to the card; vertical scroll and pinch zoom remain native. */
 .loyalty-flip-trigger{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
 .loyalty-flip-trigger img{-webkit-user-drag:none}
+
+/* Compact branded XXL cards: banner + three aligned metadata columns. */
+.layout-flip{gap:9px}
+.loyalty-flip-trigger{height:auto;min-height:0;display:block;width:100%;border-radius:14px}
+.loyalty-flip-inner{display:grid;grid-template-columns:minmax(0,1fr);height:auto;min-height:136px}
+.loyalty-flip-face{grid-area:1/1;position:relative;inset:auto;min-width:0;border-radius:14px;min-height:0}
+.loyalty-flip-front{display:flex;flex-direction:column;justify-content:flex-start;padding:0;gap:0;overflow:hidden}
+.loyalty-flip-visual{position:relative;width:100%;height:83px;display:flex;align-items:center;justify-content:center;gap:8px;padding:5px 35px;background:#fff;color:#161616}
+.loyalty-flip-visual .logo{width:100%;height:100%;max-width:100%;border-radius:0;padding:0;object-fit:contain;flex:0 1 auto;background:transparent}
+.loyalty-flip-brand-name{display:none;min-width:0;font-size:23px;line-height:1.08;overflow-wrap:anywhere;max-height:70px;overflow:hidden}
+.loyalty-flip-visual.square-logo .logo{width:70px;height:70px;flex:none}
+.loyalty-flip-visual.square-logo .loyalty-flip-brand-name,.loyalty-flip-visual:has(.initial) .loyalty-flip-brand-name{display:block}
+.loyalty-flip-visual .initial{display:none}
+.loyalty-banner-star{position:absolute;left:8px;top:6px;color:#a86a00;font-size:15px}
+.loyalty-flip-meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr);align-items:center;width:100%;min-height:51px;padding:5px 4px;gap:0}
+.loyalty-flip-meta>span{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-width:0;gap:2px;padding:2px 4px;overflow-wrap:anywhere}
+.loyalty-flip-meta>span+span{border-left:1px solid var(--line)}
+.loyalty-flip-meta svg{width:16px;height:16px;flex:none;opacity:.7}
+.loyalty-flip-meta small{font-size:11px;line-height:1.2}
+.loyalty-flip-owner b{font-size:13px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.loyalty-meta-label{opacity:.68}
+.loyalty-flip-notes small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.loyalty-flip-distance{font-size:11px;padding:2px 6px 5px;text-align:center}
+.loyalty-flip-back{position:absolute;inset:0;gap:2px;padding:5px 9px;border-radius:14px}
+.loyalty-flip-back>b{font-size:12px;padding:0 22px}
+.loyalty-flip-code{min-height:0;flex:1}
+.loyalty-flip-code img{width:100%;height:100%;max-height:112px;object-fit:contain}
+.loyalty-flip-number{font-size:10px}
+.loyalty-square-code .loyalty-flip-inner{min-height:166px}
+.loyalty-square-code .loyalty-flip-visual{height:113px}
+.loyalty-square-code .loyalty-flip-code img{max-height:137px}
+.loyalty-flip-details{right:4px;top:4px;width:32px;height:32px;min-height:32px;border-radius:8px;border:0;background:#ffffff;color:#333}
+.loyalty-flip-details svg{width:18px;height:18px;stroke-width:3}
+@media(max-width:350px){.loyalty-flip-visual{padding-inline:29px}.loyalty-flip-brand-name{font-size:19px}.loyalty-flip-visual.square-logo .logo{width:58px;height:58px}.loyalty-flip-meta>span{padding-inline:2px}.loyalty-flip-meta small{font-size:10px}}
