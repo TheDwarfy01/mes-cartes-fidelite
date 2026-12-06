@@ -75,6 +75,14 @@ class WalletDeviceTest {
             }
         }
     }
+    @Test fun databaseInventoryRequiresConfirmationAndProtectsDivergentCopies() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true",js(scenario,"(()=>{prefs();const id=profile().id;window.walletEvent('database-inventory',id,JSON.stringify({active:'Famille.json',candidates:[{name:'Copie identique.json',uri:'test-copy',state:'Copie identique',count:3,deletable:true},{name:'Ancienne différente.json',uri:'test-other',state:'Contenu différent',count:2,deletable:false}]}));const area=document.querySelector('#database-inventory');return area.textContent.includes('Famille.json')&&area.textContent.includes('Ancienne différente.json')&&[...area.querySelectorAll('button')].filter(b=>b.textContent==='Supprimer cette copie').length===1;})()"))
+            assertEquals("true",js(scenario,"(()=>{document.querySelector('#settings-backup').open=true;document.querySelector('#database-inventory button').click();const d=document.querySelector('dialog[open]');if(!d||!d.textContent.includes('aucun autre téléphone'))return false;[...d.querySelectorAll('button')].find(b=>b.textContent==='Conserver').click();return !document.querySelector('dialog[open]')&&document.querySelector('#database-inventory').textContent.includes('Copie identique.json');})()"))
+        }
+    }
+
     @Test fun supportIconAndGroupedBackupStayAccessible() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
