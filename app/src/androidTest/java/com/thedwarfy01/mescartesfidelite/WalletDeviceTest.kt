@@ -173,6 +173,19 @@ class WalletDeviceTest {
             js(scenario, "state.theme='system';applyTheme();save()")
         }
     }
+    @Test fun giftsReuseCompactToolbarAndIndependentLayouts() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            val previous=js(scenario,"profile().id")
+            try {
+                assertEquals("true",js(scenario,"(()=>{const p=fresh('Test cadeaux UI');p.cards=[{id:uid(),kind:'gift',name:'Test Cadeau',value:'',format:'CODE_128',note:'Noël',fav:false,initialCents:5000,balanceCents:3000,expiry:'2099-12-31',brandCustom:true},{id:uid(),kind:'voucher',name:'Test Bon',value:'123456789',format:'CODE_128',note:'',fav:false,unit:'percent',amount:3000,used:false,brandCustom:true},{id:uid(),name:'Test Fidélité',value:'123',format:'CODE_128',note:'',fav:false,brandCustom:true}];state.profiles.push(p);state.active=p.id;save();setViewPrefs(p,'cards',{layout:'compact'});setViewPrefs(p,'gifts',{layout:'flip'});openWallet('gifts');return document.querySelectorAll('.loyalty-toolbar .loyalty-icon').length===4&&document.querySelectorAll('.loyalty-flip-trigger').length===2&&document.querySelector('.loyalty-gift-summary').textContent.includes('30,00')&&viewPrefs(p,'cards').layout==='compact';})()"))
+                assertEquals("true",js(scenario,"(()=>{const cards=[...document.querySelectorAll('.loyalty-flip-trigger')];const gift=cards.find(b=>b.textContent.includes('Test Cadeau')),bon=cards.find(b=>b.textContent.includes('Test Bon'));gift.click();if(!gift.querySelector('.loyalty-gift-no-code')||screen!=='home')return false;bon.click();if(!bon.querySelector('.loyalty-flip-code img')||gift.classList.contains('is-flipped'))return false;openWallet('cards');return document.querySelectorAll('.layout-compact .loyalty-item').length===1;})()"))
+                assertEquals("true",js(scenario,"(()=>{openWallet('gifts');document.querySelector('.loyalty-toolbar button').click();return screen==='gift-type';})()"))
+            } finally {
+                js(scenario,"(()=>{state.profiles=state.profiles.filter(p=>p.name!=='Test cadeaux UI');state.active="+previous+";save();openWallet('dashboard');})()")
+            }
+        }
+    }
     @Test fun flipCardsStayOnListAndLayoutSurvivesRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
