@@ -572,7 +572,7 @@ let nearbyMode=false, nearbyBusy=false, nearbyData=null, nearbyAt=0, nearbyMessa
 let nearbyAttemptAt=0;
 function viewPrefs(p=profile(),view=homeView){
   const v=p.viewPrefs?.[view];
-  return {nearby:v?.nearby===true,favorites:v?.favorites===true};
+  return {nearby:v?.nearby===true,favorites:v?.favorites===true,layout:["list","compact","grid","tiles"].includes(v?.layout)?v.layout:"list"};
 }
 function setViewPrefs(p,view,patch){
   const old=p.viewPrefs;
@@ -590,13 +590,13 @@ const nearbyKey=s=>brandKey(s);
 const nearFamilies=[
  ["auchan","auchansupermarche","auchanhypermarche","auchancity","auchandrive","auchansupermarket"],
  ["carrefour","carrefourmarket","carrefourcity","carrefourexpress","carrefourcontact","carrefourhypermarche"],
- ["leclerc","eleclerc","eleclercdrive"],["intermarche","intermarchesuper","intermarchehyper","intermarchecontact","intermarcheexpress"],
+ ["leclerc","eleclerc","eleclercdrive","leclercdrive","leclerclocation","eleclerclocation","leclercculture","eleclercculture","espaceculturelleclerc","espacecultureleleclerc","leclercexpress","eleclercstation","leclercstation"],["intermarche","intermarchesuper","intermarchehyper","intermarchecontact","intermarcheexpress"],
  ["mcdonalds","mcdonald","macdonald","macdonalds","mcdo"],["lidl","lidlfrance"],["ikea","ikeafamily"],["starbucks","starbuckscoffee","starbucksrewards"],
  ["superu","hyperu","uexpress","systemeu","utile"]
 ];
 function nearbyKeys(value){
   const k=nearbyKey(value);if(!k)return [];
-  const group=nearFamilies.find(g=>g.includes(k));
+  const group=nearFamilies.find(g=>g.includes(k)||g.some(x=>x.length>=6&&k.startsWith(x)&&/^(drive|location|express|station|supermarche|hypermarche|market|city|contact|rewards|family|culture|voyages|traiteur|parapharmacie|optique|auto)$/.test(k.slice(x.length))));
   return [...new Set([k,...(group||[]),...(Object.hasOwn(aliases,k)?aliases[k]:[])])];
 }
 function nearbyIndex(stores){
@@ -1395,6 +1395,12 @@ const walletIconPaths={
   refresh:["M20 11a8 8 0 1 0-2.34 5.66","M20 4v7h-7"],
   swap:["M3 7h17","m15 2 5 5-5 5","M21 17H4","m9 12-5 5 5 5"],
   trash:["M3 6h18","M9 6V3h6v3","M5 6l1 14h12l1-14","M10 10v6","M14 10v6"],
+  search:["M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0z","m15 15 5 5"],
+  grid:["M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"],
+  list:["M4 5h3v3H4zM10 6h10M4 11h3v3H4zM10 12h10M4 17h3v3H4zM10 18h10"],
+  compact:["M4 5h16M4 9h16M4 13h16M4 17h16"],
+  tiles:["M3 4h18v7H3zM3 14h18v7H3z"],
+  star:["m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"],
   chevron:["m9 6 6 6-6 6"]
 };
 function walletIcon(name){
@@ -1510,6 +1516,82 @@ function dashboard(p){
   const label=el("span");label.append(el("b","Dernière liste de courses"),el("small",last?last.items.length+" article(s) · "+shoppingHistoryDate(last):"Retrouver les anciennes listes"));
   recent.append(walletIcon("history"),label,walletIcon("chevron"));main.append(recent);
 }
+
+function loyaltyCardsPage(p){
+  const toolbar=el("div",undefined,"loyalty-toolbar");
+  const heading=el("div",undefined,"loyalty-heading");
+  heading.append(el("h1","Mes cartes de fidélité"),el("small",p.cards.filter(c=>!isGift(c)).length+" cartes","money-hint"));
+  toolbar.append(heading);
+  const iconButton=(name,label,fn)=>{
+    const b=button("",fn,"loyalty-icon");b.append(walletIcon(name));b.title=label;b.setAttribute("aria-label",label);return b;
+  };
+  if(canEdit(p))toolbar.append(iconButton("plus","Ajouter une carte",()=>{query="";picker();}));
+  const near=iconButton("pin","Cartes à proximité",()=>{
+    if(nearbyMode&&nearbyBusy){if(setViewPrefs(p,"cards",{nearby:false})){nearbyMode=false;draw();}return;}
+    if(nearbyMode&&nearbyData){if(setViewPrefs(p,"cards",{nearby:false})){nearbyMode=false;draw();}return;}
+    if(setViewPrefs(p,"cards",{nearby:true})){nearbyMode=true;startNearby();draw();}
+  });
+  const search=input("","search");search.placeholder="Rechercher une carte, un titulaire ou une note";search.setAttribute("aria-label","Rechercher une carte");search.hidden=true;search.className="loyalty-search";
+  const searchToggle=iconButton("search","Rechercher",()=>{search.hidden=!search.hidden;searchToggle.setAttribute("aria-expanded",String(!search.hidden));if(!search.hidden)search.focus();else{search.value="";draw();}});
+  searchToggle.setAttribute("aria-expanded","false");
+  const layoutMenu=el("section",undefined,"loyalty-layout-menu");layoutMenu.hidden=true;
+  const layoutToggle=iconButton("grid","Modifier l’affichage",()=>{layoutMenu.hidden=!layoutMenu.hidden;layoutToggle.setAttribute("aria-expanded",String(!layoutMenu.hidden));});
+  layoutToggle.setAttribute("aria-expanded","false");
+  toolbar.append(near,searchToggle,layoutToggle);
+  const layouts=[["grid","Grille"],["tiles","Grosses tuiles"],["list","Liste détaillée"],["compact","Liste fine"]];
+  const layoutButtons=layouts.map(([key,label])=>{
+    const b=button("",()=>{if(setViewPrefs(p,"cards",{layout:key})){layoutMenu.hidden=true;layoutToggle.setAttribute("aria-expanded","false");draw();}},"loyalty-layout-choice");
+    b.append(walletIcon(key),el("span",label));layoutMenu.append(b);return [key,b];
+  });
+  const favorite=button("",()=>{if(setViewPrefs(p,"cards",{favorites:!onlyFav})){onlyFav=!onlyFav;draw();}},"loyalty-layout-choice loyalty-favorite-choice");
+  favorite.append(walletIcon("star"),el("span","Favoris uniquement"));layoutMenu.append(favorite);
+  const nearInfo=el("div",undefined,"loyalty-near-status");nearInfo.hidden=true;
+  const nearText=el("span");nearText.setAttribute("aria-live","polite");
+  const refresh=iconButton("refresh","Actualiser la position",startNearby);
+  const credit=nearbyAttribution();nearInfo.append(nearText,refresh,credit);
+  const list=el("div",undefined,"loyalty-list");
+  function draw(){
+    const layout=viewPrefs(p,"cards").layout;
+    list.className="loyalty-list layout-"+layout;
+    layoutToggle.replaceChildren(walletIcon(layout));
+    for(const [key,b] of layoutButtons)b.setAttribute("aria-pressed",String(key===layout));
+    favorite.setAttribute("aria-pressed",String(onlyFav));
+    near.setAttribute("aria-pressed",String(nearbyMode));
+    nearInfo.hidden=!nearbyMode;
+    refresh.disabled=nearbyBusy;
+    credit.hidden=!nearbyData;
+    list.replaceChildren();
+    const available=nearbyMode&&!!nearbyData;
+    const distance=c=>available?nearbyDistance(c,nearbyData.index):Infinity;
+    const holder=c=>[c.holderFirstName,c.holderLastName].filter(Boolean).join(" ");
+    let cards=p.cards.filter(c=>!isGift(c)&&(!onlyFav||c.fav)&&norm([c.name,holder(c),c.note||""].join(" ")).includes(norm(search.value)));
+    const nearbyCount=available?cards.filter(c=>Number.isFinite(distance(c))).length:0;
+    if(available&&nearbyCount)cards=cards.filter(c=>Number.isFinite(distance(c)));
+    if(nearbyMode)nearText.textContent=nearbyBusy?nearbyMessage:nearbyMessage||(available?(nearbyCount?nearbyCount+" carte(s) dans un rayon de 2 km":"Aucune enseigne associée dans les 2 km · toutes les cartes restent visibles")+(nearbyData.accuracy>=500?" · position approximative":""):"Recherche indisponible · toutes les cartes restent visibles");
+    cards.sort((a,b)=>(distance(a)===distance(b)?0:distance(a)<distance(b)?-1:1)||Number(b.fav)-Number(a.fav)||a.name.localeCompare(b.name,"fr"));
+    for(const c of cards){
+      const item=button("",()=>detail(c.id),"loyalty-item");
+      const label=el("span",undefined,"loyalty-label");label.append(el("b",c.name));
+      if(holder(c))label.append(el("small",holder(c),"loyalty-holder"));
+      const d=distance(c);
+      if(Number.isFinite(d))label.append(el("small",distanceText(d,nearbyData.accuracy)+" à vol d’oiseau","nearby-distance"));
+      item.append(logo(cardVisual(c,p)),label);
+      if(c.note)item.append(el("small",c.note,"loyalty-note-preview"));
+      if(c.fav)item.append(el("span","★","loyalty-star"));
+      item.append(walletIcon("chevron"));
+      if(Number.isFinite(d)){
+        const wrapper=el("div",undefined,"loyalty-near-item");wrapper.append(item);
+        const route=nearbyRoute(c,nearbyData.index);if(route)wrapper.append(route);
+        list.append(wrapper);
+      }else list.append(item);
+    }
+    if(!cards.length)list.append(el("p",search.value||onlyFav?"Aucune carte pour cette recherche.":"Appuie sur + pour enregistrer ta première carte.","loyalty-empty"));
+  }
+  search.oninput=draw;
+  redrawNearby=()=>{if(screen==="home"&&homeView==="cards")draw();};
+  main.append(toolbar,search,layoutMenu,nearInfo,list);draw();maybeRefreshNearby();
+}
+
 function home(refresh=true) {
   page("home", "Fidélia");
   const p=profile();
@@ -1519,6 +1601,7 @@ function home(refresh=true) {
   if(refresh)checkHomeStatus();
   if(homeView==="dashboard"){dashboard(p);return;}
   giftMode=homeView==="gifts";
+  if(!giftMode){loyaltyCardsPage(p);return;}
   const gifts=p.cards.filter(isGift),loyalty=p.cards.length-gifts.length;
   main.append(el("h1",giftMode?"Bons et cartes cadeaux":"Mes cartes de fidélité"));
   main.append(el("p",p.name+" · "+(giftMode?gifts.length+" avantage(s)":loyalty+" carte(s)"),"money-hint"));
@@ -1746,8 +1829,10 @@ function edit(c) {
   const validFrom=input(c.giftForm?.validFrom??c.validFrom??"","date");
   initial.inputMode=balance.inputMode="decimal";
   initial.placeholder="Ex. 50,00";balance.placeholder="Montant initial si vide";
+  const holderFirstName=input(c.holderFirstName||""),holderLastName=input(c.holderLastName||"");
+  holderFirstName.maxLength=holderLastName.maxLength=100;
   n.rows = 3;
-  n.value = c.note;
+  n.value = c.note||"";
   n.maxLength = 10000;
   name.maxLength = 150;
   v.maxLength = 4096;
@@ -1757,10 +1842,11 @@ function edit(c) {
       value: v.value,
       format: f.value,
       note: n.value,
+      holderFirstName:holderFirstName.value.trim(),holderLastName:holderLastName.value.trim(),
     });
     if(gift)draft.giftForm={initial:initial.value,balance:balance.value,expiry:expiry.value,unit:unit.value,amount:amount.value,validFrom:validFrom.value};
   }
-  for (const i of [name,v,f,n,initial,balance,expiry,unit,amount,validFrom]) i.oninput=sync;
+  for (const i of [name,v,f,n,holderFirstName,holderLastName,initial,balance,expiry,unit,amount,validFrom]) i.oninput=sync;
   main.append(
     el("h1", c.name || "Carte personnalisée"),
     field("Enseigne", name),
@@ -1771,6 +1857,8 @@ function edit(c) {
     }),
     field(gift?"Numéro ou code (facultatif)":"Numéro ou contenu du code", v),
     field("Format du code", f),
+    field("Prénom du titulaire (facultatif)",holderFirstName),
+    field("Nom du titulaire (facultatif)",holderLastName),
     field("Commentaire personnel", n),
     button(
       "Enregistrer",
@@ -1821,6 +1909,7 @@ function detail(id) {
   giftMode=isGift(c);
   page("card",isVoucher(c)?"Mon bon d’achat":giftMode?"Ma carte cadeau":"Ma carte");
   main.append(logo(cardVisual(c)),el("h1",c.name));
+  const holder=[c.holderFirstName,c.holderLastName].filter(Boolean).join(" ");if(holder)main.append(el("p",holder,"money-hint"));
   if(giftMode){
     const amounts=el("section",undefined,"gift-balance");
     if(isVoucher(c)){
@@ -2067,6 +2156,8 @@ function decodeProfile(data,preserveIds=false) {
           value: c.value,
           format: c.format,
           note: String(c.note || "").slice(0, 10000),
+          holderFirstName:typeof c.holderFirstName==="string"?c.holderFirstName.slice(0,100):"",
+          holderLastName:typeof c.holderLastName==="string"?c.holderLastName.slice(0,100):"",
           fav: c.fav === true,
           ...giftFields(c),
         };
