@@ -534,17 +534,52 @@ function setup() {
   main.append(welcome, form, el("small", "Version installée : " + Wallet.installedVersion(), "installed-version"));
   requestReleaseCheck();
 }
+const databaseInventories=new Map();
+function paintDatabaseInventory(p){
+  const area=document.querySelector("#database-inventory");
+  if(!area||profile().id!==p.id)return;
+  area.replaceChildren();
+  const data=databaseInventories.get(p.id);
+  if(!data){area.append(el("p","Lance la vérification pour identifier les anciennes copies accessibles.","money-hint"));return;}
+  area.append(el("small","Base active","money-hint"),el("b",data.active||"Non configurée"));
+  const copies=Array.isArray(data.candidates)?data.candidates:[];
+  area.append(el("h3",copies.length+" ancienne(s) copie(s) à vérifier"));
+  if(!copies.length)area.append(el("p","Aucune ancienne copie détectée parmi les fichiers autorisés.","money-hint"));
+  for(const copy of copies){
+    const row=el("section",undefined,"settings-backup-section");
+    row.append(el("b",copy.name),el("p",copy.state+(Number.isInteger(copy.count)?" · "+copy.count+" carte(s)":""),"money-hint"));
+    if(copy.deletable){
+      row.append(button("Supprimer cette copie",()=>{
+        const confirmation=el("dialog");confirmation.append(el("h2","Supprimer cette ancienne copie ?"),
+          el("p","Vérifie qu’aucun autre téléphone n’utilise ce fichier. La suppression peut être définitive selon le fournisseur."),
+          button("Conserver",()=>{confirmation.close();confirmation.remove();}),
+          button("Confirmer la suppression",()=>{confirmation.close();confirmation.remove();Wallet.deleteRetiredDatabase(p.id,copy.uri);}));
+        main.append(confirmation);confirmation.showModal();
+      }));
+    }else row.append(el("small","Conservée par sécurité. Vérification manuelle dans Drive.","money-hint"));
+    area.append(row);
+  }
+}
+function databaseSettings(p){
+  const panel=el("section",undefined,"settings-backup-section");
+  const area=el("div");area.id="database-inventory";
+  panel.append(el("h3","Base active et anciennes copies"),
+    el("p","Une seule base active par profil sur cet appareil. Les exports restent des archives. Seuls les fichiers déjà autorisés peuvent être examinés.","money-hint"),
+    button("Vérifier les anciennes bases",()=>{area.replaceChildren(el("p","Vérification…","money-hint"));Wallet.databaseInventory(p.id);}),
+    area,button("Ouvrir Google Drive",()=>Wallet.openInvitationDrive()));
+  return panel;
+}
 function backupSettings(p) {
-  const panel = el("section");
-  const status = Wallet.backupStatus(p.id);
-  panel.append(el("h2", "Sauvegarde automatique"),
-    el("p", status),
-    el("p", "Choisis Google Drive dans le sélecteur Android. La sauvegarde est privée tant que tu ne partages pas son fichier."),
-    button("Configurer ou changer le fichier de sauvegarde", () => Wallet.configureBackup(p.id, backupData(p))),
-    button("Réessayer la sauvegarde", () => Wallet.retryBackup(p.id)),
-    button("Désactiver la sauvegarde automatique", () => {
-      Wallet.disableBackup(p.id); prefs();
+  const panel=el("section");
+  const status=Wallet.backupStatus(p.id),shared=Wallet.hasSharedFile(p.id);
+  panel.append(el("h2","Sauvegarde automatique"),el("p",status),
+    el("p",shared?"Le fichier partagé est la seule base active.":"La base déjà configurée est réutilisée. Aucun nouveau fichier n’est créé à chaque enregistrement."),
+    button(status==="Non configurée"?"Configurer la base Drive":"Enregistrer dans la base active",()=>{
+      Wallet.configureBackup(p.id,backupData(p));Wallet.databaseInventory(p.id);
     }));
+  if(!shared&&status!=="Non configurée")panel.append(button("Désactiver la sauvegarde automatique",()=>{
+    Wallet.disableBackup(p.id);Wallet.databaseInventory(p.id);
+  }));
   return panel;
 }
 let releaseState = {kind:"neutral", text:"Version · Vérification en cours", at:0};
@@ -2085,7 +2120,7 @@ function shareSettings(){
     const rights=select([["read","Lecture seule"],["write","Lecture et modification"]],Wallet.sharedPolicy(p.id)?"write":"read");
     main.append(el("h2","Partager mon profil : "+p.name),field("Droits dans l’application",rights),
       el("p","Dans Google Drive, donne les mêmes droits au fichier : lecteur ou éditeur. Un fichier partagé en lecture seule dans Drive ne peut pas être modifié dans l’application."),
-      button(Wallet.hasSharedFile(p.id)?"Enregistrer les droits et synchroniser":"Créer le fichier de partage dans Drive",()=>Wallet.publishFamily(p.id,backupData(p),rights.value==="write"),"primary"));
+      button(Wallet.hasSharedFile(p.id)?"Enregistrer les droits et synchroniser":Wallet.backupStatus(p.id)!=="Non configurée"?"Partager la base Drive existante":"Créer le fichier de partage dans Drive",()=>Wallet.publishFamily(p.id,backupData(p),rights.value==="write"),"primary"));
     if(Wallet.hasSharedFile(p.id)){
       const link=input(invitationLinks.get(p.id)||"","url");link.placeholder="https://drive.google.com/…";link.maxLength=500;link.id="invitation-drive-link";
       link.oninput=()=>invitationLinks.set(p.id,link.value);
@@ -2197,6 +2232,7 @@ function prefs() {
     const status=backup.querySelector("p");if(status)status.remove();
     backupSections.push(backupSection("settings-backup-auto","Sauvegarde automatique",Wallet.backupStatus(p.id),...Array.from(backup.children)));
   }
+  backupSections.push(databaseSettings(p));
   backupSections.push(
     backupSection("settings-export","Sauvegarde complète","Exporter ou restaurer les profils personnels, cartes et listes de courses. Les profils familiaux reçus et autorisations Drive ne sont pas inclus.",
       el("p","Le fichier contient des codes privés : conserve-le dans un emplacement sécurisé."),
@@ -2212,6 +2248,7 @@ function prefs() {
     fold("settings-links","globe","Liens des enseignes",state.links?"Liens affichés":"Liens masqués",
       button(state.links?"Masquer les liens des enseignes":"Afficher les liens des enseignes",()=>{state.links=!state.links;save();prefs();}))
   );
+  paintDatabaseInventory(p);
   const siteButton=button("Site officiel de Fidélia",()=>Wallet.site("https://thedwarfy01.github.io/mes-cartes-fidelite/"));siteButton.id="official-website";siteButton.prepend(walletIcon("globe"));
   main.append(card("globe","À propos de Fidélia","Version installée : "+Wallet.installedVersion(),siteButton),
     fold("settings-library","cards","Bibliothèque intégrée",brands.length.toLocaleString("fr-FR")+" enseignes",
@@ -2329,6 +2366,10 @@ window.walletEvent = (type, a, b, c, d) => {
     return;
   }
   if (type === "notice") return notice(a);
+  if(type==="database-inventory"){
+    try{databaseInventories.set(a,JSON.parse(b));if(profile().id===a)paintDatabaseInventory(profile());}catch{}
+    return;
+  }
   if (type === "backup-configured") {
     if (screen === "setup") { state.setupDone = true; save(); home(); }
     else if (screen === "settings") prefs();
@@ -2337,6 +2378,7 @@ window.walletEvent = (type, a, b, c, d) => {
   }
   if (type === "backup-status") {
     if (screen === "settings") prefs();
+    else if(screen==="sharing"&&a===profile().id)shareSettings();
     else if(screen === "home" && a === profile().id) Wallet.checkDrive(a, profile().link || "");
     return;
   }
