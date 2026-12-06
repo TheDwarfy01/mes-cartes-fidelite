@@ -1522,6 +1522,14 @@ function dashboard(p){
 }
 
 
+function giftStatusText(c){
+  const kind=isVoucher(c)?"Bon d’achat":"Carte cadeau";
+  if(c.used)return kind+" · Utilisé";
+  if(c.expiry&&c.expiry<todayLocal())return kind+" · Expiré";
+  if(c.validFrom&&c.validFrom>todayLocal())return kind+" · Dès le "+c.validFrom.split("-").reverse().join("/");
+  if(c.expiry)return kind+" · Jusqu’au "+c.expiry.split("-").reverse().join("/");
+  return kind;
+}
 function loyaltyFlipTile(c,p,holder,distance,initiallyFlipped,toggle){
   const root=el("article",undefined,"loyalty-flip-tile");
   let start=null, suppressClickUntil=0, holdTimer=null;
@@ -1568,15 +1576,22 @@ function loyaltyFlipTile(c,p,holder,distance,initiallyFlipped,toggle){
   const footer=el("span",undefined,"loyalty-flip-meta");
   const scope=el("span",undefined,"loyalty-flip-scope");
   const scopeType=c.cardScope==="family"?"Familiale":c.cardScope==="personal"?"Personnelle":"Non précisé";
-  scope.append(walletIcon(c.cardScope==="family"?"users":c.cardScope==="personal"?"user":"cards"),el("small",scopeType));
   const owner=el("span",undefined,"loyalty-flip-owner");
-  owner.append(el("small","Titulaire","loyalty-meta-label"),el("b",holder||"Non renseigné"));
+  if(isGift(c)){
+    scope.append(walletIcon("gift"),el("small",isVoucher(c)?"Bon d’achat":"Carte cadeau"));
+    owner.append(el("small",isVoucher(c)?"Réduction / valeur":"Solde restant","loyalty-meta-label"),el("b",giftLabel(c),"loyalty-gift-value"));
+    if(holder)owner.append(el("small",holder,"loyalty-meta-label"));
+  }else{
+    scope.append(walletIcon(c.cardScope==="family"?"users":c.cardScope==="personal"?"user":"cards"),el("small",scopeType));
+    owner.append(el("small","Titulaire","loyalty-meta-label"),el("b",holder||"Non renseigné"));
+  }
   const notes=el("span",undefined,"loyalty-flip-notes");notes.append(walletIcon("note"),el("small",c.note||"—"));
   if(c.note)notes.title=c.note;
   footer.append(scope,owner,notes);
   front.append(visual,footer);
+  if(isGift(c))front.append(el("small",giftStatusText(c),"loyalty-flip-distance loyalty-gift-status"));
   if(Number.isFinite(distance))front.append(el("small",distanceText(distance,nearbyData.accuracy)+" à vol d’oiseau","loyalty-flip-distance"));
-  if(["QR_CODE","DATA_MATRIX","AZTEC"].includes(c.format))trigger.classList.add("loyalty-square-code");
+  if(c.value&&["QR_CODE","DATA_MATRIX","AZTEC"].includes(c.format))trigger.classList.add("loyalty-square-code");
   const codeBox=el("span",undefined,"loyalty-flip-code");
   const number=el("small",c.value||"","loyalty-flip-number");
   back.append(el("b",c.name),codeBox,number);
@@ -1588,7 +1603,8 @@ function loyaltyFlipTile(c,p,holder,distance,initiallyFlipped,toggle){
     if(on&&!generated){
       generated=true;
       const image=c.value?Wallet.barcode(c.value,c.format):"";
-      if(image){const img=el("img");img.src=image;img.alt="Code de fidélité "+c.name;codeBox.append(img);}
+      if(image){const img=el("img");img.src=image;img.alt=(isGift(c)?"Code de l’avantage ":"Code de fidélité ")+c.name;codeBox.append(img);}
+      else if(isGift(c)&&!c.value){const info=el("span",undefined,"loyalty-gift-no-code");info.append(el("b",giftLabel(c)),el("small",giftStatusText(c)),el("small","Aucun code enregistré"));codeBox.append(info);}
       else{codeBox.append(el("span","Code indisponible — ouvre la fiche."));}
     }
     trigger.classList.toggle("is-flipped",on);
@@ -1601,20 +1617,22 @@ function loyaltyFlipTile(c,p,holder,distance,initiallyFlipped,toggle){
 }
 
 function loyaltyCardsPage(p){
+  const gifts=homeView==="gifts",view=gifts?"gifts":"cards";
+  const matching=p.cards.filter(c=>isGift(c)===gifts);
   const toolbar=el("div",undefined,"loyalty-toolbar");
   const heading=el("div",undefined,"loyalty-heading");
-  heading.append(el("h1","Mes cartes de fidélité"),el("small",p.cards.filter(c=>!isGift(c)).length+" cartes","money-hint"));
+  heading.append(el("h1",gifts?"Bons et cartes cadeaux":"Mes cartes de fidélité"),el("small",matching.length+(gifts?" avantage(s)":" carte(s)"),"money-hint"));
   toolbar.append(heading);
   const iconButton=(name,label,fn)=>{
     const b=button("",fn,"loyalty-icon");b.append(walletIcon(name));b.title=label;b.setAttribute("aria-label",label);return b;
   };
-  if(canEdit(p))toolbar.append(iconButton("plus","Ajouter une carte",()=>{query="";picker();}));
-  const near=iconButton("pin","Cartes à proximité",()=>{
-    if(nearbyMode&&nearbyBusy){if(setViewPrefs(p,"cards",{nearby:false})){nearbyMode=false;draw();}return;}
-    if(nearbyMode&&nearbyData){if(setViewPrefs(p,"cards",{nearby:false})){nearbyMode=false;draw();}return;}
-    if(setViewPrefs(p,"cards",{nearby:true})){nearbyMode=true;startNearby();draw();}
+  if(canEdit(p))toolbar.append(iconButton("plus",gifts?"Ajouter un avantage":"Ajouter une carte",()=>{query="";if(gifts)giftType();else picker();}));
+  const near=iconButton("pin",gifts?"Avantages à proximité":"Cartes à proximité",()=>{
+    if(nearbyMode&&nearbyBusy){if(setViewPrefs(p,view,{nearby:false})){nearbyMode=false;draw();}return;}
+    if(nearbyMode&&nearbyData){if(setViewPrefs(p,view,{nearby:false})){nearbyMode=false;draw();}return;}
+    if(setViewPrefs(p,view,{nearby:true})){nearbyMode=true;startNearby();draw();}
   });
-  const search=input("","search");search.placeholder="Rechercher une carte, un titulaire ou une note";search.setAttribute("aria-label","Rechercher une carte");search.hidden=true;search.className="loyalty-search";
+  const search=input("","search");search.placeholder=gifts?"Rechercher un bon, un cadeau ou une note":"Rechercher une carte, un titulaire ou une note";search.setAttribute("aria-label",gifts?"Rechercher un avantage":"Rechercher une carte");search.hidden=true;search.className="loyalty-search";
   const searchToggle=iconButton("search","Rechercher",()=>{search.hidden=!search.hidden;searchToggle.setAttribute("aria-expanded",String(!search.hidden));if(!search.hidden)search.focus();else{search.value="";draw();}});
   searchToggle.setAttribute("aria-expanded","false");
   const layoutMenu=el("section",undefined,"loyalty-layout-menu");layoutMenu.hidden=true;
@@ -1623,10 +1641,10 @@ function loyaltyCardsPage(p){
   toolbar.append(near,searchToggle,layoutToggle);
   const layouts=[["grid","Grille"],["tiles","Grosses tuiles"],["flip","Cartes interactives XXL"],["list","Liste détaillée"],["compact","Liste fine"]];
   const layoutButtons=layouts.map(([key,label])=>{
-    const b=button("",()=>{if(setViewPrefs(p,"cards",{layout:key})){layoutMenu.hidden=true;layoutToggle.setAttribute("aria-expanded","false");draw();}},"loyalty-layout-choice");
+    const b=button("",()=>{if(setViewPrefs(p,view,{layout:key})){layoutMenu.hidden=true;layoutToggle.setAttribute("aria-expanded","false");draw();}},"loyalty-layout-choice");
     b.append(walletIcon(key),el("span",label));layoutMenu.append(b);return [key,b];
   });
-  const favorite=button("",()=>{if(setViewPrefs(p,"cards",{favorites:!onlyFav})){onlyFav=!onlyFav;draw();}},"loyalty-layout-choice loyalty-favorite-choice");
+  const favorite=button("",()=>{if(setViewPrefs(p,view,{favorites:!onlyFav})){onlyFav=!onlyFav;draw();}},"loyalty-layout-choice loyalty-favorite-choice");
   favorite.append(walletIcon("star"),el("span","Favoris uniquement"));layoutMenu.append(favorite);
   const nearInfo=el("div",undefined,"loyalty-near-status");nearInfo.hidden=true;
   const nearText=el("span");nearText.setAttribute("aria-live","polite");
@@ -1636,7 +1654,7 @@ function loyaltyCardsPage(p){
   let flippedId=null;
   const flipTiles=new Map();
   function draw(){
-    const layout=viewPrefs(p,"cards").layout;
+    const layout=viewPrefs(p,view).layout;
     list.className="loyalty-list layout-"+layout;
     layoutToggle.replaceChildren(walletIcon(layout));
     for(const [key,b] of layoutButtons)b.setAttribute("aria-pressed",String(key===layout));
@@ -1650,10 +1668,10 @@ function loyaltyCardsPage(p){
     const available=nearbyMode&&!!nearbyData;
     const distance=c=>available?nearbyDistance(c,nearbyData.index):Infinity;
     const holder=c=>[c.holderFirstName,c.holderLastName].filter(Boolean).join(" ");
-    let cards=p.cards.filter(c=>!isGift(c)&&(!onlyFav||c.fav)&&norm([c.name,holder(c),c.note||""].join(" ")).includes(norm(search.value)));
+    let cards=matching.filter(c=>(!onlyFav||c.fav)&&norm([c.name,holder(c),c.note||"",gifts?giftLabel(c):"",gifts?(isVoucher(c)?"Bon d’achat":"Carte cadeau"):""].join(" ")).includes(norm(search.value)));
     const nearbyCount=available?cards.filter(c=>Number.isFinite(distance(c))).length:0;
     if(available&&nearbyCount)cards=cards.filter(c=>Number.isFinite(distance(c)));
-    if(nearbyMode)nearText.textContent=nearbyBusy?nearbyMessage:nearbyMessage||(available?(nearbyCount?nearbyCount+" carte(s) dans un rayon de 2 km":"Aucune enseigne associée dans les 2 km · toutes les cartes restent visibles")+(nearbyData.accuracy>=500?" · position approximative":""):"Recherche indisponible · toutes les cartes restent visibles");
+    if(nearbyMode)nearText.textContent=nearbyBusy?nearbyMessage:nearbyMessage||(available?(nearbyCount?nearbyCount+(gifts?" avantage(s)":" carte(s)")+" dans un rayon de 2 km":"Aucune enseigne associée dans les 2 km · toutes les cartes restent visibles")+(nearbyData.accuracy>=500?" · position approximative":""):"Recherche indisponible · toutes les cartes restent visibles");
     cards.sort((a,b)=>(distance(a)===distance(b)?0:distance(a)<distance(b)?-1:1)||Number(b.fav)-Number(a.fav)||a.name.localeCompare(b.name,"fr"));
     if(flippedId&&!cards.some(c=>c.id===flippedId))flippedId=null;
     for(const c of cards){
@@ -1670,10 +1688,11 @@ function loyaltyCardsPage(p){
       }
       const item=button("",()=>detail(c.id),"loyalty-item");
       const label=el("span",undefined,"loyalty-label");label.append(el("b",c.name));
+      if(gifts){item.classList.add("loyalty-gift-item");label.append(el("small",giftStatusText(c),"loyalty-gift-status"));item.append(el("span",giftLabel(c),"loyalty-gift-value"));}
       if(holder(c))label.append(el("small",holder(c),"loyalty-holder"));
       const d=distance(c);
       if(Number.isFinite(d))label.append(el("small",distanceText(d,nearbyData.accuracy)+" à vol d’oiseau","nearby-distance"));
-      item.append(logo(cardVisual(c,p)),label);
+      item.prepend(logo(cardVisual(c,p)),label);
       if(c.note)item.append(el("small",c.note,"loyalty-note-preview"));
       if(c.fav)item.append(el("span","★","loyalty-star"));
       item.append(walletIcon("chevron"));
@@ -1683,11 +1702,13 @@ function loyaltyCardsPage(p){
         list.append(wrapper);
       }else list.append(item);
     }
-    if(!cards.length)list.append(el("p",search.value||onlyFav?"Aucune carte pour cette recherche.":"Appuie sur + pour enregistrer ta première carte.","loyalty-empty"));
+    if(!cards.length)list.append(el("p",search.value||onlyFav?(gifts?"Aucun avantage pour cette recherche.":"Aucune carte pour cette recherche."):(gifts?"Appuie sur + pour ajouter un bon d’achat ou une carte cadeau.":"Appuie sur + pour enregistrer ta première carte."),"loyalty-empty"));
   }
   search.oninput=draw;
-  redrawNearby=()=>{if(screen==="home"&&homeView==="cards")draw();};
-  main.append(toolbar,search,layoutMenu,nearInfo,list);draw();maybeRefreshNearby();
+  redrawNearby=()=>{if(screen==="home"&&homeView===view)draw();};
+  main.append(toolbar);
+  if(gifts){const total=matching.filter(usable).reduce((sum,c)=>sum+(isVoucher(c)?(c.unit==="eur"?c.amount:0):c.balanceCents),0);const summary=el("div",undefined,"loyalty-gift-summary");summary.append(el("b",money(total)),el("small","disponibles · hors réductions en %"));main.append(summary);}
+  main.append(search,layoutMenu,nearInfo,list);draw();maybeRefreshNearby();
 }
 
 function home(refresh=true) {
@@ -1699,89 +1720,7 @@ function home(refresh=true) {
   if(refresh)checkHomeStatus();
   if(homeView==="dashboard"){dashboard(p);return;}
   giftMode=homeView==="gifts";
-  if(!giftMode){loyaltyCardsPage(p);return;}
-  const gifts=p.cards.filter(isGift),loyalty=p.cards.length-gifts.length;
-  main.append(el("h1",giftMode?"Bons et cartes cadeaux":"Mes cartes de fidélité"));
-  main.append(el("p",p.name+" · "+(giftMode?gifts.length+" avantage(s)":loyalty+" carte(s)"),"money-hint"));
-  if(giftMode)main.append(el("p",money(gifts.filter(usable).reduce((s,c)=>s+(isVoucher(c)?(c.unit==="eur"?c.amount:0):c.balanceCents),0))+" de valeur disponible (hors %)","money-hint"));
-  if(canEdit(p)){
-    const add=button("",()=>{query="";if(giftMode)giftType();else picker();},"primary fab wallet-add");
-    add.append(walletIcon("plus"),el("span",giftMode?"Ajouter un avantage":"Ajouter une carte"));main.append(add);
-  }
-  const s = input("", "search");
-  s.placeholder = giftMode ? "Rechercher une carte cadeau" : "Rechercher une carte";
-  s.setAttribute("aria-label", s.placeholder);
-  const list = el("div");
-  const proximity=el("section",undefined,"nearby-panel");
-  const near=button("",()=>{
-    const enabled=!nearbyMode;
-    if(!setViewPrefs(p,homeView,{nearby:enabled}))return;
-    nearbyMode=enabled;
-    if(!enabled){draw();return;}
-    if(!nearbyData||Date.now()-nearbyAt>300000)startNearby();
-    draw();
-  });
-  const refreshNear=button("Actualiser la position",startNearby);
-  const info=el("p",undefined,"money-hint");info.setAttribute("aria-live","polite");
-  const credit=nearbyAttribution();
-  const disclosure=el("p","Une zone approximative est utilisée pour repérer les magasins à moins de 2 km. Tes cartes restent sur ton téléphone.","money-hint");
-  proximity.append(near,refreshNear,disclosure,info,credit);
-  const fav = button("", () => {
-    if(setViewPrefs(p,homeView,{favorites:!onlyFav})){onlyFav=!onlyFav;draw();}
-  });
-  function draw() {
-    list.replaceChildren();
-    near.textContent=nearbyMode?"📍 À proximité · Activé":"📍 À proximité";
-    near.setAttribute("aria-pressed",String(nearbyMode));
-    refreshNear.hidden=!nearbyMode;refreshNear.disabled=nearbyBusy;
-    disclosure.hidden=nearbyMode;info.hidden=!nearbyMode;credit.hidden=!nearbyMode||!nearbyData;
-    if(nearbyMode){
-      const count=p.cards.filter(c=>isGift(c)===giftMode&&Number.isFinite(nearbyDistance(c,nearbyData?.index))).length;
-      info.textContent=nearbyBusy?nearbyMessage:nearbyMessage||(nearbyData?(count?count+" carte(s) à moins de 2 km · distances à vol d’oiseau":"Aucune carte à proximité (2 km).")+(nearbyData.accuracy>=500?" · position approximative":""):"Aucun résultat disponible.");
-    }
-    const distance=c=>nearbyMode?nearbyDistance(c,nearbyData?.index):Infinity;
-    fav.textContent = onlyFav ? "★ Favoris uniquement" : "☆ Toutes mes cartes";
-    fav.setAttribute("aria-pressed", onlyFav);
-    const cards = p.cards
-      .filter(
-        (c) => isGift(c)===giftMode && (!onlyFav || c.fav) && norm(c.name).includes(norm(s.value)) && (!nearbyMode||Number.isFinite(distance(c))),
-      )
-      .sort(
-        (a, b) =>
-          (distance(a)===distance(b)?0:distance(a)<distance(b)?-1:1) || Number(b.fav) - Number(a.fav) || a.name.localeCompare(b.name, "fr"),
-      );
-    for (const c of cards){
-      const d=distance(c);
-      const item=row(
-          c.name,
-          cardVisual(c,p),
-          () => detail(c.id),
-          isGift(c) ? giftLabel(c)+(c.expiry&&c.expiry<todayLocal()?" · Expiré":c.validFrom&&c.validFrom>todayLocal()?" · À venir":"") : c.fav ? "★" : "›",
-        );
-      if(Number.isFinite(d)){
-        const label=el("small","📍 "+distanceText(d,nearbyData.accuracy),"nearby-distance");
-        item.querySelector("b").append(label);
-      }
-      if(nearbyMode&&Number.isFinite(d)){
-        const wrapper=el("div",undefined,"nearby-card-result");wrapper.append(item);
-        const route=nearbyRoute(c,nearbyData.index);if(route)wrapper.append(route);
-        list.append(wrapper);
-      }else list.append(item);
-    }
-    if (!cards.length&&!nearbyMode)
-      list.append(
-        el(
-          "p",
-          p.cards.some(c=>isGift(c)===giftMode)
-            ? "Aucune carte pour cette recherche."
-            : giftMode ? "Appuie sur + pour enregistrer une carte cadeau ou un bon d’achat." : "Appuie sur + pour choisir une enseigne et enregistrer ta première carte.",
-        ),
-      );
-  }
-  s.oninput = draw;
-  redrawNearby=()=>{if(screen==="home"&&homeView!=="dashboard")draw();};
-  main.append(s, field("Affichage", fav), proximity, list);
-  draw();maybeRefreshNearby();
+  loyaltyCardsPage(p);
 }
 let giftKind="gift";
 function giftType(){
