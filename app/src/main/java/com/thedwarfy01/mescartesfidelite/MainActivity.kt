@@ -499,6 +499,7 @@ class MainActivity : ComponentActivity() {
         if (uri != null && text != null) io.execute {
             runCatching {
                 if (owner != null) contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                if(owner!=null){check(activeDatabase(owner)==null);check(!activeDocument(uri.toString()))}
                 writeProfile(uri, text)
                 if (owner != null) {
                     check(digest(readProfile(uri))==digest(text))
@@ -507,7 +508,7 @@ class MainActivity : ComponentActivity() {
                     prefs.edit().putString("owner:$owner", uri.toString()).putString("hash:$owner",digest(text))
                         .putString("sync-remote:owner:$owner",digest(text)).putString("sync-local:owner:$owner",digest(local)).putString("sync-base:owner:$owner",local).apply()
                 }
-            }.onSuccess { event("notice", if (owner == null) "Profil exporté" else "Fichier familial créé. Partage-le avec tes proches depuis Drive.") }
+            }.onSuccess { event("notice", if (owner == null) "Profil exporté" else "Fichier familial créé. Partage-le avec tes proches depuis Drive.");if(owner!=null){event("backup-status",owner);sendDatabaseInventory(owner)} }
              .onFailure { event("notice", "Impossible d’enregistrer le profil dans ce dossier.") }
         }
     }
@@ -629,6 +630,7 @@ class MainActivity : ComponentActivity() {
         val local=snapshot(key,true) ?: return org.json.JSONArray()
         val name=JSONObject(local).getString("name")
         val active=activeDatabase(key)
+        val verifiedActive=active?.let { raw -> runCatching { SharedCardMerge.equivalent(local,readProfile(Uri.parse(raw))) }.getOrDefault(false) } ?: false
         val retired=runCatching { org.json.JSONArray(prefs.getString("retired:$key","[]")) }.getOrDefault(org.json.JSONArray())
         val known=(0 until retired.length()).map { retired.optString(it) }.filter { it.isNotBlank() }
         val candidates=(known+contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri.toString() })
@@ -644,12 +646,17 @@ class MainActivity : ComponentActivity() {
             if(!wasRetired&&data.optString("name")!=name)continue
             val exact=runCatching { SharedCardMerge.equivalent(local,remote) }.getOrDefault(false)
             // Do not propose automatic deletion of divergent or previously shared files.
-            val safe=wasRetired&&exact&&!data.has("sharingEditable")&&writeGrant(Uri.parse(raw))
+            val safe=verifiedActive&&wasRetired&&exact&&!data.has("sharingEditable")&&writeGrant(Uri.parse(raw))
             result.put(JSONObject().put("uri",raw).put("name",databaseName(raw)).put("count",data.getJSONArray("cards").length())
                 .put("state",if(exact)"Copie identique" else "Contenu différent · à vérifier")
                 .put("deletable",safe))
         }
         return result
+    }
+    private fun sendDatabaseInventory(key: String) {
+        val raw=activeDatabase(key)
+        val result=runCatching { databaseCandidates(key) }.getOrElse { org.json.JSONArray() }
+        event("database-inventory",key,JSONObject().put("active",raw?.let { databaseName(it) } ?: "Aucun fichier configuré").put("candidates",result).toString())
     }
     private fun backupStatus(key: String): String {
         if(prefs.contains("owner:$key")||linkedKey(key).isNotBlank())return "Base partagée active · sauvegarde séparée inactive"
@@ -686,10 +693,8 @@ class MainActivity : ComponentActivity() {
             }
             normalizeDatabase(key)
             if(prefs.contains("owner:$key")){event("drive-check",key,sharedStatus(key,""));return@execute}
-            val shared: String? = null
             val raw = prefs.getString("backup:$key", null)
             if (raw == null) {
-                if(shared!=null){event("drive-check",key,shared);return@execute}
                 event("drive-check", key, status("neutral", "Drive · Non configuré"))
                 return@execute
             }
@@ -714,7 +719,7 @@ class MainActivity : ComponentActivity() {
                     } else status("ok", "$label · Copie vérifiée")
                 }
             }.getOrElse { status("error", "Drive · Non vérifiable") }
-            event("drive-check", key, shared ?: result)
+            event("drive-check", key, result)
         }
     }
     @Suppress("DEPRECATION")
@@ -778,7 +783,7 @@ class MainActivity : ComponentActivity() {
                 prefs.edit().putString("backup:$key", uri.toString())
                     .putString("backup-hash:$key", digest(text))
                     .putString("backup-status:$key", "Enregistrée auprès du fournisseur de fichiers").commit()
-            }.onSuccess { event("backup-configured", key) }
+            }.onSuccess { event("backup-configured", key);sendDatabaseInventory(key) }
              .onFailure { event("notice", "Sauvegarde non configurée. Vérifie l’emplacement et réessaie.") }
         }
     }
@@ -1048,10 +1053,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun databaseInventory(key: String) {
             io.execute {
                 normalizeDatabase(key)
-                val raw=activeDatabase(key)
-                val data=JSONObject().put("active",raw?.let { databaseName(it) } ?: "Aucun fichier configuré")
-                    .put("candidates",databaseCandidates(key))
-                event("database-inventory",key,data.toString())
+                sendDatabaseInventory(key)
             }
         }
         @JavascriptInterface fun deleteRetiredDatabase(key: String, raw: String) {
@@ -1155,7 +1157,7 @@ class MainActivity : ComponentActivity() {
                             retireBackup(key,existing)
                         }
                         event("notice",if(result.isSuccess)"Base existante réutilisée pour le partage." else "Base existante à vérifier. Aucune nouvelle base créée.")
-                        event("backup-status",key);checkDriveStatus(key,"")
+                        event("backup-status",key);sendDatabaseInventory(key);checkDriveStatus(key,"")
                     };return@runOnUiThread
                 }
                 prefs.edit().putString("pending",sharedFile(local,editable)).putString("pendingOwner",key).apply()
