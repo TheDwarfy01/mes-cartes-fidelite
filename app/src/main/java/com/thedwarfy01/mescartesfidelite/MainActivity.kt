@@ -504,7 +504,7 @@ class MainActivity : ComponentActivity() {
                     check(digest(readProfile(uri))==digest(text))
                     val local = JSONObject(text).apply { remove("sharingEditable") }.toString()
                     prefs.edit().putString("owner:$owner", uri.toString()).putString("hash:$owner",digest(text))
-                        .putString("sync-remote:owner:$owner",digest(text)).putString("sync-local:owner:$owner",digest(local)).apply()
+                        .putString("sync-remote:owner:$owner",digest(text)).putString("sync-local:owner:$owner",digest(local)).putString("sync-base:owner:$owner",local).apply()
                 }
             }.onSuccess { event("notice", if (owner == null) "Profil exporté" else "Fichier familial créé. Partage-le avec tes proches depuis Drive.") }
              .onFailure { event("notice", "Impossible d’enregistrer le profil dans ce dossier.") }
@@ -517,7 +517,10 @@ class MainActivity : ComponentActivity() {
             val p = profiles.getJSONObject(i)
             if (p.optString("id") == key && (includeLinked || !p.has("link")))
                 return@runCatching JSONObject().put("version", 1).put("name", p.getString("name"))
-                    .put("cards", p.getJSONArray("cards")).toString()
+                    .put("cards", p.getJSONArray("cards")).apply {
+                        val deleted=p.optJSONArray("deletedCards")
+                        if(deleted!=null && deleted.length()>0) put("deletedCards",deleted)
+                    }.toString()
         }
         null
     }.getOrNull()
@@ -534,6 +537,7 @@ class MainActivity : ComponentActivity() {
         val owner = link.isBlank()
         val raw = prefs.getString(if (owner) "owner:$key" else "reader:$link",null)
             ?: return status("neutral","Partage · Non configuré")
+        val label = if(owner) "Partage" else "Drive · Profil partagé"
         return runCatching {
             val uri = Uri.parse(raw)
             val local = checkNotNull(snapshot(key,true))
@@ -543,38 +547,47 @@ class MainActivity : ComponentActivity() {
             val namespace = if(owner) "owner:$key" else "reader:$link"
             val oldRemote = prefs.getString("sync-remote:$namespace",if(owner)prefs.getString("hash:$key",null) else null)
             val oldLocal = prefs.getString("sync-local:$namespace",null)
-            val editable = if(owner)prefs.getBoolean("share-edit:$key",false) else remotePolicy(remote)
+            val remoteEditable = remotePolicy(remote)
+            val editable = if(owner)prefs.getBoolean("share-edit:$key",false) else remoteEditable
+            val writable = writeGrant(uri) && (owner || remoteEditable)
             if(!owner)prefs.edit().putBoolean("reader-edit:$link",editable).apply()
-            val label = if(owner) "Partage" else "Drive · Profil partagé"
-            if(oldRemote==null || oldLocal==null) {
-                // Older shared files require an explicit reload if their contents differ.
-                val r = JSONObject(remote)
-                val l = JSONObject(local)
-                if(r.optString("name")!=l.optString("name")||r.getJSONArray("cards").toString()!=l.getJSONArray("cards").toString()) {
-                    if(oldRemote!=null && remoteHash==oldRemote && owner) {
-                        check(writeGrant(uri));val next=sharedFile(local,editable)
-                        check(digest(readProfile(uri))==remoteHash);writeProfile(uri,next);check(digest(readProfile(uri))==digest(next))
-                        prefs.edit().putString("sync-remote:$namespace",digest(next)).putString("sync-local:$namespace",localHash).apply()
-                        return@runCatching status("ok","$label · Synchronisé")
-                    }
-                    return@runCatching status("error","$label · Ancienne liaison à vérifier (copie conservée)")
-                }
-                prefs.edit().putString("sync-remote:$namespace",remoteHash).putString("sync-local:$namespace",localHash).apply()
-            } else if(remoteHash!=oldRemote) {
-                if(localHash!=oldLocal) return@runCatching status("error","$label · Conflit : deux copies modifiées")
-                event("shared-remote",key,remote,local,link)
-                return@runCatching status("neutral","$label · Actualisation")
+            // For a pre-migration connection without a common base, only infer a base from a known unchanged side.
+            // If both sides diverged, retain all unmatched cards; do not guess historical deletions.
+            val baseline = prefs.getString("sync-base:$namespace",null) ?: when {
+                oldRemote!=null && remoteHash==oldRemote -> remote
+                oldLocal!=null && localHash==oldLocal -> local
+                else -> JSONObject().put("version",1).put("name",JSONObject(remote).getString("name"))
+                    .put("cards",org.json.JSONArray()).toString()
             }
-            if((oldLocal!=null && localHash!=oldLocal) || (owner && remotePolicy(remote)!=editable)){
-                if(!writeGrant(uri)||(!owner&&!remotePolicy(remote)))return@runCatching status("error","$label · Écriture refusée, copie locale conservée")
-                val next=sharedFile(local,editable)
+            val merged = if(writable) SharedCardMerge.merge(local,remote,baseline) else {
+                if(oldLocal!=null && localHash!=oldLocal && !SharedCardMerge.equivalent(local,remote))
+                    return@runCatching status("error","$label · Écriture refusée, modifications locales conservées")
+                if(oldLocal==null && !SharedCardMerge.equivalent(local,remote))
+                    return@runCatching status("error","$label · Ancienne liaison à vérifier (copie conservée)")
+                remote
+            }
+            var committed = remote
+            if(writable && (!SharedCardMerge.equivalent(merged,remote) || (owner && remoteEditable!=editable))){
+                val next=sharedFile(merged,editable)
+                // Never write if either side changed while reconciling.
+                check(snapshot(key,true)==local)
                 check(digest(readProfile(uri))==remoteHash)
                 writeProfile(uri,next)
                 check(digest(readProfile(uri))==digest(next))
-                prefs.edit().putString("sync-remote:$namespace",digest(next)).putString("sync-local:$namespace",localHash).apply()
+                committed=next
             }
-            status("ok",if(owner)"Partage · Synchronisé" else if(editable&&writeGrant(uri))"Drive · Profil modifiable" else "Drive · Lecture seule")
-        }.getOrElse { status("error","Partage · Non vérifiable, copie locale conservée") }
+            if(!SharedCardMerge.equivalent(local,merged) || (!owner && oldRemote!=digest(committed))){
+                // Pass the exact remote document used as the new common base. The UI applies via compare-and-set.
+                event("shared-remote",key,sharedFile(merged,editable),local,committed)
+                return@runCatching status("neutral","$label · Actualisation")
+            }
+            prefs.edit().putString("sync-remote:$namespace",digest(committed))
+                .putString("sync-local:$namespace",localHash).putString("sync-base:$namespace",committed).apply()
+            status("ok",if(writable)"$label · Synchronisé" else "$label · Lecture seule")
+        }.getOrElse {
+            if(it is SharedCardMerge.Conflict)status("error","$label · Conflit de carte sans date fiable, copies conservées")
+            else status("error","$label · Non vérifiable, copie locale conservée")
+        }
     }
     private fun backupStatus(key: String): String {
         if (prefs.getString("backup:$key", null) == null) return "Non configurée"
@@ -633,7 +646,7 @@ class MainActivity : ComponentActivity() {
                     } else status("ok", "$label · Copie vérifiée")
                 }
             }.getOrElse { status("error", "Drive · Non vérifiable") }
-            event("drive-check", key, if(shared!=null && JSONObject(shared).optString("kind")=="error") shared else result)
+            event("drive-check", key, shared ?: result)
         }
     }
     @Suppress("DEPRECATION")
@@ -1004,7 +1017,7 @@ class MainActivity : ComponentActivity() {
             if(!prefs.edit().putString("data",data).commit())return false
             val local=snapshot(key,true) ?: return false
             return prefs.edit().putString("sync-remote:reader:$link",digest(remote))
-                .putString("sync-local:reader:$link",digest(local))
+                .putString("sync-local:reader:$link",digest(local)).putString("sync-base:reader:$link",remote)
                 .putBoolean("reader-edit:$link",remotePolicy(remote)).commit()
         }
         @JavascriptInterface fun acceptShared(key: String, remote: String, expected: String, data: String): Boolean {
@@ -1014,7 +1027,7 @@ class MainActivity : ComponentActivity() {
             if(!prefs.edit().putString("data",data).commit())return false
             val local=snapshot(key,true) ?: return false
             return prefs.edit().putString("sync-remote:$namespace",digest(remote))
-                .putString("sync-local:$namespace",digest(local)).commit()
+                .putString("sync-local:$namespace",digest(local)).putString("sync-base:$namespace",remote).commit()
         }
         @JavascriptInterface fun refreshFamily(link: String) {
             io.execute {
