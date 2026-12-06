@@ -358,9 +358,24 @@ function applyTheme() {
   document.documentElement.dataset.palette = ["black","white"].includes(theme) ? theme : "default";
   Wallet.setTheme(theme);
 }
+function cardTimestamp(value){return Number.isSafeInteger(value)&&value>0&&value<=8640000000000000?value:0;}
+function cardContent(card){const copy={...card};delete copy.modifiedAt;return JSON.stringify(copy,Object.keys(copy).sort());}
+function deletedCards(p){return Array.isArray(p.deletedCards)?p.deletedCards:[];}
 function save() {
-  if (!Wallet.save(JSON.stringify(state)))
-    throw Error("Enregistrement impossible");
+  const prior=JSON.parse(Wallet.load()||'{"profiles":[]}');
+  for(const p of state.profiles){
+    const old=prior.profiles.find(x=>x.id===p.id);
+    const previous=new Map((old?.cards||[]).map(c=>[c.id,c]));
+    const active=new Set(p.cards.map(c=>c.id));
+    const trash=new Map(deletedCards(p).map(t=>[t.id,t]));
+    for(const c of p.cards){
+      const before=previous.get(c.id);
+      if(!before||cardContent(c)!==cardContent(before))c.modifiedAt=Math.max(Date.now(),cardTimestamp(before?.modifiedAt)+1,cardTimestamp(c.modifiedAt));
+    }
+    for(const c of previous.values())if(!active.has(c.id)&&!trash.has(c.id))trash.set(c.id,{id:c.id,deletedAt:Math.max(Date.now(),cardTimestamp(c.modifiedAt)+1),card:{...c}});
+    if(trash.size||p.deletedCards)p.deletedCards=[...trash.values()];
+  }
+  if(!Wallet.save(JSON.stringify(state)))throw Error("Enregistrement impossible");
 }
 function notice(s) {
   clearTimeout(timer);
@@ -480,11 +495,11 @@ function fullExport() {
   const own=state.profiles.filter(p=>!p.link);
   return JSON.stringify({version:2,type:"wallet-backup",exportedAt:new Date().toISOString(),
     preferences:{theme:state.theme,links:state.links},
-    profiles:own.map(p=>({version:1,name:p.name,cards:p.cards,startupView:startupView(p),brandRegion:countryMode(p),detectedCountry:countryCode(p.detectedCountry),viewPrefs:Object.fromEntries(["dashboard","cards","gifts"].map(v=>[v,viewPrefs(p,v)])),shopping:shoppingList(p),shoppingHistory:shoppingHistory(p)})),
+    profiles:own.map(p=>({version:1,name:p.name,cards:p.cards,deletedCards:deletedCards(p),startupView:startupView(p),brandRegion:countryMode(p),detectedCountry:countryCode(p.detectedCountry),viewPrefs:Object.fromEntries(["dashboard","cards","gifts"].map(v=>[v,viewPrefs(p,v)])),shopping:shoppingList(p),shoppingHistory:shoppingHistory(p)})),
     activeIndex:Math.max(0,own.findIndex(p=>p.id===state.active))});
 }
 function backupData(p) {
-  return JSON.stringify({version:1, name:p.name, cards:p.cards});
+  return JSON.stringify({version:1,name:p.name,cards:p.cards,...(deletedCards(p).length?{deletedCards:deletedCards(p)}:{})});
 }
 function setup() {
   page("setup", "Fidélia");
@@ -560,7 +575,7 @@ function paintStatus() {
 }
 function checkHomeStatus(force = false) {
   requestReleaseCheck(force);
-  if(!["home","shopping","settings"].includes(screen) || document.hidden) return;
+  if(!["home","shopping","settings","sharing","trash"].includes(screen) || document.hidden) return;
   const p = profile();
   driveState = {key:p.id,kind:"neutral",text:"Drive · Vérification…",at:0};
   paintStatus();
@@ -1430,7 +1445,7 @@ function walletHeader(){
   });
   const drive=create("drive-status","cloud",()=>{
     const p=profile();
-    if(!p.link&&Wallet.backupStatus(p.id)==="Non configurée")prefs();
+    if(!p.link&&!Wallet.hasSharedFile(p.id)&&Wallet.backupStatus(p.id)==="Non configurée")prefs();
     else{notice(driveState.key===p.id?driveState.text:"Vérification Drive");checkHomeStatus(true);}
   });
   settings.before(version,drive);
@@ -1950,6 +1965,7 @@ function detail(id) {
   main.append(logo(cardVisual(c)),el("h1",c.name));
   const holder=[c.holderFirstName,c.holderLastName].filter(Boolean).join(" ");if(holder)main.append(el("p",holder,"money-hint"));
   if(!giftMode&&["personal","family"].includes(c.cardScope))main.append(el("p",c.cardScope==="family"?"Carte familiale":"Carte personnelle","money-hint"));
+  main.append(el("p",cardTimestamp(c.modifiedAt)?"Dernière modification : "+new Date(c.modifiedAt).toLocaleString("fr-FR"):"Dernière modification : non connue (ancienne carte)","money-hint"));
   if(giftMode){
     const amounts=el("section",undefined,"gift-balance");
     if(isVoucher(c)){
@@ -2015,6 +2031,22 @@ function detail(id) {
   main.append(actions);
 }
 const invitationLinks = new Map();
+function trashPage(){
+  page("trash","Corbeille");
+  const p=profile();
+  main.append(el("h1","Corbeille des cartes"),el("p","Les suppressions sont synchronisées. Restaurer crée une nouvelle carte et conserve la trace de l’ancienne suppression.","money-hint"));
+  const entries=deletedCards(p).filter(t=>t.card&&!p.cards.some(c=>c.restoredFrom===t.id)).sort((a,b)=>b.deletedAt-a.deletedAt);
+  if(!entries.length)main.append(el("p","La corbeille est vide."));
+  for(const t of entries){
+    const panel=el("section",undefined,"settings-card");
+    panel.append(el("h2",t.card.name),el("p","Supprimée le "+new Date(t.deletedAt).toLocaleString("fr-FR"),"money-hint"));
+    if(canEdit(p))panel.append(button("Restaurer la carte",()=>{
+      if(p.cards.some(c=>c.restoredFrom===t.id))return;
+      p.cards.push({...t.card,id:uid(),restoredFrom:t.id,modifiedAt:Date.now()});save();trashPage();
+    }));
+    main.append(panel);
+  }
+}
 function shareSettings(){
   page("sharing","Partage des profils");
   const p=profile();
@@ -2045,7 +2077,7 @@ function shareSettings(){
       main.append(invitation);
     }else main.append(el("p","Crée d’abord le fichier partagé pour envoyer une invitation à ce profil.","money-hint"));
   }
-  main.append(el("p","Les changements sont synchronisés lorsque le fichier est accessible. En cas de modifications concurrentes, aucune copie n’est écrasée automatiquement.","money-hint"));
+  main.append(el("p","Le partage familial synchronise les cartes individuellement, y compris les suppressions. Une sauvegarde ordinaire reste une copie de secours. Les anciennes liaisons divergentes peuvent nécessiter une vérification.","money-hint"));
 }
 function prefs() {
   const expanded=screen==="settings"?new Set(Array.from(main.querySelectorAll("details.settings-card[open]"),n=>n.id)):new Set();
@@ -2148,11 +2180,12 @@ function prefs() {
       button("Exporter toutes mes données",()=>Wallet.exportAll(fullExport())),button("Restaurer une sauvegarde complète",()=>Wallet.importProfile())),
     backupSection("settings-profile-backup","Sauvegarde individuelle","Exporter les cartes du profil actif ou importer un profil comme copie.",
       el("p","Choisis un dossier sur le téléphone ou Google Drive."),
-      button("Exporter le profil",()=>Wallet.exportProfile(JSON.stringify({version:1,name:p.name,cards:p.cards}))),button("Importer un profil",()=>Wallet.importProfile())));
+      button("Exporter le profil",()=>Wallet.exportProfile(backupData(p))),button("Importer un profil",()=>Wallet.importProfile())));
   main.append(
     fold("settings-backup","cloud","Sauvegarde et restauration","Automatique, complète ou individuelle.",...backupSections),
     fold("settings-share","user","Partage des profils","Accéder aux profils familiaux et invitations.",
       button("Partager mon profil / accéder aux profils reçus",shareSettings),button("Partager l’application",()=>Wallet.shareInvitation("",""))),
+    card("trash","Corbeille des cartes",deletedCards(p).filter(t=>t.card&&!p.cards.some(c=>c.restoredFrom===t.id)).length+" carte(s) supprimée(s)",button("Ouvrir la corbeille",trashPage)),
     fold("settings-links","globe","Liens des enseignes",state.links?"Liens affichés":"Liens masqués",
       button(state.links?"Masquer les liens des enseignes":"Afficher les liens des enseignes",()=>{state.links=!state.links;save();prefs();}))
   );
@@ -2200,10 +2233,21 @@ function decodeProfile(data,preserveIds=false) {
           holderLastName:typeof c.holderLastName==="string"?c.holderLastName.slice(0,100):"",
           cardScope:["personal","family"].includes(c.cardScope)?c.cardScope:"",
           fav: c.fav === true,
+          ...(cardTimestamp(c.modifiedAt)?{modifiedAt:c.modifiedAt}:{}),
+          ...(typeof c.restoredFrom==="string"&&c.restoredFrom.length<=100?{restoredFrom:c.restoredFrom}:{}),
           ...giftFields(c),
         };
       });
 
+  if(Array.isArray(data.deletedCards)){
+    const seen=new Set();p.deletedCards=[];
+    for(const t of data.deletedCards){if(!t||typeof t.id!=="string"||!t.id||t.id.length>100||!cardTimestamp(t.deletedAt)||seen.has(t.id))continue;seen.add(t.id);
+      const entry={id:t.id,deletedAt:t.deletedAt};
+      if(t.card&&t.card.id===t.id){try{entry.card=decodeProfile({version:1,name:p.name,cards:[t.card]},true).cards[0];}catch{}}
+      p.deletedCards.push(entry);
+    }
+    if(preserveIds)p.cards=p.cards.filter(c=>!seen.has(c.id));
+  }
   return p;
 }
 window.walletEvent = (type, a, b, c, d) => {
@@ -2244,17 +2288,20 @@ window.walletEvent = (type, a, b, c, d) => {
       const current=state.profiles.find(p=>p.id===a);
       if(!current)return;
       // Do not replace cards underneath an open editor or a detail button callback.
-      if(state.active===a && screen!=="home" && screen!=="sharing")return;
+      if(state.active===a && !["home","sharing","settings","trash"].includes(screen))return;
       const incoming=JSON.parse(b),expected=JSON.parse(c);
-      if(current.name!==expected.name||JSON.stringify(current.cards)!==JSON.stringify(expected.cards))return;
+      if(current.name!==expected.name||JSON.stringify(current.cards)!==JSON.stringify(expected.cards)||JSON.stringify(deletedCards(current))!==JSON.stringify(expected.deletedCards||[]))return;
       const next=decodeProfile(incoming,true);
-      next.id=current.id;next.startupView=startupView(current);next.brandRegion=countryMode(current);next.detectedCountry=current.detectedCountry;next.viewPrefs=current.viewPrefs;
+      next.id=current.id;next.startupView=startupView(current);next.brandRegion=countryMode(current);next.detectedCountry=current.detectedCountry;next.viewPrefs=current.viewPrefs;next.shopping=current.shopping;next.shoppingHistory=current.shoppingHistory;
       if(current.link){next.link=current.link;next.sharedEditable=incoming.sharingEditable===true;}
       const before=state.profiles;
       state.profiles=before.map(p=>p.id===a?next:p);
-      if(!Wallet.acceptShared(a,b,c,JSON.stringify(state))){state.profiles=before;return;}
+      if(!Wallet.acceptShared(a,d||b,c,JSON.stringify(state))){state.profiles=before;return;}
       if(state.active===a && screen==="home")home(false);
       else if(state.active===a&&screen==="sharing")shareSettings();
+      else if(state.active===a&&screen==="settings")prefs();
+      else if(state.active===a&&screen==="trash")trashPage();
+      if(state.active===a)checkHomeStatus();
     }catch{notice("Profil partagé invalide. Copie locale conservée.");}
     return;
   }
@@ -2363,15 +2410,16 @@ window.goBack = () => {
   else if (screen === "edit") draft.id ? detail(draft.id) : picker();
   else if(screen==="picker"&&giftMode)giftType();
   else if (screen === "delete") detail(selected);
+  else if (screen === "trash") prefs();
   else if(screen==="shopping"||screen==="settings")openWallet("dashboard");
   else home();
 };
 back.onclick = window.goBack;
 settings.onclick = () => screen==='brand-review'?endBrandReview():screen==='shopping-ai' ? liaToggleSettings(shoppingAiSession()) : prefs();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { requestReleaseCheck(); checkHomeStatus(); } });
-window.addEventListener("focus",()=>requestReleaseCheck());
+window.addEventListener("focus",()=>checkHomeStatus());
 setInterval(()=>requestReleaseCheck(),5*60*1000);
-setInterval(() => { if(!document.hidden&&["home","shopping","settings"].includes(screen))checkHomeStatus(); }, 60000);
+setInterval(() => { if(!document.hidden&&["home","shopping","settings","sharing","trash"].includes(screen))checkHomeStatus(); }, 15000);
 applyTheme();
 (async () => {
   try {
