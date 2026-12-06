@@ -606,3 +606,31 @@ html[data-palette="white"] .settings-card .profile-ai-delete{color:#a62323}
 .loyalty-near-item .nearby-route{margin:4px 0 0 auto;min-height:36px}
 .loyalty-empty{grid-column:1/-1}
 @media(max-width:350px){.loyalty-toolbar{gap:2px}.loyalty-icon{width:36px}.loyalty-heading h1{font-size:16px}.layout-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* XXL interactive cards: fixed footprint, no navigation or list redraw on flip. */
+.loyalty-layout-choice:has(svg) {min-width:0}
+.loyalty-layout-choice span{overflow-wrap:anywhere}
+.layout-flip{gap:10px}
+.loyalty-flip-tile{position:relative;min-width:0}
+.loyalty-flip-trigger{display:block;width:100%;height:230px;padding:0;border:0;border-radius:18px;background:transparent;perspective:1000px;text-align:left}
+.loyalty-flip-inner{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .32s ease}
+.loyalty-flip-trigger.is-flipped .loyalty-flip-inner{transform:rotateY(180deg)}
+.loyalty-flip-face{display:flex;position:absolute;inset:0;border-radius:18px;border:1px solid var(--line);backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.loyalty-flip-front{flex-direction:column;justify-content:center;gap:14px;padding:18px;background:var(--panel)}
+.loyalty-flip-visual{display:flex;align-items:center;gap:16px;min-width:0;padding-right:24px}
+.loyalty-flip-visual .logo{width:88px;height:88px;border-radius:16px;object-fit:contain}
+.loyalty-flip-label{display:grid;min-width:0;gap:5px}
+.loyalty-flip-label b{font-size:21px;line-height:1.15;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.loyalty-flip-label .loyalty-note-preview{max-width:100%;font-size:12px}
+.loyalty-flip-hint{display:flex;align-items:center;justify-content:flex-end;gap:6px;opacity:.8}
+.loyalty-flip-hint svg{width:18px;height:18px}
+.loyalty-flip-back{transform:rotateY(180deg);background:#fff;color:#111;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:9px 36px 9px 12px;text-align:center}
+.loyalty-flip-back>b{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.loyalty-flip-code{display:grid;place-items:center;min-height:0;flex:1;width:100%;background:#fff}
+.loyalty-flip-code img{display:block;max-height:166px;max-width:100%;width:100%;height:100%;object-fit:contain}
+.loyalty-flip-number{font-size:11px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.loyalty-flip-back-hint{font-size:10px;opacity:.7}
+.loyalty-flip-details{position:absolute;z-index:2;right:9px;top:9px;width:40px;height:40px;min-height:40px;display:grid;place-items:center;padding:0;border-radius:11px}
+.loyalty-flip-details svg{width:19px;height:19px}
+@media(max-width:350px){.loyalty-flip-visual{gap:9px}.loyalty-flip-visual .logo{width:66px;height:66px}.loyalty-flip-label b{font-size:17px}}
+@media(prefers-reduced-motion:reduce){.loyalty-flip-inner{transition:none}}
