@@ -377,6 +377,15 @@ class WalletDeviceTest {
             assertEquals("true",js(scenario,"liaIntent('une liste de courses sans recettes')==='shopping'&&liaIntent('donne moi une recette')==='recipe'&&!liaSimpleGroceries('liste de courses sans lait',{preferences:''})&&!liaSimpleGroceries('liste de courses',{preferences:'allergie aux noix'})"))
         }
     }
+    @Test fun liaFamilyShoppingAndSpeechTranscriptRegression() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true",js(scenario,"(()=>{shoppingAiPage();const s=shoppingAiSession(),cfg=shoppingAiPrefs();cfg.preferences='';cfg.stock='';cfg.days=7;s.messages=[];shoppingAiSend('coucou peux-tu me préparer une liste de courses pour deux adultes et deux enfants s’il te plaît');return !s.pending&&shoppingAiRequest===null&&s.proposal.length>=20&&s.proposal.some(x=>x.name==='Pâtes')&&s.messages.at(-1).text.includes('4 personnes sur 7 jours');})()"))
+            assertEquals("true",js(scenario,"(()=>{const s=shoppingAiSession(),cfg=shoppingAiPrefs();cfg.stock='Lait';shoppingAiSend('ne t’inquiète ne t’inquiète pas si j’ai des allergies ou quoi que ce soit d’autre et considère qu’il y a pas de stock fais-moi juste une liste de courses');return !s.pending&&shoppingAiRequest===null&&s.proposal.some(x=>x.name==='Lait')&&cfg.stock==='Lait';})()"))
+            assertEquals("true",js(scenario,"liaFamilyPlan('liste de courses pour deux adultes et deux enfants sans lait',{preferences:''})===null&&liaFamilyPlan('liste de courses pour deux adultes et deux enfants',{preferences:'allergie aux noix'})===null"))
+            assertEquals("true",js(scenario,"(()=>{const s=shoppingAiSession();s.voiceMode=true;s.showTranscript=true;s.speechText='Bonjour tout le monde';s.speechShown='';s.speechActive=true;s.messages=[{role:'assistant',text:s.speechText}];shoppingAiPage();const first=document.getElementById('lia-spoken-transcript');if(!first||first.textContent.includes('Bonjour'))return false;shoppingAiEvent('shopping-ai-voice-range','7');const partial=first.textContent==='Bonjour';shoppingAiEvent('shopping-ai-voice-done');s.voiceMode=false;clearTimeout(s.voiceTimer);return partial&&!s.speechActive&&s.speechShown==='Bonjour tout le monde';})()"))
+        }
+    }
     @Test fun shoppingAssistantAnswersSimpleGreetingWithoutLoadingModel() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
