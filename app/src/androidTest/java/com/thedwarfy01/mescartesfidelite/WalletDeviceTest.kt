@@ -369,6 +369,16 @@ class WalletDeviceTest {
             assertEquals("true",js(scenario,"(()=>{window.goBack();return screen==='shopping-ai'&&!shoppingAiSession().settingsOpen&&!document.querySelector('.shopping-ai-household');})()"))
         }
     }
+    @Test fun liaRequestSurvivesNavigationAndDeliversResultToOriginalSession() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            // Simulate asynchronous engine events independently of model installation.
+            assertEquals("true",js(scenario,"(()=>{shoppingAiPage();const p=profile(),s=shoppingAiSession(p);s.messages=[{role:'user',text:'Une recette'}];s.pending=true;shoppingAiRequest={id:'nav-test',profile:p.id,intent:'recipe'};shoppingPage();openWallet('cards');prefs();return screen==='settings'&&s.pending&&shoppingAiRequest.id==='nav-test'&&document.querySelector('#lia-activity-status')?.dataset.kind==='pending';})()"))
+            assertEquals("true",js(scenario,"(()=>{const s=shoppingAiSession();shoppingAiEvent('shopping-ai-progress','nav-test',JSON.stringify({answer:'Une recette simple'}));return screen==='settings'&&s.pending&&s.partial==='Une recette simple';})()"))
+            assertEquals("true",js(scenario,"(()=>{const s=shoppingAiSession();shoppingAiEvent('shopping-ai-result','nav-test',JSON.stringify({answer:'Une recette simple',items:[]}));return screen==='settings'&&!s.pending&&shoppingAiRequest===null&&s.unread&&document.querySelector('#lia-activity-status')?.dataset.kind==='available';})()"))
+            assertEquals("true",js(scenario,"(()=>{document.querySelector('#lia-activity-status').click();const s=shoppingAiSession();return screen==='shopping-ai'&&!s.unread&&s.showTranscript&&s.messages.length===2&&s.messages[1].text==='Une recette simple'&&!document.querySelector('#lia-activity-status');})()"))
+        }
+    }
     @Test fun liaSwitchesFromRecipeToGroceryListWithoutModel() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

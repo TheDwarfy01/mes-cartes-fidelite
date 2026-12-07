@@ -722,3 +722,9 @@ html[data-palette="white"] .settings-card .profile-ai-delete{color:#a62323}
 .card-detail-delete svg{width:16px;height:16px}
 .card-detail-shell .merchant-links,.card-detail-shell .gift-balance{margin:0}
 @media(prefers-reduced-motion:reduce){.card-detail-action svg:last-child{transition:none}}
+
+/* Lia: show an active or completed request without interrupting navigation. */
+.lia-activity-status[data-kind="pending"]:after{background:#ffb940;animation:liaActivityPulse 1.2s ease-in-out infinite}
+.lia-activity-status[data-kind="available"]:after{background:#27b779}
+@keyframes liaActivityPulse{50%{opacity:.35;transform:scale(1.35)}}
+@media(prefers-reduced-motion:reduce){.lia-activity-status:after{animation:none!important}}

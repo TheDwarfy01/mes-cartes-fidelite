@@ -411,6 +411,7 @@ function page(id, title) {
   document.querySelector("#section").textContent = title;
   main.scrollTop = 0;
   if(id==="shopping"||id==="settings") walletNavigation(id==="shopping"?"shopping":"profile");
+  paintShoppingAiActivity();
 }
 function field(label, input) {
   const l = el("label", undefined, "field");
@@ -829,6 +830,17 @@ function shoppingAiSession(p=profile()){
   if(!shoppingAiSessions.has(p.id))shoppingAiSessions.set(p.id,{messages:[],proposal:[],favoriteProposal:[],pending:false,status:"",draft:"",voiceMode:false,voicePhase:"idle",voiceStatus:"",voiceTimer:null,partial:"",showTranscript:false,earlySpoken:false,inventoryAwait:false,settingsOpen:false,textMode:false,greeted:false});
   return shoppingAiSessions.get(p.id);
 }
+// Request state belongs to the profile, not to the current page or its voice controls.
+function paintShoppingAiActivity(){
+  const existing=document.getElementById("lia-activity-status");
+  const s=screen==="setup"?null:shoppingAiSessions.get(profile().id);
+  if(screen==="shopping-ai"||!s||(!s.pending&&!s.unread)){existing?.remove();return;}
+  const kind=s.pending?"pending":s.status?"error":"available";
+  const label=s.pending?"Lia prépare une réponse":s.status?"Lia : réponse interrompue ou indisponible":"Nouvelle réponse de Lia";
+  const b=existing||button("",()=>shoppingAiPage(),"wallet-status-icon lia-activity-status");
+  if(!existing){b.id="lia-activity-status";b.append(walletIcon("lia"),el("span","","sr-only"));b.setAttribute("aria-live","polite");settings.before(b);}
+  b.dataset.kind=kind;statusIconText(b,label);
+}
 function shoppingAiPrefs(p=profile()){
   if(!state.shoppingAi||typeof state.shoppingAi!=="object")state.shoppingAi={};
   if(!state.shoppingAi[p.id])state.shoppingAi[p.id]={stock:"",people:4,days:7,preferences:"",history:true};
@@ -1201,6 +1213,7 @@ function shoppingAiPage(follow=false){
   const same=screen==="shopping-ai",oldScroll=same?main.scrollTop:0,wasAtBottom=same&&shoppingAiAtBottom();
   page("shopping-ai","Lia");document.getElementById("lia-composer")?.remove();
   const p=profile(),s=shoppingAiSession(p),cfg=shoppingAiPrefs(p);
+  if(s.unread){s.unread=false;s.showTranscript=true;}
   shoppingAiVoiceDock(s);
   const intro=el("section",undefined,"shopping-ai-panel");
   intro.classList.add("shopping-ai-intro");intro.append(el("h1","Mon assistant courses"),el("p","Ton frigo, tes repas, tes courses."),el("small",Wallet.shoppingAiModel()?(Wallet.shoppingAiModel()==="QWEN35_4B"?"Qwen3.5-4B INT4":"Gemma 4 "+Wallet.shoppingAiModel())+" · modèle local":"Mode léger · modèle IA facultatif","money-hint"));
@@ -1381,10 +1394,11 @@ function shoppingAiEvent(type,a,b){
   if(!p)return;
   const s=shoppingAiSession(p);s.pending=false;
   if(type==="shopping-ai-result"){
-    try{const data=JSON.parse(b);if(typeof data.answer!=="string")throw Error();s.messages.push({role:"assistant",text:data.answer.slice(0,20000),sources:Array.isArray(data.sources)?data.sources.slice(0,6):[]});s.webQuery=typeof data.webQuery==="string"?data.webQuery.trim().slice(0,120):"";s.proposal=shoppingAiNormalize(data.items);s.favoriteProposal=shoppingAiNormalizeFavorites(data.favoriteItems);s.status="";if(s.voiceMode&&!s.earlySpoken&&screen==="shopping-ai"&&profile().id===p.id){shoppingAiSpeak(s,data.answer.slice(0,20000));}}catch{s.status="Réponse invalide, réessaie.";}
+    try{const data=JSON.parse(b);if(typeof data.answer!=="string")throw Error();s.messages.push({role:"assistant",text:data.answer.slice(0,20000),sources:Array.isArray(data.sources)?data.sources.slice(0,6):[]});s.webQuery=typeof data.webQuery==="string"?data.webQuery.trim().slice(0,120):"";s.proposal=shoppingAiNormalize(data.items);s.favoriteProposal=shoppingAiNormalizeFavorites(data.favoriteItems);s.status="";if(s.voiceMode&&!s.earlySpoken&&screen==="shopping-ai"&&profile().id===p.id&&!document.hidden){shoppingAiSpeak(s,data.answer.slice(0,20000));}}catch{s.status="Réponse invalide, réessaie.";}
   }else {if(s.partial)s.messages.push({role:"assistant",text:s.partial+"\n[Réponse interrompue – liste non validée.]"});s.status=b;}
   s.partial="";
   if(screen==="shopping-ai"&&profile().id===p.id){shoppingAiPage();if(s.voiceMode&&s.voicePhase!=="speaking")shoppingAiRetry(s);}
+  else {s.unread=true;paintShoppingAiActivity();}
 }
 
 function shoppingPage(){
@@ -1492,6 +1506,7 @@ const walletIconPaths={
   more:["M5 12h.01M12 12h.01M19 12h.01"],
   download:["M12 3v12m-5-5 5 5 5-5","M4 16v4h16v-4"],
   cloud:["M7 18H6a5 5 0 0 1 0-10 6 6 0 0 1 11-2 6 6 0 0 1 1 12h-1","M12 21V10m-4 4 4-4 4 4"],
+  lia:["M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3z"],
   settings:["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z","M10 2h4l1 3 3 1 3-1 2 4-2 2v2l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-2L1 9l2-4 3 1 3-1z"],
   pin:["M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z","M15 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0z"],
   history:["M3 12a9 9 0 1 1 3 7","M3 4v8h8","M12 7v5l4 2"],

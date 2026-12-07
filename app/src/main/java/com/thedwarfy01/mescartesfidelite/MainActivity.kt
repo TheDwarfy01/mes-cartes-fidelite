@@ -866,7 +866,8 @@ class MainActivity : ComponentActivity() {
     }
     override fun onPause() {
         shoppingActivityResumed = false
-        cancelShoppingInference()
+        // Keep the bound inference alive while the Activity is paused. Only release an idle model.
+        if (shoppingInferenceId == null) releaseShoppingInference()
         shoppingVoiceEpoch++
         runCatching { shoppingRecognizer?.cancel(); shoppingRecognizer?.destroy() }
         shoppingRecognizer = null
