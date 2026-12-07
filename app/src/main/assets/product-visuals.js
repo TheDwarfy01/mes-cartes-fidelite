@@ -80,12 +80,21 @@ const productVisuals=(()=>{
  const emoji={};for(const [n,v] of Object.entries(exactEmoji))emoji[key(n)]=v;
  const families=[[/^pomme(s)? (?!de terre)/,"pomme"],[/^savon(s)? liquide/,"savon liquide"],[/^savon(s)?\b/,"savon"],[/^papier(s)? (toilette|hygienique)/,"papier toilette"],[/^(essuie tout|sopalin|papier absorbant)/,"essuie tout"],[/^camembert\b/,"camembert"],[/^roquefort\b/,"roquefort"],[/^emmental rape/,"emmental rape"],[/^emmental\b/,"emmental"],[/^brie\b/,"brie"],[/^comte\b/,"comte"],[/^penne\b/,"penne"],[/^farfalle\b/,"farfalle"],[/^spaghetti\b/,"spaghetti"],[/^shampo(o)?ing\b/,"shampoing"],[/^dentifrice\b/,"dentifrice"]];
  const fallback={"Fromages":"🧀","Fruits et légumes":"🥬","Viandes et volailles":"🥩","Charcuterie":"🥓","Poissons et fruits de mer":"🐟","Laitages et œufs":"🥛","Épicerie salée":"🥫","Épicerie sucrée":"🍪","Boissons":"🧃","Boulangerie et pâtisserie":"🥖","Surgelés":"❄️","Traiteur et frais":"🍽️","DPH – parfumerie et hygiène":"🧴","DPH – droguerie et entretien":"🧽","Consommables et maison":"📦","Animaux":"🐾","Bébé et enfant":"🍼","Jardin et bricolage":"🛠️"};
- function render(name,category){const k=key(name);let v=art[k],e=emoji[k],level="exact";
- if(!v&&!e){const found=families.find(([rx])=>rx.test(k));if(found){v=art[found[1]];e=emoji[found[1]];level="family";}}
- const span=document.createElement("span");span.className="product-visual";span.setAttribute("aria-hidden","true");
- if(v){const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 64 64");svg.innerHTML=v;span.append(svg);}
- else {span.textContent=e||fallback[category]||"🛒";if(!e)level="category";}
- span.dataset.visualLevel=level;span.title=level==="exact"?"Illustration du produit":level==="family"?"Illustration de la famille de produits":"Illustration générique du rayon";return span;
+ let photos={};
+ async function load(){
+   try{const response=await fetch("product-photos.json");if(!response.ok)return;const data=await response.json();if(data&&typeof data==="object")photos=data;}catch{}
  }
- return {render};
+ function render(name,category){
+   const k=key(name),photo=photos[k],span=document.createElement("span");
+   span.className="product-visual";span.setAttribute("aria-hidden","true");
+   function placeholder(){span.replaceChildren();span.dataset.visualLevel="missing";span.title="Photo non disponible";span.textContent="—";}
+   if(photo&&/^product-photos\/[a-f0-9]{20}\.jpg$/.test(photo.path)){
+     const img=document.createElement("img");img.src=photo.path;img.alt="";img.loading="lazy";
+     span.dataset.visualLevel="photo";span.title="Photo : "+photo.author+" · "+photo.license;
+     img.onerror=placeholder;span.append(img);
+   }else placeholder();
+   return span;
+ }
+ function credits(){return [...new Map(Object.values(photos).map(v=>[v.path,v])).values()];}
+ return {render,load,credits};
 })();
