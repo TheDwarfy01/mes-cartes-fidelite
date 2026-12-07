@@ -83,3 +83,13 @@ val buildShoppingCatalogue by tasks.registering(Exec::class) {
 }
 android.sourceSets.getByName("main").assets.srcDir(shoppingAssets)
 tasks.named("preBuild") { dependsOn(buildShoppingCatalogue) }
+
+val shoppingPhotoAssets = layout.buildDirectory.dir("generated/shoppingPhotos")
+val buildShoppingPhotos by tasks.registering(Exec::class) {
+    val script = rootProject.file("scripts/shopping-photos.py")
+    inputs.file(script)
+    outputs.dir(shoppingPhotoAssets)
+    commandLine("python3", script, shoppingPhotoAssets.get().asFile)
+}
+android.sourceSets.getByName("main").assets.srcDir(shoppingPhotoAssets)
+tasks.named("preBuild") { dependsOn(buildShoppingPhotos) }
