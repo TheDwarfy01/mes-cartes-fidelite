@@ -1,0 +1,26 @@
+name: Recherche photographies produits
+on:
+  push:
+    branches: [recherche-photos]
+    paths:
+      - scripts/shopping-photos.py
+      - .github/workflows/recherche-photos.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Recherche et rapport de rejet
+        run: python3 scripts/shopping-photos.py photo-results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: photos-produits
+          path: photo-results/
+      - name: Verify that actual photographs were recovered
+        run: python3 -c 'import json; r=json.load(open("photo-results/product-photo-report.json")); assert r["subjects"]>0, r'
