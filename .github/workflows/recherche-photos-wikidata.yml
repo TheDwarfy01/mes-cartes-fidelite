@@ -1,0 +1,36 @@
+name: Recherche photos par identifiants Wikidata
+on:
+  push:
+    branches: [recherche-photos]
+    paths:
+      - .github/workflows/recherche-photos-wikidata.yml
+      - scripts/recherche-photos-wikidata.py
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: photo-research-wikidata
+  cancel-in-progress: false
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Conserver la base intégrale précédente
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 47870034807 -n full-product-photo-candidates -D prior-photos
+      - name: Installer Pillow
+        run: python3 -m pip install --user Pillow
+      - name: Rechercher les images associées aux identifiants des produits
+        run: python3 scripts/recherche-photos-wikidata.py wikidata-photo-results prior-photos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wikidata-product-photo-candidates
+          path: wikidata-photo-results/
+          retention-days: 90
