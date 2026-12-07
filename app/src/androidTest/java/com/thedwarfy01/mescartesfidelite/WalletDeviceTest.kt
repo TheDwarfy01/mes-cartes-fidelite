@@ -379,6 +379,15 @@ class WalletDeviceTest {
             assertEquals("true",js(scenario,"(()=>{document.querySelector('#lia-activity-status').click();const s=shoppingAiSession();return screen==='shopping-ai'&&!s.unread&&s.showTranscript&&s.messages.length===2&&s.messages[1].text==='Une recette simple'&&!document.querySelector('#lia-activity-status');})()"))
         }
     }
+    @Test fun liaResponseTimingSurvivesNavigation() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true",js(scenario,"(()=>{shoppingAiPage();const p=profile(),s=shoppingAiSession(p);s.messages=[{role:'user',text:'Une recette'}];s.pending=true;shoppingAiRequest={id:'timed-test',profile:p.id,intent:'recipe',startedAt:performance.now()-2300,firstTextMs:null};shoppingAiPage();return document.querySelector('#lia-request-timer').textContent.includes('Temps écoulé');})()"))
+            assertEquals("true",js(scenario,"(()=>{shoppingPage();shoppingAiEvent('shopping-ai-progress','timed-test',JSON.stringify({answer:'Une recette'}));return shoppingAiRequest.firstTextMs>=2300;})()"))
+            assertEquals("true",js(scenario,"(()=>{shoppingAiEvent('shopping-ai-result','timed-test',JSON.stringify({answer:'Une recette simple',items:[]}));const s=shoppingAiSession();const m=s.messages.at(-1);shoppingAiPage();return m.durationMs>=m.firstTextMs&&m.firstTextMs>=2300&&document.querySelector('.shopping-ai-message .lia-timing')?.textContent.includes('Réponse en')&&!document.querySelector('#lia-request-timer');})()"))
+            assertEquals("true",js(scenario,"(()=>{shoppingAiSend('bonjour');const m=shoppingAiSession().messages.at(-1);return Number.isFinite(m.durationMs)&&m.durationMs>=0&&liaDuration(650)==='650 ms';})()"))
+        }
+    }
     @Test fun liaSwitchesFromRecipeToGroceryListWithoutModel() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

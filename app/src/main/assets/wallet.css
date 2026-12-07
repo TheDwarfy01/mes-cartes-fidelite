@@ -728,3 +728,7 @@ html[data-palette="white"] .settings-card .profile-ai-delete{color:#a62323}
 .lia-activity-status[data-kind="available"]:after{background:#27b779}
 @keyframes liaActivityPulse{50%{opacity:.35;transform:scale(1.35)}}
 @media(prefers-reduced-motion:reduce){.lia-activity-status:after{animation:none!important}}
+
+/* Response latency is diagnostic metadata, never part of spoken text. */
+.lia-timing{display:block;font-size:.78rem;line-height:1.4;opacity:.8;font-variant-numeric:tabular-nums;margin:4px 0}
+.lia-timing-active{align-self:center;text-align:center;padding:6px 12px;border:1px solid currentColor;border-radius:20px}
