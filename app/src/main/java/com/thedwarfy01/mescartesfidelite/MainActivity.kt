@@ -27,117 +27,22 @@ import java.io.ByteArrayOutputStream
 
 class MainActivity : ComponentActivity() {
     private val shoppingAi by lazy { ShoppingAssistant(this) }
-    private val shoppingInferenceHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private var shoppingInferenceConnection: android.content.ServiceConnection? = null
-    private var shoppingInferenceEndpoint: android.os.Messenger? = null
-    private var shoppingInferenceBound = false
-    private var shoppingInferenceTimeout: Runnable? = null
-    private var shoppingInferenceIdle: Runnable? = null
-    private var shoppingInferenceId: String? = null
-    private var shoppingInferencePayload: String? = null
-    private var shoppingVoiceEpoch = 0
-
-    private fun releaseShoppingInference() {
-        shoppingInferenceTimeout?.let { shoppingInferenceHandler.removeCallbacks(it) }
-        shoppingInferenceIdle?.let { shoppingInferenceHandler.removeCallbacks(it) }
-        shoppingInferenceTimeout = null
-        shoppingInferenceIdle = null
-        val connection = shoppingInferenceConnection
-        shoppingInferenceConnection = null
-        shoppingInferenceEndpoint = null
-        shoppingInferenceId = null
-        shoppingInferencePayload = null
-        if (shoppingInferenceBound && connection != null) runCatching { unbindService(connection) }
-        shoppingInferenceBound = false
-        shoppingAiBusy.set(false)
+    private val shoppingAiBusy get()=LiaForegroundService.busy
+    private val liaListener: (String,Array<out String>)->Unit = { type,args -> if(!isDestroyed&&!isFinishing)event(type,*args) }
+    private fun releaseShoppingInference() { LiaForegroundService.stopAll() }
+    private fun cancelShoppingInference() { LiaForegroundService.stopAll() }
+    private fun startShoppingInference(id:String,payload:String,profile:String) {
+        if(isDestroyed||isFinishing)return
+        if(ShoppingModelDownloadService.isActive()){event("shopping-ai-error",id,"Installation du modèle en cours.");return}
+        if(!shoppingAi.configured()){event("shopping-ai-error",id,"Installe d’abord un modèle local.");return}
+        if(!LiaForegroundService.ask(this,id,payload,profile))event("shopping-ai-error",id,"Une réponse est déjà en cours ou Android a refusé le lancement.")
     }
-
-    private fun finishShoppingInference(type: String, body: String, keepWarm: Boolean = false) {
-        val id = shoppingInferenceId ?: return
-        shoppingInferenceTimeout?.let { shoppingInferenceHandler.removeCallbacks(it) }
-        shoppingInferenceTimeout = null
-        shoppingInferenceId = null
-        shoppingInferencePayload = null
-        shoppingAiBusy.set(false)
-        if (keepWarm && shoppingActivityResumed && shoppingInferenceEndpoint != null) {
-            val idle = Runnable { if (!shoppingAiBusy.get()) releaseShoppingInference() }
-            shoppingInferenceIdle = idle
-            shoppingInferenceHandler.postDelayed(idle,45_000L)
-        } else releaseShoppingInference()
-        if (!isDestroyed && !isFinishing) event(type,id,body)
-    }
-    private fun cancelShoppingInference() {
-        if (shoppingInferenceId != null) finishShoppingInference("shopping-ai-error","Analyse interrompue.")
-        else releaseShoppingInference()
-    }
-    private fun sendShoppingInference() {
-        val id = shoppingInferenceId ?: return
-        val payload = shoppingInferencePayload ?: return
-        val endpoint = shoppingInferenceEndpoint ?: return
-        val connection = shoppingInferenceConnection
-        val receiver = android.os.Messenger(android.os.Handler(android.os.Looper.getMainLooper()) { message ->
-            if (shoppingInferenceConnection === connection && shoppingInferenceId == id) {
-                when(message.what) {
-                    ShoppingInferenceService.PROGRESS -> event("shopping-ai-progress",id,message.data.getString("body").orEmpty())
-                    ShoppingInferenceService.RESULT -> finishShoppingInference("shopping-ai-result",message.data.getString("body").orEmpty(),true)
-                    ShoppingInferenceService.ERROR -> finishShoppingInference("shopping-ai-error",message.data.getString("body").orEmpty())
-                }
-            }
-            true
-        })
-        runCatching {
-            endpoint.send(android.os.Message.obtain(null,ShoppingInferenceService.ASK).apply {
-                replyTo = receiver
-                data = Bundle().apply { putString("payload",payload) }
-            })
-        }.onFailure { finishShoppingInference("shopping-ai-error","Impossible de démarrer le moteur local.") }
-    }
-
-    private fun startShoppingInference(id: String, payload: String) {
-        if (isDestroyed || isFinishing) return
-        if (ShoppingModelDownloadService.isActive()) { event("shopping-ai-error",id,"Installation du modèle en cours."); return }
-        if (!shoppingAi.configured()) { event("shopping-ai-error",id,"Installe d’abord un modèle Gemma local."); return }
-        if (!shoppingAiBusy.compareAndSet(false,true)) { event("shopping-ai-error",id,"Une réponse est déjà en cours."); return }
-        shoppingInferenceIdle?.let { shoppingInferenceHandler.removeCallbacks(it) }
-        shoppingInferenceIdle = null
-        shoppingInferenceId = id
-        shoppingInferencePayload = payload
-        val request = runCatching { JSONObject(payload) }.getOrNull()
-        val seconds = if(request?.optInt("responseLimitSeconds",10)==5) 5 else 10
-        val timeout = Runnable { finishShoppingInference("shopping-ai-error","Délai de ${seconds} s atteint. Réponse locale interrompue ; essaie le délai de 10 s ou un modèle plus léger.") }
-        shoppingInferenceTimeout = timeout
-        shoppingInferenceHandler.postDelayed(timeout,seconds*1000L)
-        if (shoppingInferenceEndpoint != null) { sendShoppingInference(); return }
-        val connection = object : android.content.ServiceConnection {
-            override fun onServiceConnected(name: android.content.ComponentName, binder: android.os.IBinder) {
-                if (shoppingInferenceConnection !== this) return
-                shoppingInferenceEndpoint = android.os.Messenger(binder)
-                sendShoppingInference()
-            }
-            override fun onServiceDisconnected(name: android.content.ComponentName) {
-                if (shoppingInferenceConnection !== this) return
-                if (shoppingInferenceId != null) finishShoppingInference("shopping-ai-error","Le moteur IA s’est arrêté. Tes cartes et ta liste sont conservées. Essaie le modèle léger E2B.")
-                else releaseShoppingInference()
-            }
-            override fun onBindingDied(name: android.content.ComponentName) = onServiceDisconnected(name)
-            override fun onNullBinding(name: android.content.ComponentName) = onServiceDisconnected(name)
-        }
-        shoppingInferenceConnection = connection
-        shoppingInferenceBound = runCatching {
-            bindService(Intent(this,ShoppingInferenceService::class.java),connection,android.content.Context.BIND_AUTO_CREATE)
-        }.getOrDefault(false)
-        if (!shoppingInferenceBound) finishShoppingInference("shopping-ai-error","Impossible de lancer le moteur IA local.")
-    }
-    private val shoppingAiBusy = java.util.concurrent.atomic.AtomicBoolean(false)
-    private var shoppingSpeech: android.speech.tts.TextToSpeech? = null
-    private var shoppingSpeechReady = false
     private var shoppingRecognizer: android.speech.SpeechRecognizer? = null
     private val shoppingMicPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (allowed) listenShoppingOffline() else event("shopping-ai-voice-state","Microphone refusé. Autorise-le puis appuie sur le globe.")
     }
     private fun listenShoppingOffline() {
         if (isDestroyed || !shoppingActivityResumed || shoppingAiBusy.get()) return
-        shoppingVoiceEpoch++
         if (android.os.Build.VERSION.SDK_INT < 31 ||
             !android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
             event("shopping-ai-voice-state","Reconnaissance vocale locale indisponible. Installe une langue hors connexion.")
@@ -146,7 +51,7 @@ class MainActivity : ComponentActivity() {
         if (androidx.core.content.ContextCompat.checkSelfPermission(this,android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             shoppingMicPermission.launch(android.Manifest.permission.RECORD_AUDIO); return
         }
-        shoppingSpeech?.stop()
+        LiaForegroundService.stopSpeech()
         runCatching { shoppingRecognizer?.destroy() }
         shoppingRecognizer = null
         runCatching {
@@ -466,8 +371,7 @@ class MainActivity : ComponentActivity() {
         nearbyCancel?.cancel()
         nearbyIo.shutdownNow()
         shoppingRecognizer?.destroy()
-        releaseShoppingInference()
-        shoppingSpeech?.stop(); shoppingSpeech?.shutdown()
+        if(LiaForegroundService.listener===liaListener)LiaForegroundService.listener=null
         super.onDestroy()
     }
     private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -807,6 +711,7 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LiaForegroundService.listener=liaListener
         web = WebView(this)
         web.settings.javaScriptEnabled = true
         if (android.os.Build.VERSION.SDK_INT >= 33) web.settings.isAlgorithmicDarkeningAllowed = false
@@ -864,12 +769,9 @@ class MainActivity : ComponentActivity() {
     }
     override fun onPause() {
         shoppingActivityResumed = false
-        // Keep the bound inference alive while the Activity is paused. Only release an idle model.
-        if (shoppingInferenceId == null) releaseShoppingInference()
-        shoppingVoiceEpoch++
+        // The microphone belongs to the visible Activity; generation and speech do not.
         runCatching { shoppingRecognizer?.cancel(); shoppingRecognizer?.destroy() }
         shoppingRecognizer = null
-        shoppingSpeech?.stop()
         super.onPause()
     }
     override fun onResume() {
@@ -925,9 +827,9 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun shoppingAiModify() = runOnUiThread { modifyShoppingModel() }
         @JavascriptInterface fun shoppingAiChoose() = runOnUiThread { if (shoppingModelActionAllowed()) chooseShoppingModel() }
         @JavascriptInterface fun shoppingAiDelete() = runOnUiThread { deleteShoppingModel() }
-        @JavascriptInterface fun shoppingAiAsk(id: String, data: String) = runOnUiThread {
+        @JavascriptInterface fun shoppingAiAsk(id: String, data: String, profile: String) = runOnUiThread {
             if(data.length > 16000) { event("shopping-ai-error",id,"Demande trop longue."); return@runOnUiThread }
-            startShoppingInference(id,data)
+            startShoppingInference(id,data,profile)
         }
         @JavascriptInterface fun shoppingVoiceInput() = runOnUiThread { listenShoppingOffline() }
         @JavascriptInterface fun shoppingStopListening() = runOnUiThread {
@@ -935,54 +837,20 @@ class MainActivity : ComponentActivity() {
             shoppingRecognizer = null
         }
         @JavascriptInterface fun shoppingStopVoice() = runOnUiThread {
-            shoppingVoiceEpoch++
-            runCatching { shoppingRecognizer?.cancel(); shoppingRecognizer?.destroy() }
-            shoppingRecognizer = null
-            shoppingSpeech?.stop()
+            runCatching { shoppingRecognizer?.cancel();shoppingRecognizer?.destroy() };shoppingRecognizer=null
+            LiaForegroundService.stopSpeech()
         }
-        @JavascriptInterface fun shoppingSpeak(text: String) = speakShopping(text, 1.0f)
-        @JavascriptInterface fun shoppingSpeakSlow(text: String) = speakShopping(text, 0.8f)
-        private fun speakShopping(text: String, rate: Float) = runOnUiThread {
-            if (isDestroyed || !shoppingActivityResumed) return@runOnUiThread
-            runCatching { shoppingRecognizer?.cancel(); shoppingRecognizer?.destroy() }
-            shoppingRecognizer = null
-            val epoch = ++shoppingVoiceEpoch
-            val utterance = "shopping-ai-$epoch"
-            fun speak() {
-                if (epoch != shoppingVoiceEpoch || isDestroyed || !shoppingActivityResumed) return
-                val speech = shoppingSpeech ?: return
-                speech.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
-                    override fun onStart(id: String?) { runOnUiThread { if (epoch == shoppingVoiceEpoch) event("shopping-ai-voice-state","Je te réponds…") } }
-                    override fun onRangeStart(id: String?, start: Int, end: Int, frame: Int) { runOnUiThread {
-                        if (id == utterance && epoch == shoppingVoiceEpoch && shoppingActivityResumed && !isDestroyed)
-                            event("shopping-ai-voice-range", end.toString())
-                    } }
-                    override fun onDone(id: String?) { runOnUiThread {
-                        if (id == utterance && epoch == shoppingVoiceEpoch && shoppingActivityResumed && !isDestroyed)
-                            event("shopping-ai-voice-done")
-                    } }
-                    override fun onError(id: String?) { runOnUiThread {
-                        if (epoch == shoppingVoiceEpoch && !isDestroyed) event("shopping-ai-voice-state","Lecture vocale indisponible. Lis la réponse ou appuie sur Parler.")
-                    } }
-                })
-                speech.setSpeechRate(rate)
-                val limit = minOf(3500,android.speech.tts.TextToSpeech.getMaxSpeechInputLength())
-                if (speech.speak(text.take(limit),android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,utterance) == android.speech.tts.TextToSpeech.ERROR)
-                    event("shopping-ai-voice-state","Lecture vocale indisponible. Appuie sur le frigo pour reprendre.")
-            }
-            if (shoppingSpeechReady) speak()
-            else {
-                shoppingSpeech?.shutdown()
-                shoppingSpeech = android.speech.tts.TextToSpeech(this@MainActivity) { status -> runOnUiThread {
-                    if (epoch != shoppingVoiceEpoch || isDestroyed) return@runOnUiThread
-                    if (status == android.speech.tts.TextToSpeech.SUCCESS) {
-                        val voice = shoppingSpeech?.voices?.filter { it.locale.language == "fr" && !it.isNetworkConnectionRequired }
-                            ?.maxByOrNull { it.quality }
-                        shoppingSpeechReady = voice != null && shoppingSpeech?.setVoice(voice) == android.speech.tts.TextToSpeech.SUCCESS
-                        if (shoppingSpeechReady) speak() else event("shopping-ai-voice-state","Voix française hors connexion indisponible. Appuie sur le frigo pour reprendre.")
-                    } else event("shopping-ai-voice-state","Lecture vocale indisponible. Appuie sur le frigo pour reprendre.")
-                } }
-            }
+        @JavascriptInterface fun shoppingSpeak(text:String)=speakShopping(text,1f)
+        @JavascriptInterface fun shoppingSpeakSlow(text:String)=speakShopping(text,.8f)
+        private fun speakShopping(text:String,rate:Float)=runOnUiThread {
+            runCatching { shoppingRecognizer?.cancel();shoppingRecognizer?.destroy() };shoppingRecognizer=null
+            if(!LiaForegroundService.speak(this@MainActivity,text,rate))event("shopping-ai-voice-state","Lecture vocale indisponible.")
+        }
+        @JavascriptInterface fun liaSnapshot():String=LiaForegroundService.snapshot(this@MainActivity)
+        @JavascriptInterface fun liaHistory(key:String):String=if(key.length<=100)getSharedPreferences("lia_history",MODE_PRIVATE).getString(key,"[]")?:"[]" else "[]"
+        @JavascriptInterface fun liaSaveHistory(key:String,data:String):Boolean {
+            if(key.isBlank()||key.length>100||data.length>350000)return false
+            return getSharedPreferences("lia_history",MODE_PRIVATE).edit().putString(key,data).commit()
         }
         @JavascriptInterface fun detectCountry(key: String, askPermission: Boolean) = runOnUiThread {
             if (key.isBlank() || key.length > 100) return@runOnUiThread
