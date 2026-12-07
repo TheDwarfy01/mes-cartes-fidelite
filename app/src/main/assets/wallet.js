@@ -1491,7 +1491,7 @@ function shoppingPage(){
   const p=profile(), items=shoppingList(p);
   const title=el("section",undefined,"shopping-summary");
   title.append(el("small",p.name),el("h1","Mes courses"),el("p","Liste personnelle sur ce téléphone","money-hint"));
-  const summary=el("p");title.append(summary);main.append(title,button("✨ Assistant IA – Courses et recettes",shoppingAiPage,"primary shopping-main"));
+  const summary=el("p");title.append(summary,el("small",shoppingCatalog.length.toLocaleString("fr-FR")+" références au catalogue","money-hint"));main.append(title,button("✨ Assistant IA – Courses et recettes",shoppingAiPage,"primary shopping-main"));
   const add=button("＋ Choisir des articles",()=>{shoppingSearch="";shoppingCategory="";shoppingLimit=80;shoppingPicker();},"primary shopping-main");
   const manual=input();manual.placeholder="Ex. fromage de chèvre";manual.maxLength=150;manual.setAttribute("aria-label","Article personnalisé");
   const manualAdd=()=>{if(shoppingAdd(manual.value)){manual.value="";draw();}};
@@ -1562,7 +1562,9 @@ function shoppingPicker(){
   }
   search.oninput=()=>{shoppingSearch=search.value;shoppingLimit=80;draw();};
   cat.onchange=()=>{shoppingCategory=cat.value;shoppingLimit=80;draw();};
-  main.append(done,search,cat,count,list,manual,el("p","Catalogue complémentaire : taxonomies Open Food Facts / Open Beauty Facts / Open Products Facts / Open Pet Food Facts (ODbL).","money-hint"));draw();
+  const credits=el("details");credits.append(el("summary","Crédits des photographies ("+productVisuals.credits().length+")"));
+  for(const p of productVisuals.credits()){credits.append(el("p",p.author+" · "+p.license+" · "+p.source+" · "+p.licenseUrl,"money-hint"));}
+  main.append(done,search,cat,count,list,manual,credits,el("p","Catalogue complémentaire : taxonomies Open Food Facts / Open Beauty Facts / Open Products Facts / Open Pet Food Facts (ODbL).","money-hint"));draw();
 }
 async function loadShoppingCatalog(){
   try{
@@ -2551,7 +2553,7 @@ window.walletEvent = (type, a, b, c, d) => {
     paintStatus();
     return;
   }
-  if(type === "resume-check") { requestReleaseCheck(true); checkHomeStatus(); if(brands.length)requestCountry(); if(screen==="shopping-ai"){const s=shoppingAiSession();if(s.voiceMode&&!s.pending&&!s.speechActive)shoppingAiRetry(s,650);} return; }
+  if(type === "resume-check") { liaRecover();requestReleaseCheck(true); checkHomeStatus(); if(brands.length)requestCountry(); if(screen==="shopping-ai"){const s=shoppingAiSession();if(s.voiceMode&&!s.pending&&!s.speechActive)shoppingAiRetry(s,650);} return; }
   if (type === "scanned" && (screen === "edit" || (screen==="card" && document.querySelector(".card-inline-editor:not([hidden])")))) {
     if (!formats.includes(b))
       return notice("Format de code non pris en charge");
@@ -2656,6 +2658,7 @@ applyTheme();
       if(key){if(!brandNames.has(key))brandNames.set(key,[]);brandNames.get(key).push(b);}
     }
     repairLocalBrands();
+    await productVisuals.load();
     if (!state.setupDone) setup(); else openStartup();
     liaRecover();loadShoppingCatalog();
   } catch {
