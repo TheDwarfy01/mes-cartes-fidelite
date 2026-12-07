@@ -1,0 +1,36 @@
+name: Recherche intégrale des photographies
+on:
+  push:
+    branches: [recherche-photos]
+    paths:
+      - .github/workflows/recherche-photos-complete.yml
+      - scripts/recherche-photos-complete.py
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: photo-research-full
+  cancel-in-progress: false
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Conserver le premier lot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 47834085929 -n photos-produits -D prior-photos
+      - name: Installer le décodeur de photographies
+        run: python3 -m pip install --user Pillow
+      - name: Recherche sur la totalité du catalogue
+        run: python3 scripts/recherche-photos-complete.py full-photo-results prior-photos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-product-photo-candidates
+          path: full-photo-results/
+          retention-days: 90
