@@ -732,3 +732,10 @@ html[data-palette="white"] .settings-card .profile-ai-delete{color:#a62323}
 /* Response latency is diagnostic metadata, never part of spoken text. */
 .lia-timing{display:block;font-size:.78rem;line-height:1.4;opacity:.8;font-variant-numeric:tabular-nums;margin:4px 0}
 .lia-timing-active{align-self:center;text-align:center;padding:6px 12px;border:1px solid currentColor;border-radius:20px}
+
+/* Local photos and independent microphone switch. */
+.product-visual img{width:100%;height:100%;object-fit:contain;background:#fff;display:block}
+.product-visual[data-visual-level="missing"]{font-size:20px;opacity:.5}
+.lia-mute{display:grid;place-items:center;width:40px;min-height:40px;padding:0;border:1px solid var(--line);border-radius:14px;background:transparent}
+.lia-mute svg{width:21px;height:21px}
+.lia-mute[aria-pressed=true]{color:#e47b7b;border-color:#e47b7b}
