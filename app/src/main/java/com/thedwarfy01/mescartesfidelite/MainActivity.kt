@@ -950,6 +950,10 @@ class MainActivity : ComponentActivity() {
                 val speech = shoppingSpeech ?: return
                 speech.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                     override fun onStart(id: String?) { runOnUiThread { if (epoch == shoppingVoiceEpoch) event("shopping-ai-voice-state","Je te réponds…") } }
+                    override fun onRangeStart(id: String?, start: Int, end: Int, frame: Int) { runOnUiThread {
+                        if (id == utterance && epoch == shoppingVoiceEpoch && shoppingActivityResumed && !isDestroyed)
+                            event("shopping-ai-voice-range", end.toString())
+                    } }
                     override fun onDone(id: String?) { runOnUiThread {
                         if (id == utterance && epoch == shoppingVoiceEpoch && shoppingActivityResumed && !isDestroyed)
                             event("shopping-ai-voice-done")
