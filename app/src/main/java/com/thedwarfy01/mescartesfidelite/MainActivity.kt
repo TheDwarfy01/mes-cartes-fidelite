@@ -102,13 +102,11 @@ class MainActivity : ComponentActivity() {
         shoppingInferenceIdle = null
         shoppingInferenceId = id
         shoppingInferencePayload = payload
-        val timeout = Runnable { finishShoppingInference("shopping-ai-error","Le moteur local met trop de temps à répondre. Essaie le modèle léger E2B.") }
+        val request = runCatching { JSONObject(payload) }.getOrNull()
+        val seconds = if(request?.optInt("responseLimitSeconds",10)==5) 5 else 10
+        val timeout = Runnable { finishShoppingInference("shopping-ai-error","Délai de ${seconds} s atteint. Réponse locale interrompue ; essaie le délai de 10 s ou un modèle plus léger.") }
         shoppingInferenceTimeout = timeout
-        val request = runCatching { org.json.JSONObject(payload) }.getOrNull()
-        val words = request?.optString("request").orEmpty().lowercase(java.util.Locale.ROOT)
-        val complex = Regex("menu|repas|recette|courses|liste|semaine|jours|ingr[ée]dients").containsMatchIn(words) ||
-            !request?.optString("approvedWebQuery").isNullOrBlank()
-        shoppingInferenceHandler.postDelayed(timeout,if (complex) 240_000L else 120_000L)
+        shoppingInferenceHandler.postDelayed(timeout,seconds*1000L)
         if (shoppingInferenceEndpoint != null) { sendShoppingInference(); return }
         val connection = object : android.content.ServiceConnection {
             override fun onServiceConnected(name: android.content.ComponentName, binder: android.os.IBinder) {
@@ -932,6 +930,10 @@ class MainActivity : ComponentActivity() {
             startShoppingInference(id,data)
         }
         @JavascriptInterface fun shoppingVoiceInput() = runOnUiThread { listenShoppingOffline() }
+        @JavascriptInterface fun shoppingStopListening() = runOnUiThread {
+            runCatching { shoppingRecognizer?.cancel(); shoppingRecognizer?.destroy() }
+            shoppingRecognizer = null
+        }
         @JavascriptInterface fun shoppingStopVoice() = runOnUiThread {
             shoppingVoiceEpoch++
             runCatching { shoppingRecognizer?.cancel(); shoppingRecognizer?.destroy() }
