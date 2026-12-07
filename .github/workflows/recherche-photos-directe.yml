@@ -1,0 +1,37 @@
+name: Recherche directe Commons et autres photothèques
+on:
+  push:
+    branches: [recherche-photos]
+    paths:
+      - .github/workflows/recherche-photos-directe.yml
+      - scripts/recherche-photos-directe.py
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: photo-research-direct
+  cancel-in-progress: false
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Conserver le résultat multilingue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 47887932083 -n multilingual-product-photo-candidates -D prior-photos
+      - name: Installer Pillow
+        run: python3 -m pip install --user Pillow
+      - name: Recherche directe des fichiers et des autres photothèques
+        timeout-minutes: 320
+        run: python3 -u scripts/recherche-photos-directe.py direct-photo-results prior-photos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: direct-product-photo-candidates
+          path: direct-photo-results/
+          retention-days: 90
