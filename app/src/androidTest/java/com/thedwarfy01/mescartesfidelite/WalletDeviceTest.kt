@@ -379,6 +379,15 @@ class WalletDeviceTest {
             assertEquals("true",js(scenario,"(()=>{document.querySelector('#lia-activity-status').click();const s=shoppingAiSession();return screen==='shopping-ai'&&!s.unread&&s.showTranscript&&s.messages.length===2&&s.messages[1].text==='Une recette simple'&&!document.querySelector('#lia-activity-status');})()"))
         }
     }
+    @Test fun liaPlaybackAndDeadlinePreferenceSurviveNavigation() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true",js(scenario,"(()=>{shoppingAiPage();const s=shoppingAiSession();s.settingsOpen=true;shoppingAiPage();const limit=document.querySelector('#lia-response-limit');if(!limit||![...limit.options].some(o=>o.value==='5')||![...limit.options].some(o=>o.value==='10'))return false;limit.value='5';limit.dispatchEvent(new Event('change'));return shoppingAiPrefs().responseLimitSeconds===5&&JSON.parse(Wallet.load()).shoppingAi[profile().id].responseLimitSeconds===5;})()"))
+            assertEquals("true",js(scenario,"(()=>{const s=shoppingAiSession();s.settingsOpen=false;s.voiceMode=true;s.showTranscript=true;s.speechText='Bonjour tout le monde';s.speechShown='';s.speechActive=true;s.voicePhase='speaking';shoppingSpeechSession=s;shoppingAiPage();openWallet('cards');openWallet('gifts');shoppingPage();return screen==='shopping'&&s.speechActive&&shoppingSpeechSession===s&&s.voicePhase==='speaking';})()"))
+            assertEquals("true",js(scenario,"(()=>{const s=shoppingAiSession();shoppingAiEvent('shopping-ai-voice-range','7');if(s.speechShown!=='Bonjour'||screen!=='shopping')return false;shoppingAiPage();if(!s.speechActive||s.voiceTimer)return false;openWallet('cards');shoppingAiEvent('shopping-ai-voice-done');const ok=!s.speechActive&&s.speechShown==='Bonjour tout le monde'&&s.voicePhase==='idle'&&shoppingSpeechSession===null&&screen==='home';s.voiceMode=false;shoppingAiPrefs().responseLimitSeconds=10;save();return ok;})()"))
+        }
+    }
+
     @Test fun liaResponseTimingSurvivesNavigation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
