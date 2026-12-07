@@ -20,11 +20,11 @@ jobs:
       - name: Récupérer le catalogue audité
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download 47870034807 -n full-product-photo-candidates -D prior-photos
+        run: gh run download 47887932083 -n multilingual-product-photo-candidates -D prior-photos
       - name: Préparer la liste complète de génération
-        run: python3 scripts/generate-product-thumbnails.py prepare prior-photos/product-photo-review.json thumbnail-plan
+        run: python3 scripts/generate-product-thumbnails.py prepare prior-photos/product-photo-review.json thumbnail-plan --missing-only
       - name: Vérifier la couverture du plan
-        run: python3 -c 'import json; r=json.load(open("thumbnail-plan/generation-report.json")); assert r["planned"]==16942, r'
+        run: python3 -c 'import json; r=json.load(open("thumbnail-plan/generation-report.json")); assert r["catalogue_total"]==16942 and r["planned"]+r["prior_candidates"]==16942 and r["batches"]==(r["planned"]+499)//500, r'
       - uses: actions/upload-artifact@v4
         with:
           name: thumbnail-generation-plan
