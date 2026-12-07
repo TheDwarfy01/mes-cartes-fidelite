@@ -124,7 +124,7 @@ def key(s):
     s="".join(c for c in s if not unicodedata.combining(c))
     return re.sub(r"[^a-z0-9]+"," ",s).strip()
 def request(url,limit=1_500_000):
-    if urllib.parse.urlparse(url).hostname not in ("fr.wikipedia.org","commons.wikimedia.org","upload.wikimedia.org"):raise ValueError("unexpected host")
+    if urllib.parse.urlparse(url).hostname not in ("fr.wikipedia.org","commons.wikimedia.org","upload.wikimedia.org","thumb.wikimedia.org"):raise ValueError("unexpected host")
     req=urllib.request.Request(url,headers={"User-Agent":"Fidelia/1.0 (https://github.com/TheDwarfy01/mes-cartes-fidelite; offline product photo library)"})
     with urllib.request.urlopen(req,timeout=12) as res:
         data=res.read(limit+1)
@@ -139,7 +139,7 @@ def main():
     out=Path(sys.argv[1]);out.mkdir(parents=True,exist_ok=True)
     folder=out/"product-photos";folder.mkdir(exist_ok=True)
     groups=[(names.split("|"),title) for names,title in (line.split("=",1) for line in GROUPS.strip().splitlines())]
-    titles=list(dict.fromkeys(t for _,t in groups));pages={};files={};errors=[]
+    titles=list(dict.fromkeys(t for _,t in groups));pages={};files={};errors=[];rejected=[]
     for batch in batches(titles):
         try:
             q=api("fr.wikipedia.org",titles="|".join(batch),prop="pageimages",piprop="name",pilicense="free",pilimit=50,redirects=1)
@@ -150,7 +150,8 @@ def main():
                 for _ in range(4):dest=redirect.get(dest,dest)
                 name=result.get(dest)
                 if name and name.lower().endswith((".jpg",".jpeg")):pages[t]="File:"+name
-        except Exception as e:errors.append(str(e))
+                else:rejected.append({"title":t,"reason":"no JPEG article image","image":name})
+        except Exception as e:errors.append(str(e));print("Photo API error:",repr(e))
     for batch in batches(list(dict.fromkeys(pages.values())),20):
         try:
             q=api("commons.wikimedia.org",titles="|".join(batch),prop="imageinfo",iiprop="url|mime|extmetadata",iiurlwidth=240,iiextmetadatafilter="Artist|LicenseShortName|LicenseUrl|UsageTerms|AttributionRequired|Restrictions",redirects=1)
@@ -162,10 +163,12 @@ def main():
                 meta=info.get("extmetadata",{})
                 val=lambda k:plain(meta.get(k,{}).get("value",""))
                 license=val("LicenseShortName")
-                if not re.fullmatch(r"CC BY(?:-SA)? [1-4]\.[05](?: [A-Za-z]+)?|CC0|Public domain",license,re.I):continue
-                if val("Restrictions") or not val("Artist") or not info.get("thumburl") or info.get("mime")!="image/jpeg":continue
+                if not re.fullmatch(r"CC BY(?:-SA)? [1-4]\.[05](?: [A-Za-z]+)?|CC0(?: 1\.0)?|Public domain|PDM",license,re.I):
+                    rejected.append({"title":title,"reason":"license","value":license});continue
+                if val("Restrictions") or not val("Artist") or not info.get("thumburl") or info.get("mime")!="image/jpeg":
+                    rejected.append({"title":title,"reason":"metadata","restrictions":val("Restrictions"),"mime":info.get("mime"),"has_author":bool(val("Artist")),"has_thumb":bool(info.get("thumburl"))});continue
                 url=info["thumburl"]
-                if urllib.parse.urlparse(url).hostname!="upload.wikimedia.org":continue
+                if urllib.parse.urlparse(url).hostname not in ("upload.wikimedia.org","thumb.wikimedia.org"):continue
                 files[title]={"url":url,"source":info.get("descriptionurl",""),"author":val("Artist"),"license":license,"licenseUrl":val("LicenseUrl")}
         except Exception as e:errors.append(str(e))
     def download(pair):
@@ -176,7 +179,8 @@ def main():
             name=hashlib.sha256(title.encode()).hexdigest()[:20]+".jpg"
             (folder/name).write_bytes(data)
             return title,{**meta,"path":"product-photos/"+name}
-        except Exception:return title,None
+        except Exception as e:
+            rejected.append({"title":title,"reason":"download","error":str(e)});return title,None
     with ThreadPoolExecutor(max_workers=3) as pool:downloaded=dict(pool.map(download,files.items()))
     rows={}
     for names,title in groups:
@@ -184,7 +188,8 @@ def main():
         if record:
             for n in names:rows[key(n)]=record
     (out/"product-photos.json").write_text(json.dumps(rows,ensure_ascii=False),encoding="utf-8")
-    (out/"product-photo-report.json").write_text(json.dumps({"aliases":len(rows),"subjects":len({v["path"] for v in rows.values()}),"requested":len(groups),"errors":errors},ensure_ascii=False),encoding="utf-8")
+    (out/"product-photo-report.json").write_text(json.dumps({"aliases":len(rows),"subjects":len({v["path"] for v in rows.values()}),"requested":len(groups),"errors":errors,"article_images":len(pages),"eligible":len(files),"rejected":rejected},ensure_ascii=False),encoding="utf-8")
     print("Product photos:",len(rows),"aliases,",len({v["path"] for v in rows.values()}),"distinct subjects;",len(groups),"requested")
+    print("Photo search report:",json.dumps({"article_images":len(pages),"eligible":len(files),"errors":errors,"rejected":rejected},ensure_ascii=False))
     if not rows:print("::warning::No licensed product photos retrieved; neutral fallback enabled.")
 if __name__=="__main__":main()
