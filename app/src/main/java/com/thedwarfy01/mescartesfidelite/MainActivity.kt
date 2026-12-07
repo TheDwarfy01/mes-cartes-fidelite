@@ -860,7 +860,9 @@ class MainActivity : ComponentActivity() {
             else if (askPermission) countryPermission.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
             else finishCountry("", "Autorise la localisation ou sélectionne un pays.")
         }
-        @JavascriptInterface fun findNearby() = runOnUiThread {
+        @JavascriptInterface fun findNearby(askPermission: Boolean) = runOnUiThread {
+            if(!shoppingActivityResumed){event("nearby-error","Recherche suspendue en arrière-plan.");return@runOnUiThread}
+            if(!askPermission&&!hasLocationPermission()){event("nearby-error","Autorise la localisation via le bouton GPS.");return@runOnUiThread}
             if (nearbyBusy) return@runOnUiThread
             val cached = nearbyLastResult
             if (cached != null && android.os.SystemClock.elapsedRealtime()-nearbyLastRequest < 15000L) {
