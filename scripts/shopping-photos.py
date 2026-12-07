@@ -162,7 +162,7 @@ def main():
                 meta=info.get("extmetadata",{})
                 val=lambda k:plain(meta.get(k,{}).get("value",""))
                 license=val("LicenseShortName")
-                if not re.fullmatch(r"CC BY(?:-SA)? [1-4]\\.[05](?: [A-Za-z]+)?|CC0|Public domain",license,re.I):continue
+                if not re.fullmatch(r"CC BY(?:-SA)? [1-4]\.[05](?: [A-Za-z]+)?|CC0|Public domain",license,re.I):continue
                 if val("Restrictions") or not val("Artist") or not info.get("thumburl") or info.get("mime")!="image/jpeg":continue
                 url=info["thumburl"]
                 if urllib.parse.urlparse(url).hostname!="upload.wikimedia.org":continue
@@ -172,7 +172,7 @@ def main():
         title,meta=pair
         try:
             data=request(meta["url"])
-            if not data.startswith(b"\\xff\\xd8"):raise ValueError("not JPEG")
+            if not data.startswith(b"\xff\xd8"):raise ValueError("not JPEG")
             name=hashlib.sha256(title.encode()).hexdigest()[:20]+".jpg"
             (folder/name).write_bytes(data)
             return title,{**meta,"path":"product-photos/"+name}
