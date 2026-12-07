@@ -739,3 +739,10 @@ html[data-palette="white"] .settings-card .profile-ai-delete{color:#a62323}
 .lia-mute{display:grid;place-items:center;width:40px;min-height:40px;padding:0;border:1px solid var(--line);border-radius:14px;background:transparent}
 .lia-mute svg{width:21px;height:21px}
 .lia-mute[aria-pressed=true]{color:#e47b7b;border-color:#e47b7b}
+
+/* GPS: compact three-mode selector with a visible automatic-mode marker. */
+.nearby-mode-menu:not([hidden]){display:grid;gap:6px;margin:6px 0}
+.nearby-mode-menu .loyalty-layout-choice span{display:grid;gap:3px;text-align:left}
+.nearby-mode-menu .loyalty-layout-choice small{font-size:11px;font-weight:400;opacity:.8}
+.loyalty-icon[data-mode],.dashboard-location[data-mode]{position:relative}
+.nearby-auto-mark{position:absolute;right:2px;bottom:2px;border-radius:6px;background:#15803d;color:white;font-size:10px;font-weight:700;line-height:1;padding:3px}
