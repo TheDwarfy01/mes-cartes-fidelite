@@ -1,0 +1,37 @@
+name: Recherche photos Wikipédia multilingue et galeries
+on:
+  push:
+    branches: [recherche-photos]
+    paths:
+      - .github/workflows/recherche-photos-multilangue.yml
+      - scripts/recherche-photos-multilangue.py
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: photo-research-multilangue
+  cancel-in-progress: false
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Conserver les photographies déjà téléchargées
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 47875683900 -n wikidata-product-photo-candidates -D prior-photos
+      - name: Installer Pillow
+        run: python3 -m pip install --user Pillow
+      - name: Rechercher dans neuf langues et les galeries des articles
+        timeout-minutes: 270
+        run: python3 -u scripts/recherche-photos-multilangue.py multilingual-photo-results prior-photos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multilingual-product-photo-candidates
+          path: multilingual-photo-results/
+          retention-days: 90
