@@ -596,6 +596,8 @@ def build(cache, out):
         reason = catalogue_exclusion_reason(row, row['id'] in public_operator_ids and row['id'] not in other_source_ids)
         if not reason and not scope:
             reason = 'outside_europe_or_unverified_scope'
+        if not reason and not row['website'].strip():
+            reason = 'missing_official_website'
         if reason:
             excluded.append({'id':row['id'],'name':row['name'],'category':row['category'],'regions':row['regions'],'reason':reason,'had_logo':bool(row['logo'])})
         else:
@@ -610,6 +612,8 @@ def build(cache, out):
     (cache/'catalogue-exclusions.json').write_text(json.dumps(excluded,ensure_ascii=False,indent=2))
     from collections import Counter
     report = {'before':len(rows),'after':len(data),'excluded':len(excluded),'with_logo':sum(bool(r['logo']) for r in data),
+              'with_website':sum(bool(r['website']) for r in data),
+              'missing_website':sum(not bool(r['website']) for r in data),
               'reasons':dict(Counter(r['reason'] for r in excluded)), 'retained_scopes':dict(Counter(r['market_scope'] for r in data))}
     (cache/'catalogue-cleanup-summary.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
     print('CATALOGUE CLEANUP:',json.dumps(report,ensure_ascii=False),flush=True)
