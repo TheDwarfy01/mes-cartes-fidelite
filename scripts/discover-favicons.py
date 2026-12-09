@@ -55,6 +55,36 @@ def fetch_resource(url):
         trace('download',url,{'status':r.status,'final':r.geturl(),'type':r.headers.get('Content-Type'),'bytes':len(data)})
         return r.geturl(), data
 
+def fetch_wikimedia_metadata(url):
+    """Retry rate-limited metadata requests; never treat HTTP 429 as no logo."""
+    from urllib.error import HTTPError
+    from email.utils import parsedate_to_datetime
+    from datetime import datetime, timezone
+    from time import sleep
+    for attempt in range(5):
+        try:
+            return fetch(url)
+        except HTTPError as exc:
+            if exc.code not in (429, 503) or attempt == 4:
+                raise
+            delay = 15 * (2 ** attempt)
+            retry_after = exc.headers.get('Retry-After', '').strip()
+            if retry_after:
+                try:
+                    wait = float(retry_after)
+                except ValueError:
+                    try:
+                        wait = (parsedate_to_datetime(retry_after) - datetime.now(timezone.utc)).total_seconds()
+                    except (ValueError, TypeError, OverflowError):
+                        wait = 0
+                delay = max(delay, wait)
+            # Do not retry sooner than the requested server cooldown.
+            if delay > 120:
+                raise
+            print('WIKIMEDIA RATE LIMIT:', exc.code, 'retry in', round(delay), 'seconds', flush=True)
+            sleep(delay)
+
+
 class Icons(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -240,7 +270,7 @@ def wikidata_fallback(rows, out):
             'action':'wbgetentities','ids':'|'.join(batch),'props':'claims',
             'format':'json','maxlag':5})
         try:
-            _, raw = fetch(url)
+            _, raw = fetch_wikimedia_metadata(url)
             data = json.loads(raw)
             if 'error' in data:
                 raise ValueError(str(data['error'])[:200])
@@ -283,7 +313,7 @@ def wikidata_fallback(rows, out):
                         logo_refs.setdefault(key,[]).append(val)
         except Exception as exc:
             errors.append({'ids':batch,'reason':str(exc)[:300]})
-        sleep(.25)
+        sleep(2)
     review = []
     # Commons supplies identity-linked logo references and licence metadata.
     # These are review records, not automatically licensed or approved assets.
@@ -302,7 +332,7 @@ def wikidata_fallback(rows, out):
             'prop':'imageinfo','iiprop':'url|extmetadata','format':'json','formatversion':2,'maxlag':5,
             'iiextmetadatafilter':'LicenseShortName|LicenseUrl|Artist|Credit|AttributionRequired|Copyrighted|NonFree|Restrictions'})
         try:
-            _,raw=fetch(url)
+            _,raw=fetch_wikimedia_metadata(url)
             payload=json.loads(raw)
             if 'error' in payload: raise ValueError(str(payload['error'])[:200])
             pages={p.get('title','').replace('_',' ').casefold():p for p in payload.get('query',{}).get('pages',[])}
@@ -316,7 +346,7 @@ def wikidata_fallback(rows, out):
                     record['metadata']={k:str(v.get('value',''))[:1500] for k,v in meta.items()}
         except Exception as exc:
             errors.append({'stage':'commons','reason':str(exc)[:300]})
-        sleep(.25)
+        sleep(2)
     (out/'discovered-sites.json').write_text(json.dumps(sites,ensure_ascii=False,indent=2))
     (out/'commons-review.json').write_text(json.dumps(review,ensure_ascii=False,indent=2))
     (out/'wikidata-errors.json').write_text(json.dumps(errors,ensure_ascii=False,indent=2))
