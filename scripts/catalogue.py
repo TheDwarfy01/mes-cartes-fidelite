@@ -137,6 +137,23 @@ PRIORITY_CARD_LOGOS = {
 }
 
 PRIORITY_CARD_LOGOS.update({
+    # Exact banner logos reported missing in the Android catalogue.
+    "Q3114054": {
+        "name": "Zara Home",
+        "author": "Zara Home Diseño S.L",
+        "license": "PD-shape",
+        "page": "https://commons.wikimedia.org/wiki/File:Zara_Home_logo_2023.svg",
+        "source": "https://upload.wikimedia.org/wikipedia/commons/2/20/Zara_Home_logo_2023.svg",
+        "website": "https://www.zarahome.com/"
+    },
+    "Q189601": {
+        "name": "Zenith",
+        "author": "LVMH Manufactures S.A.",
+        "license": "PD-textlogo",
+        "page": "https://commons.wikimedia.org/wiki/File:Zenith_logo.svg",
+        "source": "https://upload.wikimedia.org/wikipedia/commons/a/a5/Zenith_logo.svg",
+        "website": "https://www.zenith-watches.com/"
+    },
     "Q54078": {
         "name": "IKEA",
         "author": "IKEA International Group",
