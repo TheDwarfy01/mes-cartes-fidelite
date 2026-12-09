@@ -44,6 +44,10 @@ jobs:
           BRAVE_SEARCH_ENABLED: ${{ vars.BRAVE_SEARCH_ENABLED }}
           BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
         run: python3 scripts/discover-complementary.py /tmp/catalogue/catalogue.json /tmp/icon-candidates
+      - name: Include catalogue cleanup audit
+        run: |
+          cp /tmp/catalogue-cache/catalogue-exclusions.json /tmp/icon-candidates/
+          cp /tmp/catalogue-cache/catalogue-cleanup-summary.json /tmp/icon-candidates/
       - name: Record research provenance
         run: |
           jq -n --arg run "$GITHUB_RUN_ID" --arg sha "$GITHUB_SHA" '{research_run:$run,research_sha:$sha,schema:2}' > /tmp/icon-candidates/provenance.json

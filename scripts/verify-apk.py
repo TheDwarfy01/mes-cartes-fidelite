@@ -3,19 +3,25 @@ from zipfile import ZipFile
 import json
 import sys
 import unicodedata
-from catalogue import catalogue_exclusion_reason
+from catalogue import catalogue_exclusion_reason, france_scope
 
 with ZipFile(sys.argv[1]) as apk:
     files = set(apk.namelist())
     rows = json.loads(apk.read('assets/catalogue.json'))
-    assert len({r['id'] for r in rows}) == len(rows) >= 5000
+    assert len({r['id'] for r in rows}) == len(rows) >= 300
     assert not any(catalogue_exclusion_reason(r) for r in rows), 'Excluded entry leaked into APK'
+    assert all(france_scope(r) for r in rows), 'Foreign-only entry leaked into French APK'
+    assert not france_scope({'regions':[[['us'],[]]]})
+    assert not france_scope({'regions':[[['001'],['fr']]]})
+    assert france_scope({'regions':[[['001'],[]]]}) == 'worldwide_review'
+    assert france_scope({'regions':[[['fr'],[]]]}) == 'explicit_fr'
+    assert france_scope({'regions':[[['fr-75'],[]]]}) == 'explicit_fr'
     for name in ('City of Dallas','City of Edinburgh Council','Alabama State Parks','Gemeente Elburg','(Wohnungsgesellschaft)','Аптека','101文具天堂'):
         assert catalogue_exclusion_reason({'name':name,'category':'Sports et loisirs'}), name
     for name in ('Futuroscope','Disneyland Paris','Europa-Park','On Air','Parc Astérix','Bébé 9','1-2-3','4℃'):
         assert not catalogue_exclusion_reason({'name':name,'category':'Sports et loisirs'}), name
     with_logo = [r for r in rows if r['logo']]
-    assert len(with_logo) >= 5000
+    assert len(with_logo) >= 200
     assert all('assets/logos/' + r['logo'] in files for r in with_logo)
     assert {'assets/index.html', 'assets/wallet.js', 'assets/wallet.css'} <= files
     assert all(r[field].startswith('https://') for r in rows for field in ('catalogue','promotion') if r[field])

@@ -81,7 +81,7 @@ jobs:
           rows=json.loads(Path('/tmp/catalogue-final/catalogue.json').read_text())
           total=len(rows)
           with_logo=sum(bool(r['logo']) for r in rows)
-          fr=[r for r in rows if r.get('fr')]
+          fr=[r for r in rows if r.get('fr_scope') or r.get('fr')]
           fr_with=sum(bool(r['logo']) for r in fr)
           record={'fr_total':len(fr),'fr_with_logo':fr_with,'fr_coverage_percent':round(100*fr_with/max(1,len(fr)),2),'research_run':os.environ['RESEARCH_RUN'],'research_sha':json.loads(Path('/tmp/icon-candidates/provenance.json').read_text())['research_sha'],'total':total,'with_logo':with_logo,'missing':total-with_logo,'coverage_percent':round(100*with_logo/total,2)}
           Path('scripts/logo-research-ready.json').write_text(json.dumps(record,indent=2)+'\n')
