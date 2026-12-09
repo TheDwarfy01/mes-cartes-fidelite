@@ -423,6 +423,20 @@ def build(cache, out):
             parsed=urlsplit(url)
             if parsed.scheme=='https' and parsed.hostname and not parsed.username and not parsed.password and parsed.port in (None,443):
                 rows[key]['website']=url
+    # Distinguish the existing TotalEnergies convenience-store chain from
+    # BONJOURDRINK SAS (French beverage brand, SIREN 928039221).
+    # Never reassign the NSI identity or its existing user cards.
+    bonjour = rows.get('Q110278299')
+    if bonjour and merchant_name_key(bonjour['name']) == 'bonjour':
+        if not bonjour['website']:
+            bonjour['website'] = 'https://services.totalenergies.fr/actualites/concepts-boutique'
+    if not any((urlsplit(r.get('website', '')).hostname or '').removeprefix('www.') == 'bonjourdrink.co'
+               for r in rows.values()):
+        rows['manual-bonjourdrink'] = {
+            'id': 'manual-bonjourdrink', 'name': 'Bonjour Drink',
+            'category': 'Alimentation', 'fr': True, 'regions': [[['fr'], []]],
+            'website': 'https://bonjourdrink.co/', 'catalogue': '', 'promotion': '', 'logo': ''
+        }
     out.mkdir(parents=True,exist_ok=True)
     logos = out / 'logos'
     logos.mkdir(exist_ok=True)
