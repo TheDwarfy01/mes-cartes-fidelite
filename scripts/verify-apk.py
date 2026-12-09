@@ -3,11 +3,17 @@ from zipfile import ZipFile
 import json
 import sys
 import unicodedata
+from catalogue import catalogue_exclusion_reason
 
 with ZipFile(sys.argv[1]) as apk:
     files = set(apk.namelist())
     rows = json.loads(apk.read('assets/catalogue.json'))
-    assert len({r['id'] for r in rows}) == len(rows) >= 10000
+    assert len({r['id'] for r in rows}) == len(rows) >= 5000
+    assert not any(catalogue_exclusion_reason(r) for r in rows), 'Excluded entry leaked into APK'
+    for name in ('City of Dallas','City of Edinburgh Council','Alabama State Parks','Gemeente Elburg','(Wohnungsgesellschaft)','Аптека','101文具天堂'):
+        assert catalogue_exclusion_reason({'name':name,'category':'Sports et loisirs'}), name
+    for name in ('Futuroscope','Disneyland Paris','Europa-Park','On Air','Parc Astérix','Bébé 9','1-2-3','4℃'):
+        assert not catalogue_exclusion_reason({'name':name,'category':'Sports et loisirs'}), name
     with_logo = [r for r in rows if r['logo']]
     assert len(with_logo) >= 5000
     assert all('assets/logos/' + r['logo'] in files for r in with_logo)
