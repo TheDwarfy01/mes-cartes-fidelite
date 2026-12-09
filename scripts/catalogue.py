@@ -307,7 +307,7 @@ def country_scope(entry):
     """Preserve NSI's explicit country/subdivision and worldwide scopes; never infer from a URL."""
     location = entry.get('locationSet') or {}
     def codes(values):
-        return sorted({v.lower() for v in values if isinstance(v,str) and
+        return sorted({('fr' if v.lower() == 'fx' else v.lower()) for v in values if isinstance(v,str) and
                        re.fullmatch(r'001|[a-zA-Z]{2}(?:-[a-zA-Z0-9]+)*',v)})
     return [codes(location.get('include',[])), codes(location.get('exclude',[]))]
 
@@ -377,7 +377,7 @@ def build(cache, out):
             scope = country_scope(entry)
             if scope[0] and scope not in row['regions']:
                 row['regions'].append(scope)
-            france = 'fr' in entry.get('locationSet',{}).get('include',[])
+            france = 'fr' in scope[0] and 'fr' not in scope[1]
             if france:
                 row.update(name=name, fr=True)
             sites = wiki.get(source_identity,{}).get('officialWebsites',[])
@@ -423,6 +423,17 @@ def build(cache, out):
             parsed=urlsplit(url)
             if parsed.scheme=='https' and parsed.hostname and not parsed.username and not parsed.password and parsed.port in (None,443):
                 rows[key]['website']=url
+    # Verified official sites, keyed by stable catalogue identity and exact name.
+    # Do not require a Wikidata ID to associate an independently verified website.
+    for key, name, website in (
+        ('futuroscope', 'Futuroscope', 'https://www.futuroscope.com/fr/'),
+        ('Q2350336', 'Esso Express', 'https://certasenergyretail.fr/nos-stations/'),
+    ):
+        row = rows.get(key)
+        if row and merchant_name_key(row['name']) == merchant_name_key(name):
+            if not row['website']:
+                row['website'] = website
+            print('VERIFIED SITE:', key, name, row['website'], flush=True)
     # Distinguish the existing TotalEnergies convenience-store chain from
     # BONJOURDRINK SAS (French beverage brand, SIREN 928039221).
     # Never reassign the NSI identity or its existing user cards.
