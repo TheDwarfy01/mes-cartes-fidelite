@@ -143,7 +143,7 @@ def image_bytes(data):
             img.save(out, 'WEBP', quality=88)
             return out.getvalue(), img.size
 
-PRIORITY = {'atol', 'atollesopticiens', 'atolopticiens', 'atolmonopticien', 'arkose', 'aromazone', '8ahuit', 'acaiconcept', 'kyriad'}
+PRIORITY = {'atol', 'atollesopticiens', 'atolopticiens', 'atolmonopticien', 'arkose', 'aromazone', '8ahuit', 'acaiconcept', 'kyriad', 'futuroscope', 'essoexpress', 'zarahome', 'zenith', 'zilli', 'u', 'uexpress', 'typo', 'bonjourdrink'}
 ALTERNATE = {
     'atol.fr': ['https://magasins.atol.fr/', 'https://atol.fr/'],
     'arkose.com': ['https://www.arkose.com/'],
@@ -238,15 +238,15 @@ def discover_direct(site):
         'logo.svg', 'logo.png', 'assets/logo.svg', 'images/logo.svg', 'img/logo.svg', 'static/logo.svg')]
     candidates = []
     seen = set()
-    for url, kind in (links + logos)[:60]:
+    for url, kind in (logos + links)[:60]:
         if url in seen:
             continue
         seen.add(url)
         try:
             final, data = fetch(url)
             blob, size = image_bytes(data)
-            # A header logo is a fallback, not an automatically validated brand match.
-            score = (min(size) >= 64, kind != 'html-logo', min(size), size[0]*size[1])
+            # Prefer a readable brand logo over a generic site icon, subject to review.
+            score = (kind == 'html-logo' and max(size) >= 96, min(size) >= 64, min(size), size[0]*size[1])
             candidates.append((score, final, blob, kind, size))
             trace('direct-candidate',url,{'kind':kind,'size':size})
             if min(size) >= 96 and kind in ('html-icon', 'manifest-icon'):
@@ -383,6 +383,85 @@ def wikidata_fallback(rows, out):
     print('WIKIDATA FALLBACK:',json.dumps({'ids_checked':len(ids),'new_sites':len(sites),'commons_logo_references':len(review),'errors_or_ambiguous':len(errors)}),flush=True)
     return sites, review
 
+def visible_in_france(row):
+    return bool(row.get('fr') or any(
+        ('fr' in inc or '001' in inc or 'fx' in inc or any(c.startswith('fr-') for c in inc))
+        and 'fr' not in exc and 'fx' not in exc for inc, exc in row.get('regions', [])))
+
+
+class SiteIdentity(HTMLParser):
+    """Extract explicit site identity claims; a guessed hostname is never proof."""
+    def __init__(self):
+        super().__init__()
+        self.names = []
+        self.in_json = False
+        self.json_parts = []
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == 'meta' and (a.get('property') or a.get('name') or '').lower() in ('og:site_name','application-name'):
+            self.names.append(a.get('content') or '')
+        if tag == 'script' and (a.get('type') or '').lower() == 'application/ld+json':
+            self.in_json = True
+            self.json_parts = []
+    def handle_data(self, data):
+        if self.in_json:
+            self.json_parts.append(data)
+    def handle_endtag(self, tag):
+        if tag != 'script' or not self.in_json:
+            return
+        self.in_json = False
+        try:
+            obj = json.loads(''.join(self.json_parts))
+        except (ValueError, RecursionError):
+            return
+        def visit(value, depth=0):
+            if depth > 12:
+                return
+            if isinstance(value, list):
+                for item in value[:100]:
+                    visit(item, depth+1)
+            elif isinstance(value, dict):
+                types = value.get('@type', [])
+                types = [types] if isinstance(types, str) else types
+                if isinstance(types, list) and any(t in ('Organization','Corporation','LocalBusiness','Store','WebSite','Brand','Restaurant','Hotel','GasStation','AmusementPark') for t in types):
+                    if isinstance(value.get('name'), str):
+                        self.names.append(value['name'])
+                if '@graph' in value:
+                    visit(value['@graph'], depth+1)
+        visit(obj)
+
+
+def name_domain_candidates(row):
+    """Find reviewable sites by name and country, independent of Wikidata IDs."""
+    import re
+    key = fold(row['name'])
+    if not re.fullmatch(r'[a-z0-9]{4,48}', key):
+        return []
+    words = re.findall(r'[a-z0-9]+', ''.join(c for c in unicodedata.normalize('NFKD', row['name'].casefold()) if not unicodedata.combining(c)))
+    labels = list(dict.fromkeys([key, '-'.join(words)]))
+    countries = sorted({c for inc, exc in row.get('regions', []) for c in inc if re.fullmatch(r'[a-z]{2}', c) and c not in exc})
+    suffixes = (['fr'] if visible_in_france(row) else []) + countries + ['com']
+    hits = []
+    for suffix in list(dict.fromkeys(suffixes))[:3]:
+        for label in labels[:2]:
+            if not label or len(label) > 63:
+                continue
+            url = 'https://' + label + '.' + suffix + '/'
+            try:
+                final, raw = fetch(url)
+                if domain(final) != domain(url):
+                    continue
+                identity = SiteIdentity()
+                identity.feed(raw.decode('utf-8', errors='replace'))
+                exact = [name for name in identity.names if fold(name) == key]
+                if not exact:
+                    continue
+                hits.append({'website': final, 'identity_name': exact[0], 'evidence': 'exact structured site name and candidate domain', 'country_hint': suffix})
+            except Exception:
+                continue
+    return hits
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('catalogue', type=Path)
@@ -396,45 +475,80 @@ def main():
     missing = all_missing[:]
     if args.priority_only:
         missing = [r for r in missing if fold(r['name']) in PRIORITY]
-    # Prioritize the explicitly reported French brands.
-    missing.sort(key=lambda r: (not (fold(r['name']) in PRIORITY or fold(r['name']) == 'barrys'), not r.get('fr'), r['name']))
-    args.out.mkdir(parents=True, exist_ok=True)
-    discovered_sites, commons_review = {}, []
-    if args.wikidata_fallback:
-        discovered_sites, commons_review = wikidata_fallback(missing,args.out)
-        for row in missing:
-            if row['id'] in discovered_sites and not row.get('website'):
-                row['website'] = discovered_sites[row['id']]['website']
-    eligible = [r for r in missing if (r.get('website') or '').startswith('https://')]
-    selected = eligible[:args.limit] if args.limit else eligible
-    groups = {}
-    for r in selected:
-        # Only share network work for exactly the same declared official URL.
-        groups.setdefault(r['website'], []).append(r)
+    # First use the official URL already in the catalogue. Wikimedia is a fallback.
+    missing.sort(key=lambda r: (fold(r['name']) not in PRIORITY, not visible_in_france(r), r['name']))
     args.out.mkdir(parents=True, exist_ok=True)
     icons = args.out / 'icons'
     icons.mkdir(exist_ok=True)
-    records = {}
-    failed = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
-        futures = {pool.submit(discover, site): (site, group) for site, group in groups.items()}
-        for f in concurrent.futures.as_completed(futures):
-            site, group = futures[f]
-            try:
-                result = f.result()
-            except Exception:
-                result = None
+    records, failed = {}, []
+    attempted = set()
+
+    def collect_sites(pool_rows):
+        groups = {}
+        for row in pool_rows:
+            if row['id'] in attempted or not (row.get('website') or '').startswith('https://'):
+                continue
+            if args.limit and len(attempted) >= args.limit:
+                break
+            attempted.add(row['id'])
+            groups.setdefault(row['website'], []).append(row)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+            futures = {pool.submit(discover, site): (site, group) for site, group in groups.items()}
+            for future in concurrent.futures.as_completed(futures):
+                site, group = futures[future]
+                try:
+                    result = future.result()
+                except Exception:
+                    result = None
+                if result:
+                    url, blob, kind, size = result
+                    filename = hashlib.sha256(blob).hexdigest()[:24] + '.webp'
+                    (icons / filename).write_bytes(blob)
+                    for row in group:
+                        records[row['id']] = {'name':row['name'], 'website':site, 'source':url, 'source_kind':kind, 'dimensions':list(size), 'file':filename, 'status':'candidate_unreviewed', 'license':'unknown'}
+                else:
+                    failed.extend({'id':row['id'], 'name':row['name'], 'website':site} for row in group)
+
+    collect_sites(missing)
+    print('DIRECT WEBSITE PASS:', json.dumps({'attempted':len(attempted),'candidates':len(records)}), flush=True)
+    # Search missing domains independently of Wikidata. Only exact structured
+    # identities become review candidates; never silently assign a guessed site.
+    unresolved_domains = [row for row in missing if not row.get('website')]
+    if args.limit:
+        unresolved_domains = unresolved_domains[:args.limit]
+    name_review = []
+    name_icons = args.out / 'name-domain-icons'
+    name_icons.mkdir(exist_ok=True)
+    def research_name(row):
+        hits = name_domain_candidates(row)
+        for hit in hits:
+            result = discover(hit['website'])
             if result:
                 url, blob, kind, size = result
                 filename = hashlib.sha256(blob).hexdigest()[:24] + '.webp'
-                (icons / filename).write_bytes(blob)
-                for r in group:
-                    records[r['id']] = {'name':r['name'], 'website':site, 'source':url, 'source_kind':kind, 'dimensions':list(size), 'file':filename, 'status':'candidate_unreviewed', 'license':'unknown'}
-            else:
-                failed.extend({'id':r['id'], 'name':r['name'], 'website':site} for r in group)
+                (name_icons / filename).write_bytes(blob)
+                hit.update(file=filename, source=url, source_kind=kind, dimensions=list(size), license='unknown')
+        return {'id':row['id'],'name':row['name'],'category':row['category'],'regions':row.get('regions',[]),'candidates':hits,'status':'identity_review_required'}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        for report in pool.map(research_name, unresolved_domains):
+            if report['candidates']:
+                name_review.append(report)
+    (args.out/'name-domain-review.json').write_text(json.dumps(name_review,ensure_ascii=False,indent=2))
+    print('NAME DOMAIN PASS:',json.dumps({'attempted':len(unresolved_domains),'review_matches':len(name_review)}),flush=True)
+
+    discovered_sites, commons_review = {}, []
+    if args.wikidata_fallback:
+        unresolved = [row for row in missing if row['id'] not in records]
+        discovered_sites, commons_review = wikidata_fallback(unresolved,args.out)
+        for row in unresolved:
+            if row['id'] in discovered_sites and not row.get('website'):
+                row['website'] = discovered_sites[row['id']]['website']
+        collect_sites(unresolved)
+    eligible = [r for r in missing if (r.get('website') or '').startswith('https://')]
+    selected = attempted
     priority = [{'name':r['name'],'id':r['id'],'website':r.get('website',''),'status':'already-packaged' if r.get('logo') else 'candidate-found' if r['id'] in records else 'not-found'} for r in rows if fold(r['name']) in PRIORITY]
     print('PRIORITY ICON AUDIT:', json.dumps(priority, ensure_ascii=False))
-    summary = {'total':len(rows), 'existing_logos':len(rows)-len(all_missing), 'missing':len(all_missing), 'missing_with_site':len(eligible), 'attempted':len(selected), 'candidate_count':len(records), 'not_found':len(failed), 'missing_without_site':len(missing)-len(eligible), 'goal_99_percent':(99*len(rows)+99)//100, 'fr_total':sum(bool(r.get('fr')) for r in rows), 'fr_existing':sum(bool(r.get('fr') and r.get('logo')) for r in rows), 'fr_candidates':sum(bool(r.get('fr') and r['id'] in records) for r in rows), 'potential_coverage_percent':round(100*(len(rows)-len(all_missing)+len(records))/max(1,len(rows)),2)}
+    summary = {'total':len(rows), 'existing_logos':len(rows)-len(all_missing), 'missing':len(all_missing), 'missing_with_site':len(eligible), 'attempted':len(selected), 'candidate_count':len(records), 'not_found':len(failed), 'missing_without_site':len(missing)-len(eligible), 'goal_99_percent':(99*len(rows)+99)//100, 'fr_total':sum(visible_in_france(r) for r in rows), 'fr_existing':sum(bool(visible_in_france(r) and r.get('logo')) for r in rows), 'fr_candidates':sum(bool(visible_in_france(r) and r['id'] in records) for r in rows), 'name_domain_review_matches':len(name_review),'potential_coverage_percent':round(100*(len(rows)-len(all_missing)+len(records))/max(1,len(rows)),2)}
     for name, data in [('summary',summary), ('priority-audit',priority), ('candidates',records), ('not-found',failed), ('without-site',[r for r in all_missing if not (r.get('website') or '').startswith('https://')])]:
         (args.out / (name+'.json')).write_text(json.dumps(data, ensure_ascii=False, indent=2))
     # Search engine links are for manual source identification, not scraping or auto-import.
