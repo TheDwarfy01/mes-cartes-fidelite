@@ -595,7 +595,10 @@ def build(cache, out):
         scope = european_scope(row)
         reason = catalogue_exclusion_reason(row, row['id'] in public_operator_ids and row['id'] not in other_source_ids)
         if not reason and not scope:
-            reason = 'outside_europe_or_unverified_scope'
+            if row['logo'] and row['website'].strip():
+                scope = 'complete_other_markets'
+            else:
+                reason = 'outside_europe_or_unverified_scope'
         if not reason and not row['website'].strip():
             reason = 'missing_official_website'
         if reason:
@@ -607,14 +610,14 @@ def build(cache, out):
                 row['regions'].append([['fr'],[]])
                 row['fr'] = True
             data.append(row)
-    data.sort(key=lambda r:({'curated_fr':0,'explicit_fr':0,'explicit_europe':1,'worldwide_review':2}[r['market_scope']],fold(r['name']),r['id']))
+    data.sort(key=lambda r:({'curated_fr':0,'explicit_fr':0,'explicit_europe':1,'worldwide_review':2,'complete_other_markets':3}[r['market_scope']],fold(r['name']),r['id']))
     assert len(data) + len(excluded) == len(rows), 'Catalogue filter accounting mismatch'
     (cache/'catalogue-exclusions.json').write_text(json.dumps(excluded,ensure_ascii=False,indent=2))
     from collections import Counter
     report = {'before':len(rows),'after':len(data),'excluded':len(excluded),'with_logo':sum(bool(r['logo']) for r in data),
               'with_website':sum(bool(r['website']) for r in data),
               'missing_website':sum(not bool(r['website']) for r in data),
-              'reasons':dict(Counter(r['reason'] for r in excluded)), 'retained_scopes':dict(Counter(r['market_scope'] for r in data))}
+              'reasons':dict(Counter(r['reason'] for r in excluded)), 'reintegrated_complete_other_markets':sum(r['market_scope']=='complete_other_markets' for r in data), 'retained_scopes':dict(Counter(r['market_scope'] for r in data))}
     (cache/'catalogue-cleanup-summary.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
     print('CATALOGUE CLEANUP:',json.dumps(report,ensure_ascii=False),flush=True)
     assert len(data)>=300 and any(r['catalogue'] for r in data)
