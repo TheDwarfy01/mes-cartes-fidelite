@@ -7,6 +7,7 @@ on:
       - '.github/workflows/recherche-logos.yml'
       - 'scripts/discover-favicons.py'
       - 'scripts/discover-complementary.py'
+      - 'scripts/catalogue.py'
   schedule:
     - cron: '25 3 1 * *'
 
@@ -26,6 +27,15 @@ jobs:
           persist-credentials: false
       - run: python3 -m pip install Pillow==11.3.0 CairoSVG==2.8.2
       - run: python3 -m py_compile scripts/discover-favicons.py scripts/discover-complementary.py scripts/pack-commons.py scripts/catalogue.py
+      - name: Restore verified reviewed logos from published APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/catalogue-cache
+          baseline=/tmp/catalogue-cache/reviewed-baseline.apk
+          gh release download android-47530825075 --repo "$GITHUB_REPOSITORY" --pattern Mes-Cartes-Fidelite.apk --output "$baseline" --clobber
+          echo "8ed4ade6100220430bc609f79016b2f653fd80cd84fc1e03451cdb121ec6fad4  $baseline" | sha256sum --check
       - run: python3 scripts/catalogue.py /tmp/catalogue-cache /tmp/catalogue
       - name: Research missing icons (official sites and exact Wikidata identities)
         run: python3 scripts/discover-favicons.py /tmp/catalogue/catalogue.json /tmp/icon-candidates --wikidata-fallback
