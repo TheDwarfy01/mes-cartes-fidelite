@@ -229,42 +229,55 @@ def reviewed_logos(rows, cache, logos, out):
     for key, record in records.items():
         if key not in rows and key in REVIEWED_LOGOS:
             raise ValueError('Reviewed logo brand missing: '+key)
-        if key in baseline:
-            filename = 'reviewed-'+key+'.webp'
-            (logos/filename).write_bytes(baseline[key])
-        else:
-            path = cache / ('reviewed-' + key + ('.svg' if record['source'].endswith('.svg') else '.png'))
-            if not path.exists():
-                req = Request(record['source'], headers={'User-Agent':'MesCartesFidelite/1.0 (github.com/TheDwarfy01/mes-cartes-fidelite)'})
-                with urlopen(req, timeout=30) as response:
-                    expected_host = urlsplit(record['source']).hostname
-                    if expected_host not in ('upload.wikimedia.org','images.eu.ctfassets.net','images.prismic.io') or urlsplit(response.geturl()).hostname != expected_host:
-                        raise ValueError('Unexpected logo host')
-                    data = response.read(2*1024*1024+1)
-                if not data or len(data)>2*1024*1024:
-                    raise ValueError('Invalid reviewed logo size')
-                path.write_bytes(data)
-            data = path.read_bytes()
-            if path.suffix == '.svg':
-                from cairosvg.surface import PNGSurface
-                from defusedxml.ElementTree import fromstring
-                root = fromstring(data)
-                if root.tag not in ('svg','{http://www.w3.org/2000/svg}svg') or len(list(root.iter()))>1500:
-                    raise ValueError('Invalid reviewed SVG')
-                def deny(*args, **kwargs):
-                    raise ValueError('External SVG resources disabled')
-                data = PNGSurface.convert(bytestring=data, output_width=240, unsafe=False, url_fetcher=deny)
-            with Image.open(io.BytesIO(data)) as original:
-                if original.width*original.height>4_000_000:
-                    raise ValueError('Reviewed logo too large')
-                img = original.convert('RGBA')
-                if img.getbbox() is None:
-                    raise ValueError('Empty logo')
-                img.thumbnail((120,120),Image.Resampling.LANCZOS)
-                square = Image.new('RGBA',(128,128),'white')
-                square.alpha_composite(img,((128-img.width)//2,(128-img.height)//2))
+        # Newly discovered logos must never block catalogue generation if a
+        # source is temporarily unavailable. Existing mandatory assets stay strict.
+        optional = key in ('Q3114054', 'Q189601')
+        if optional and (key not in rows or merchant_name_key(rows[key]['name']) != merchant_name_key(record['name'])):
+            continue
+        try:
+            if key in baseline:
                 filename = 'reviewed-'+key+'.webp'
-                square.convert('RGB').save(logos/filename,'WEBP',quality=93)
+                (logos/filename).write_bytes(baseline[key])
+            else:
+                path = cache / ('reviewed-' + key + ('.svg' if record['source'].endswith('.svg') else '.png'))
+                if not path.exists():
+                    req = Request(record['source'], headers={'User-Agent':'MesCartesFidelite/1.0 (github.com/TheDwarfy01/mes-cartes-fidelite)'})
+                    with urlopen(req, timeout=30) as response:
+                        expected_host = urlsplit(record['source']).hostname
+                        if expected_host not in ('upload.wikimedia.org','images.eu.ctfassets.net','images.prismic.io') or urlsplit(response.geturl()).hostname != expected_host:
+                            raise ValueError('Unexpected logo host')
+                        data = response.read(2*1024*1024+1)
+                    if not data or len(data)>2*1024*1024:
+                        raise ValueError('Invalid reviewed logo size')
+                    path.write_bytes(data)
+                data = path.read_bytes()
+                if path.suffix == '.svg':
+                    from cairosvg.surface import PNGSurface
+                    from defusedxml.ElementTree import fromstring
+                    root = fromstring(data)
+                    if root.tag not in ('svg','{http://www.w3.org/2000/svg}svg') or len(list(root.iter()))>1500:
+                        raise ValueError('Invalid reviewed SVG')
+                    def deny(*args, **kwargs):
+                        raise ValueError('External SVG resources disabled')
+                    data = PNGSurface.convert(bytestring=data, output_width=240, unsafe=False, url_fetcher=deny)
+                with Image.open(io.BytesIO(data)) as original:
+                    if original.width*original.height>4_000_000:
+                        raise ValueError('Reviewed logo too large')
+                    img = original.convert('RGBA')
+                    if img.getbbox() is None:
+                        raise ValueError('Empty logo')
+                    img.thumbnail((120,120),Image.Resampling.LANCZOS)
+                    square = Image.new('RGBA',(128,128),'white')
+                    square.alpha_composite(img,((128-img.width)//2,(128-img.height)//2))
+                    filename = 'reviewed-'+key+'.webp'
+                    square.convert('RGB').save(logos/filename,'WEBP',quality=93)
+        except (OSError, ValueError) as exc:
+            if not optional:
+                raise
+            print('OPTIONAL LOGO DEFERRED:', key, record['name'], type(exc).__name__, str(exc)[:200], flush=True)
+            if not rows[key]['website']:
+                rows[key]['website'] = record['website']
+            continue
         if key in rows:
             if key not in ('Q54078','Q37158') or not rows[key]['logo']:
                 rows[key]['logo'] = filename
