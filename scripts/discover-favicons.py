@@ -155,33 +155,48 @@ ALTERNATE = {
 def domain(site):
     return (urlsplit(site).hostname or '').lower().removeprefix('www.')
 
+# A provider's negative-control icon is independent of the requested domain.
+# Cache successful controls, but never cache a temporary outage or rate limit.
+from functools import lru_cache
+from urllib.error import HTTPError
+
+@lru_cache(maxsize=4)
+def index_control(control):
+    try:
+        _, data = fetch(control)
+    except HTTPError as exc:
+        if exc.code in (404, 410):
+            # The provider reports a missing domain as an HTTP error, not an image.
+            return None
+        raise
+    blob, _ = image_bytes(data)
+    return blob
+
 def indexed_icon(site):
     # Fallback candidates from a favicon index, NOT proof of ownership or licence.
     host = urlsplit(site).hostname
     if not host:
         return None
-    for service in ('https://www.google.com/s2/favicons?' + urlencode({'domain':host,'sz':128}),
-                    'https://icons.duckduckgo.com/ip3/' + host + '.ico'):
+    for service, control in (
+        ('https://www.google.com/s2/favicons?' + urlencode({'domain':host,'sz':128}),
+         'https://www.google.com/s2/favicons?' + urlencode({'domain':'wallet-icon-control.invalid','sz':128})),
+        ('https://icons.duckduckgo.com/ip3/' + host + '.ico',
+         'https://icons.duckduckgo.com/ip3/wallet-icon-control.invalid.ico'),
+    ):
         try:
             final, data = fetch(service)
             blob, size = image_bytes(data)
             if min(size) < 32:
                 trace('index-rejected',service,'smaller than 32 pixels: '+str(size))
                 continue
-            # Reject the index's default icon using a deliberately nonexistent domain.
-            if 'google.com/s2/' in service:
-                control = 'https://www.google.com/s2/favicons?' + urlencode({'domain':'wallet-icon-control.invalid','sz':128})
-            else:
-                control = 'https://icons.duckduckgo.com/ip3/wallet-icon-control.invalid.ico'
             try:
-                _, default_data = fetch(control)
-                default_blob, _ = image_bytes(default_data)
-                if blob == default_blob:
+                default_blob = index_control(control)
+                if default_blob is not None and blob == default_blob:
                     trace('index-rejected',service,'matches generic control icon')
                     continue
             except Exception as exc:
                 trace('index-control-error',control,type(exc).__name__+': '+str(exc))
-                # A missing control is not evidence that the candidate is genuine.
+                # Unknown control status: fail closed; try the next provider.
                 continue
             trace('index-candidate',service,size)
             return final, blob, 'indexed-favicon-unreviewed', size
@@ -189,6 +204,7 @@ def indexed_icon(site):
             trace('index-error',service,type(exc).__name__+': '+str(exc))
             continue
     return None
+
 
 def discover_direct(site):
     root = site
@@ -248,7 +264,21 @@ def discover(site):
     direct = discover_direct(site)
     if direct:
         return direct
-    for alternate in ALTERNATE.get(domain(site), []):
+    # Like a website icon service, try the origin and conventional www/bare
+    # host variants rather than depending on the exact landing page URL.
+    parsed = urlsplit(site)
+    origin = parsed._replace(path='/', query='', fragment='').geturl()
+    host = parsed.hostname or ''
+    alternates = list(ALTERNATE.get(domain(site), []))
+    if origin.rstrip('/') != site.rstrip('/'):
+        alternates.append(origin)
+    if host.startswith('www.'):
+        alternates.append('https://' + host[4:] + '/')
+    elif host.count('.') == 1:
+        alternates.append('https://www.' + host + '/')
+    for alternate in dict.fromkeys(alternates):
+        if alternate.rstrip('/') == site.rstrip('/'):
+            continue
         result = discover_direct(alternate)
         if result:
             return result
