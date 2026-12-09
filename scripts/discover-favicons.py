@@ -440,7 +440,7 @@ def name_domain_candidates(row):
     words = re.findall(r'[a-z0-9]+', ''.join(c for c in unicodedata.normalize('NFKD', row['name'].casefold()) if not unicodedata.combining(c)))
     labels = list(dict.fromkeys([key, '-'.join(words)]))
     countries = sorted({c for inc, exc in row.get('regions', []) for c in inc if re.fullmatch(r'[a-z]{2}', c) and c not in exc})
-    suffixes = (['fr'] if visible_in_france(row) else []) + countries + ['com']
+    suffixes = (['fr'] if row.get('market_scope') in ('explicit_fr','curated_fr') or (not row.get('market_scope') and visible_in_france(row)) else []) + [('co.uk' if c=='gb' else c) for c in countries] + ['com']
     hits = []
     for suffix in list(dict.fromkeys(suffixes))[:3]:
         for label in labels[:2]:
@@ -476,7 +476,7 @@ def main():
     if args.priority_only:
         missing = [r for r in missing if fold(r['name']) in PRIORITY]
     # First use the official URL already in the catalogue. Wikimedia is a fallback.
-    missing.sort(key=lambda r: (fold(r['name']) not in PRIORITY, not visible_in_france(r), r['name']))
+    missing.sort(key=lambda r: (fold(r['name']) not in PRIORITY, {'curated_fr':0,'explicit_fr':0,'explicit_europe':1,'worldwide_review':2}.get(r.get('market_scope'), 0 if visible_in_france(r) else 1), r['name']))
     args.out.mkdir(parents=True, exist_ok=True)
     icons = args.out / 'icons'
     icons.mkdir(exist_ok=True)

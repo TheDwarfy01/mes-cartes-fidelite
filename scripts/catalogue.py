@@ -307,7 +307,7 @@ def country_scope(entry):
     """Preserve NSI's explicit country/subdivision and worldwide scopes; never infer from a URL."""
     location = entry.get('locationSet') or {}
     def codes(values):
-        return sorted({('fr' if v.lower() == 'fx' else v.lower()) for v in values if isinstance(v,str) and
+        return sorted({({'fx':'fr','uk':'gb'}.get(v.lower(),v.lower())) for v in values if isinstance(v,str) and
                        re.fullmatch(r'001|[a-zA-Z]{2}(?:-[a-zA-Z0-9]+)*',v)})
     return [codes(location.get('include',[])), codes(location.get('exclude',[]))]
 
@@ -341,6 +341,24 @@ def france_scope(row):
     if any('001' in inc and 'fr' not in exc for inc, exc in row.get('regions', [])):
         return 'worldwide_review'
     return ''
+
+# Europe, including the UK and non-EU European markets. Country of origin
+# is irrelevant; retain chains serving these markets.
+EUROPE_MARKETS = set('al ad at be ba bg hr cy cz dk ee fi fr de gr hu is ie it xk lv li lt lu mt md mc me nl mk no pl pt ro sm rs sk si es se ch ua gb va by ru tr'.split())
+
+def european_scope(row):
+    french = france_scope(row)
+    if french in ('curated_fr', 'explicit_fr'):
+        return french
+    regions = row.get('regions', [])
+    for inc, exc in regions:
+        excluded = set(exc)
+        if any(c.split('-')[0] in EUROPE_MARKETS and c.split('-')[0] not in excluded and c not in excluded for c in inc):
+            return 'explicit_europe'
+    if any('001' in inc and EUROPE_MARKETS.difference(exc) for inc, exc in regions):
+        return 'worldwide_review'
+    return ''
+
 
 def catalogue_exclusion_reason(row, public_operator_only=False):
     name = row['name']
@@ -574,24 +592,25 @@ def build(cache, out):
     assert set(identities.values()) <= set(rows), 'Source banner lost during enrichment'
     excluded, data = [], []
     for row in rows.values():
-        scope = france_scope(row)
+        scope = european_scope(row)
         reason = catalogue_exclusion_reason(row, row['id'] in public_operator_ids and row['id'] not in other_source_ids)
         if not reason and not scope:
-            reason = 'outside_france_or_unverified_scope'
+            reason = 'outside_europe_or_unverified_scope'
         if reason:
             excluded.append({'id':row['id'],'name':row['name'],'category':row['category'],'regions':row['regions'],'reason':reason,'had_logo':bool(row['logo'])})
         else:
-            row['fr_scope'] = scope
+            row['market_scope'] = scope
+            row['fr_scope'] = france_scope(row)
             if scope == 'curated_fr' and not any('fr' in inc and 'fr' not in exc for inc, exc in row['regions']):
                 row['regions'].append([['fr'],[]])
                 row['fr'] = True
             data.append(row)
-    data.sort(key=lambda r:(r['fr_scope']=='worldwide_review',fold(r['name']),r['id']))
+    data.sort(key=lambda r:({'curated_fr':0,'explicit_fr':0,'explicit_europe':1,'worldwide_review':2}[r['market_scope']],fold(r['name']),r['id']))
     assert len(data) + len(excluded) == len(rows), 'Catalogue filter accounting mismatch'
     (cache/'catalogue-exclusions.json').write_text(json.dumps(excluded,ensure_ascii=False,indent=2))
     from collections import Counter
     report = {'before':len(rows),'after':len(data),'excluded':len(excluded),'with_logo':sum(bool(r['logo']) for r in data),
-              'reasons':dict(Counter(r['reason'] for r in excluded)), 'retained_scopes':dict(Counter(r['fr_scope'] for r in data))}
+              'reasons':dict(Counter(r['reason'] for r in excluded)), 'retained_scopes':dict(Counter(r['market_scope'] for r in data))}
     (cache/'catalogue-cleanup-summary.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
     print('CATALOGUE CLEANUP:',json.dumps(report,ensure_ascii=False),flush=True)
     assert len(data)>=300 and any(r['catalogue'] for r in data)

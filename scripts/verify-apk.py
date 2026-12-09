@@ -3,14 +3,19 @@ from zipfile import ZipFile
 import json
 import sys
 import unicodedata
-from catalogue import catalogue_exclusion_reason, france_scope
+from catalogue import catalogue_exclusion_reason, france_scope, european_scope
 
 with ZipFile(sys.argv[1]) as apk:
     files = set(apk.namelist())
     rows = json.loads(apk.read('assets/catalogue.json'))
     assert len({r['id'] for r in rows}) == len(rows) >= 300
     assert not any(catalogue_exclusion_reason(r) for r in rows), 'Excluded entry leaked into APK'
-    assert all(france_scope(r) for r in rows), 'Foreign-only entry leaked into French APK'
+    assert all(european_scope(r) for r in rows), 'Outside-Europe entry leaked into APK'
+    assert not european_scope({'regions':[[['us'],[]]]})
+    assert not european_scope({'regions':[[['ca','mx'],[]]]})
+    for code in ('gb','be','de','es','it','ch','no','pt'):
+        assert european_scope({'regions':[[[code],[]]]}) == 'explicit_europe'
+    assert european_scope({'regions':[[['001'],['fr']]]}) == 'worldwide_review'
     assert not france_scope({'regions':[[['us'],[]]]})
     assert not france_scope({'regions':[[['001'],['fr']]]})
     assert france_scope({'regions':[[['001'],[]]]}) == 'worldwide_review'
