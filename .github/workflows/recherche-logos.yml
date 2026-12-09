@@ -1,6 +1,12 @@
 name: Recherche des logos manquants
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/recherche-logos.yml'
+      - 'scripts/discover-favicons.py'
+      - 'scripts/discover-complementary.py'
   schedule:
     - cron: '25 3 1 * *'
 
