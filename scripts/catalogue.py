@@ -601,6 +601,8 @@ def build(cache, out):
                 reason = 'outside_europe_or_unverified_scope'
         if not reason and not row['website'].strip():
             reason = 'missing_official_website'
+        if not reason and not row['logo']:
+            reason = 'missing_logo'
         if reason:
             excluded.append({'id':row['id'],'name':row['name'],'category':row['category'],'regions':row['regions'],'reason':reason,'had_logo':bool(row['logo'])})
         else:
@@ -617,9 +619,11 @@ def build(cache, out):
     report = {'before':len(rows),'after':len(data),'excluded':len(excluded),'with_logo':sum(bool(r['logo']) for r in data),
               'with_website':sum(bool(r['website']) for r in data),
               'missing_website':sum(not bool(r['website']) for r in data),
+              'missing_logo':sum(not bool(r['logo']) for r in data),
               'reasons':dict(Counter(r['reason'] for r in excluded)), 'reintegrated_complete_other_markets':sum(r['market_scope']=='complete_other_markets' for r in data), 'retained_scopes':dict(Counter(r['market_scope'] for r in data))}
     (cache/'catalogue-cleanup-summary.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
     print('CATALOGUE CLEANUP:',json.dumps(report,ensure_ascii=False),flush=True)
+    assert all(r['logo'] and r['website'].strip() for r in data), 'Incomplete merchant retained'
     assert len(data)>=300 and any(r['catalogue'] for r in data)
     (out/'catalogue.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')))
     print(len(data),'enseignes,',sum(bool(r['logo']) for r in data),'avec logo,',sum(bool(r['website']) for r in data),'avec site,',sum(bool(r['catalogue']) for r in data),'avec catalogue,',sum(bool(r['promotion']) for r in data),'avec promotions')
