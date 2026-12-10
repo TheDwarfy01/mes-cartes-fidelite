@@ -8,6 +8,7 @@ on:
       - 'scripts/discover-favicons.py'
       - 'scripts/discover-complementary.py'
       - 'scripts/catalogue.py'
+      - 'scripts/audit-french-catalogue.py'
   schedule:
     - cron: '25 3 1 * *'
 
@@ -38,12 +39,14 @@ jobs:
           echo "8ed4ade6100220430bc609f79016b2f653fd80cd84fc1e03451cdb121ec6fad4  $baseline" | sha256sum --check
       - run: python3 scripts/catalogue.py /tmp/catalogue-cache /tmp/catalogue
       - name: Research missing icons (official sites and exact Wikidata identities)
-        run: python3 scripts/discover-favicons.py /tmp/catalogue/catalogue.json /tmp/icon-candidates --wikidata-fallback
+        run: python3 scripts/discover-favicons.py /tmp/catalogue-cache/catalogue-research-input.json /tmp/icon-candidates --wikidata-fallback
       - name: Complementary research and visual similarity audit
         env:
           BRAVE_SEARCH_ENABLED: ${{ vars.BRAVE_SEARCH_ENABLED }}
           BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
-        run: python3 scripts/discover-complementary.py /tmp/catalogue/catalogue.json /tmp/icon-candidates
+        run: python3 scripts/discover-complementary.py /tmp/catalogue-cache/catalogue-research-input.json /tmp/icon-candidates
+      - name: Audit official sites and missing French banners
+        run: python3 scripts/audit-french-catalogue.py /tmp/catalogue-cache/catalogue-research-input.json /tmp/catalogue/catalogue.json /tmp/icon-candidates
       - name: Include catalogue cleanup audit
         run: |
           cp /tmp/catalogue-cache/catalogue-exclusions.json /tmp/icon-candidates/

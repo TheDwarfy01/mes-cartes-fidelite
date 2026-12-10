@@ -602,6 +602,13 @@ def build(cache, out):
                     if parsed.scheme == 'https' and parsed.hostname and not parsed.username and not parsed.password:
                         rows[key][field] = value
     assert set(identities.values()) <= set(rows), 'Source banner lost during enrichment'
+    # Research input is separate from the strict production catalogue.
+    research_rows = []
+    for row in rows.values():
+        scope = european_scope(row)
+        if scope and not catalogue_exclusion_reason(row, row['id'] in public_operator_ids and row['id'] not in other_source_ids):
+            research_rows.append({**row, 'market_scope':scope, 'fr_scope':france_scope(row)})
+    (cache/'catalogue-research-input.json').write_text(json.dumps(research_rows,ensure_ascii=False),encoding='utf-8')
     excluded, data = [], []
     for row in rows.values():
         scope = european_scope(row)
