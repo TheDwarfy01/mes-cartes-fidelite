@@ -1249,7 +1249,7 @@ function shoppingAiSend(text,approvedWebQuery=""){
   const habits=cfg.history&&/\b(habitudes?|historique|anciennes? listes?|dernieres? listes?|habituel\w*)\b/.test(scope);
   const favoriteContext=/\b(favoris?|preferes?)\b/.test(scope)||habits;
   const freshObjective=!!intent&&!approvedWebQuery;
-  const payload={request:text,intent:intent||"conversation",voiceMode:s.voiceMode,responseLimitSeconds:cfg.responseLimitSeconds===5?5:10,approvedWebQuery:String(approvedWebQuery).trim().slice(0,120),people:cfg.people,days:cfg.days,preferences:cfg.preferences,
+  const payload={request:text,intent:intent||"conversation",voiceMode:s.voiceMode,approvedWebQuery:String(approvedWebQuery).trim().slice(0,120),people:cfg.people,days:cfg.days,preferences:cfg.preferences,
     stock:(food||intent==="shopping")?cfg.stock:"",
     list:shopping?items(shoppingList(p).filter(x=>!x.done).slice(0,35)):[],
     favorites:favoriteContext?shoppingFavorites(p).slice(0,15):[],
@@ -1285,13 +1285,12 @@ function shoppingAiPage(follow=false){
   const people=input(String(cfg.people),"number");people.min="1";people.max="30";
   const days=input(String(cfg.days),"number");days.min="1";days.max="14";
   const pref=el("textarea");pref.rows=2;pref.maxLength=1500;pref.value=cfg.preferences;pref.placeholder="Allergies, aliments à éviter, budget, temps de cuisine…";
-  const limit=select([["5","5 secondes · très rapide"],["10","10 secondes · rapide"]],cfg.responseLimitSeconds===5?"5":"10");limit.id="lia-response-limit";
-  limit.onchange=()=>{cfg.responseLimitSeconds=Number(limit.value);save();};
+
   const history=el("input");history.type="checkbox";history.checked=cfg.history;
   const store=()=>{cfg.stock=stock.value.slice(0,5000);cfg.people=Math.max(1,Math.min(30,Math.round(Number(people.value)||1)));cfg.days=Math.max(1,Math.min(14,Math.round(Number(days.value)||7)));cfg.preferences=pref.value.slice(0,1500);cfg.history=history.checked;save();};
   for(const e of [stock,people,days,pref,history])e.onchange=store;
   settingsBox.append(field("Contenu du frigo et des placards",stock),button("🎙 Dicter le contenu de mon frigo",()=>{store();shoppingAiListen(s,"stock");}),field("Nombre de personnes",people),field("Nombre de jours",days),field("Préférences",pref),field("Utiliser les anciennes listes si la demande concerne mes habitudes",history));
-  settingsBox.open=true;intro.append(settingsBox,field("Délai maximal de génération (test)",limit),el("p","La génération locale s’arrête à la limite choisie. Une réponse longue peut être incomplète.","money-hint"));
+  settingsBox.open=true;intro.append(settingsBox,el("p","Objectif : commencer à répondre rapidement. Les réponses longues continuent jusqu’à leur fin ou jusqu’à ton arrêt manuel.","money-hint"));
   const modelPanel=el("section",undefined,"shopping-ai-panel");modelPanel.id="shopping-model-panel";
   modelPanel.append(el("h2","Choisir une IA locale"),el("p","Gemma 4 E2B (2,59 Go), E4B (3,66 Go) ou Qwen3.5-4B INT4 (2,75 Go, expérimental). Sans compte ni clé API après téléchargement. Le modèle actuel est conservé jusqu’à validation du nouveau.","money-hint"));
   const modelButton=button("Gérer dans Profil",()=>{shoppingAiPauseAudio(s);prefs();document.getElementById("profile-ai-card")?.scrollIntoView({block:"start"});});modelButton.id="shopping-model-button";
