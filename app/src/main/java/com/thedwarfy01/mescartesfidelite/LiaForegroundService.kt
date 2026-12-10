@@ -183,7 +183,8 @@ internal class LiaForegroundService : Service() {
         if(wake?.isHeld==true)wake?.release();wake=null
         stopForeground(STOP_FOREGROUND_REMOVE)
         idle?.let(handler::removeCallbacks)
-        idle=Runnable{if(!busy.get()&&!speaking){releaseModel();stopSelf()}}.also{handler.postDelayed(it,30_000L)}
+        // Keep the isolated model warm between questions; Android may reclaim it under memory pressure.
+        idle=Runnable{if(!busy.get()&&!speaking){releaseModel();stopSelf()}}.also{handler.postDelayed(it,180_000L)}
     }
     override fun onBind(i:Intent?):IBinder?=null
     override fun onDestroy(){
