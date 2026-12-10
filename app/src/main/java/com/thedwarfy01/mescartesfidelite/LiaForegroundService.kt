@@ -87,8 +87,9 @@ internal class LiaForegroundService : Service() {
                 job=JSONObject().put("id",id).put("profile",i.getStringExtra("profile").orEmpty()).put("request",request.optString("request"))
                     .put("intent",request.optString("intent")).put("voice",request.optBoolean("voiceMode")).put("started",System.currentTimeMillis()).put("state","pending")
                 persist()
-                val seconds=if(request.optInt("responseLimitSeconds",10)==5)5 else 10
-                timeout=Runnable { complete("shopping-ai-error","Délai de ${seconds} s atteint. Réponse locale interrompue.") }.also { handler.postDelayed(it,seconds*1000L) }
+                // The selected response target is not a cancellation deadline.
+                // Allow model initialization and long answers; explicit STOP remains available.
+                timeout=Runnable { complete("shopping-ai-error","Le moteur local ne répond plus. Réessaie.") }.also { handler.postDelayed(it,360_000L) }
                 if(endpoint!=null)send(id,payload) else {
                     val link=object:ServiceConnection{
                         override fun onServiceConnected(n:ComponentName,b:IBinder){if(connection===this&&busy.get()){endpoint=Messenger(b);send(id,payload)}}
