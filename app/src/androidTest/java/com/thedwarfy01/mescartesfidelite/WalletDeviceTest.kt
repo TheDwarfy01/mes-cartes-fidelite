@@ -359,14 +359,20 @@ class WalletDeviceTest {
                 assertEquals(light,assistant.parseRevision(light.json()))
                 assertEquals("E4B",assistant.initialRevision().variant)
             }
+            val previous=js(scenario,"profile().id")
+            val isolated=js(scenario,"(()=>{const p=fresh('Test Lia isolé');state.profiles.push(p);state.active=p.id;save();return p.id;})()")
+            try {
             // The redesigned assistant starts with the fridge and a keyboard toggle, not the old permanent composer.
-            assertEquals("true",js(scenario,"(()=>{const before=shoppingAiSessions.size;prefs();const installed=Wallet.shoppingAiConfigured(),a=document.querySelector('#profile-ai-actions'),add=document.querySelector('#profile-ai-add'),ids=['update','change','delete'];return screen==='settings'&&!!document.querySelector('#profile-ai-model')&&!!a&&!!add&&add.hidden===installed&&ids.every(id=>{const b=document.querySelector('#profile-ai-'+id);return !!b&&b.hidden===!installed&&!!b.getAttribute('aria-label')&&!b.disabled;})&&shoppingAiSessions.size===before;})()"))
-            assertEquals("true",js(scenario,"(()=>{shoppingAiPage();const orb=document.querySelector('.lia-orb'),key=document.querySelector('.lia-keyboard');return !!orb&&!orb.disabled&&!!key&&!key.disabled&&!document.querySelector('#lia-composer')&&!document.querySelector('.shopping-ai-household')&&shoppingAiQuickReply('bonjour').length>0;})()"))
-            assertEquals("true",js(scenario,"(()=>{document.querySelector('.lia-keyboard').click();const input=document.querySelector('#lia-message-input'),send=document.querySelector('.lia-send');return shoppingAiSession().textMode&&!!input&&!!send&&!send.disabled;})()"))
-            assertEquals("true",js(scenario,"(()=>{document.querySelector('#lia-message-input').value='bonjour';document.querySelector('.lia-send').click();const s=shoppingAiSession();return s.messages.length===2&&!s.pending&&s.messages[1].role==='assistant'&&!!document.querySelector('.shopping-ai-message');})()"))
-            assertEquals("true",js(scenario,"(()=>{document.querySelector('.lia-keyboard').click();return !shoppingAiSession().textMode&&!document.querySelector('#lia-composer')&&!document.querySelector('.lia-orb').disabled;})()"))
-            assertEquals("true",js(scenario,"(()=>{document.querySelector('#settings').click();const panel=document.querySelector('.shopping-ai-household');return shoppingAiSession().settingsOpen&&!!panel&&panel.open&&!!document.querySelector('#shopping-model-button');})()"))
-            assertEquals("true",js(scenario,"(()=>{window.goBack();return screen==='shopping-ai'&&!shoppingAiSession().settingsOpen&&!document.querySelector('.shopping-ai-household');})()"))
+            assertEquals("Lia étape 1","true",js(scenario,"(()=>{const before=shoppingAiSessions.size;prefs();const installed=Wallet.shoppingAiConfigured(),a=document.querySelector('#profile-ai-actions'),add=document.querySelector('#profile-ai-add'),ids=['update','change','delete'];return screen==='settings'&&!!document.querySelector('#profile-ai-model')&&!!a&&!!add&&add.hidden===installed&&ids.every(id=>{const b=document.querySelector('#profile-ai-'+id);return !!b&&b.hidden===!installed&&!!b.getAttribute('aria-label')&&!b.disabled;})&&shoppingAiSessions.size===before;})()"))
+            assertEquals("Lia étape 2","true",js(scenario,"(()=>{shoppingAiPage();const orb=document.querySelector('.lia-orb'),key=document.querySelector('.lia-keyboard');return !!orb&&!orb.disabled&&!!key&&!key.disabled&&!document.querySelector('#lia-composer')&&!document.querySelector('.shopping-ai-household')&&shoppingAiQuickReply('bonjour').length>0;})()"))
+            assertEquals("Lia étape 3","true",js(scenario,"(()=>{document.querySelector('.lia-keyboard').click();const input=document.querySelector('#lia-message-input'),send=document.querySelector('.lia-send');return shoppingAiSession().textMode&&!!input&&!!send&&!send.disabled;})()"))
+            assertEquals("Lia étape 4","true",js(scenario,"(()=>{document.querySelector('#lia-message-input').value='bonjour';document.querySelector('.lia-send').click();const s=shoppingAiSession();return s.messages.length===2&&!s.pending&&s.messages[1].role==='assistant'&&!!document.querySelector('.shopping-ai-message');})()"))
+            assertEquals("Lia étape 5","true",js(scenario,"(()=>{document.querySelector('.lia-keyboard').click();return !shoppingAiSession().textMode&&!document.querySelector('#lia-composer')&&!document.querySelector('.lia-orb').disabled;})()"))
+            assertEquals("Lia étape 6","true",js(scenario,"(()=>{document.querySelector('#settings').click();const panel=document.querySelector('.shopping-ai-household');return shoppingAiSession().settingsOpen&&!!panel&&panel.open&&!!document.querySelector('#shopping-model-button');})()"))
+            assertEquals("Lia étape 7","true",js(scenario,"(()=>{window.goBack();return screen==='shopping-ai'&&!shoppingAiSession().settingsOpen&&!document.querySelector('.shopping-ai-household');})()"))
+            } finally {
+                js(scenario,"(()=>{const id="+isolated+";shoppingAiSessions.delete(id);state.profiles=state.profiles.filter(p=>p.id!==id);state.active="+previous+";save();openWallet('dashboard');})()")
+            }
         }
     }
     @Test fun liaRequestSurvivesNavigationAndDeliversResultToOriginalSession() {
@@ -480,7 +486,7 @@ class WalletDeviceTest {
     @Test fun offlineCardPersistsAndCodesDecode() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
-            assertTrue(js(scenario,"brands.length").toInt() >= 10000)
+            assertEquals("Le catalogue nettoyé doit contenir uniquement des fiches complètes","true",js(scenario,"brands.length>=300&&brands.every(b=>!!b.logo&&!!b.website)"))
             js(scenario,"document.querySelector('.fab').click()")
             assertEquals("Le catalogue complet doit rester accessible avec un nombre borné de lignes rendues","true",js(scenario,"screen==='picker'&&document.querySelector('.brand-picker-count').textContent.includes(brands.length.toLocaleString('fr-FR'))&&document.querySelectorAll('.brand-picker-slot [data-brand-id]').length>0&&document.querySelectorAll('.brand-picker-slot').length<100"))
             js(scenario,"document.querySelector('.brand-picker-custom').click();const fields=document.querySelectorAll('#main input');fields[0].value='Carte test';fields[1].value='0012345';document.querySelector('#main textarea').value='Famille';document.querySelector('.primary').click()")
