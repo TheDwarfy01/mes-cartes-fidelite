@@ -250,9 +250,18 @@ function renderBrandReview(){
   if(!state.profiles.includes(p)||!canEdit(p)){session.index++;renderBrandReview();return;}
   page("brand-review","Reconnaissance des enseignes");settings.hidden=true;
   const panel=el("section",undefined,"settings-card brand-review-card");
-  panel.append(el("small",session.onlyCard?"Choix manuel":("Enseigne "+(session.index+1)+" / "+session.groups.length),"money-hint"),
-    el("h1",group.name),el("p",p.name+" · "+group.cards.length+" carte(s) concernée(s)","money-hint"),
-    el("p","Choisis une enseigne pour associer son logo et ses liens. Tes noms, codes-barres et commentaires restent inchangés."));
+  const progress=el("small",session.onlyCard?"Choix manuel":("Carte à identifier : "+(session.index+1)+" sur "+session.groups.length),"money-hint");
+  const bar=el("progress");bar.max=session.groups.length;bar.value=session.index+1;bar.setAttribute("aria-label","Progression de l’identification");bar.style.width="100%";
+  const identity=el("section",undefined,"brand-review-identity");
+  Object.assign(identity.style,{border:"1px solid var(--line)",borderRadius:"16px",padding:"14px",display:"grid",gap:"10px",background:"var(--hero)"});
+  const visual=cardVisual(group.cards[0],p);
+  const identityRow=el("div");Object.assign(identityRow.style,{display:"flex",alignItems:"center",gap:"12px",minWidth:"0"});
+  const icon=visual.logo?logo(visual):walletIcon("cards");const iconBox=el("div");Object.assign(iconBox.style,{width:"48px",height:"48px",flex:"0 0 48px",display:"grid",placeItems:"center"});Object.assign(icon.style,{width:"40px",height:"40px",objectFit:"contain"});iconBox.append(icon);
+  const identityCopy=el("div");Object.assign(identityCopy.style,{minWidth:"0",overflowWrap:"anywhere"});
+  identityCopy.append(el("small","Nom actuel de la carte","money-hint"),el("h1",group.name),el("p","Profil : "+p.name,"money-hint"));
+  identityRow.append(iconBox,identityCopy);
+  identity.append(el("b","CARTE À IDENTIFIER"),identityRow,el("small",group.cards.length+" carte(s) concernée(s) · Enseigne à associer","money-hint"));
+  panel.append(progress,bar,identity,el("h2","À quelle enseigne appartient cette carte ?"),el("p","Choisis une enseigne pour associer son logo et ses liens. Tes noms, codes-barres et commentaires restent inchangés."));
   const search=input("","search");search.placeholder="Rechercher une autre enseigne";search.setAttribute("aria-label","Rechercher une autre enseigne");
   const results=el("div",undefined,"brand-review-results");results.setAttribute("aria-live","polite");
   const choice=(brand,custom=false)=>{
@@ -288,7 +297,7 @@ function renderBrandReview(){
   }
   search.oninput=()=>{clearTimeout(brandSearchTimer);brandSearchTimer=setTimeout(draw,160);};
   panel.append(search,results,button("Conserver comme carte personnalisée",()=>choice(null,true)),
-    button("Passer pour le moment",()=>{session.index++;renderBrandReview();}),button("Terminer plus tard",endBrandReview));
+    button("Passer cette carte",()=>{session.index++;renderBrandReview();}),button("Terminer plus tard",endBrandReview));
   main.append(panel);draw();
 }
 function repairLocalBrands(){
@@ -2374,7 +2383,11 @@ function prefs() {
   const countryRow=el("div",undefined,"settings-country-row");countryRow.append(countrySelector,countryRefresh);
   main.append(card("pin","Pays des enseignes","Choisis les enseignes de ton pays.",countryRow,countryStatus,el("p","Le filtre concerne uniquement l’ajout de cartes. Tes cartes existantes restent visibles.","settings-help")));
   paintCountryStatus();requestCountry();
-  if(!p.link)main.append(card("cards","Reconnaissance des enseignes","Retrouve les logos des cartes importées ou non reconnues.",button("Vérifier mes cartes",()=>{repairLocalBrands();if(!unresolvedBrandGroups([p]).length){notice("Toutes les cartes sont associées ou personnalisées.");return;}reviewBrands([p],prefs);})));
+  if(!p.link){
+    const verify=button("Vérifier mes cartes",()=>{repairLocalBrands();if(!unresolvedBrandGroups([p]).length){notice("Toutes les cartes sont associées ou personnalisées.");return;}reviewBrands([p],prefs);});
+    Object.assign(verify.style,{marginTop:"16px",width:"100%"});
+    main.append(card("cards","Reconnaissance des enseignes","Retrouve les logos des cartes importées ou non reconnues.",verify));
+  }
   const t=select([["system","Automatique (défaut)"],["light","Clair coloré"],["dark","Sombre coloré"],["black","Noir AMOLED"],["white","Blanc monochrome"]],state.theme);
   t.setAttribute("aria-label","Thème");t.onchange=()=>{const old=state.theme;state.theme=t.value;try{save();applyTheme();}catch{state.theme=old;t.value=old;applyTheme();notice("Thème non enregistré. Réessaie.");}};
   startupSelector.setAttribute("aria-label","Écran au démarrage");
