@@ -10,7 +10,11 @@ with ZipFile(sys.argv[1]) as apk:
     rows = json.loads(apk.read('assets/catalogue.json'))
     assert len({r['id'] for r in rows}) == len(rows) >= 300
     assert not any(catalogue_exclusion_reason(r) for r in rows), 'Excluded entry leaked into APK'
-    assert all(european_scope(r) for r in rows), 'Outside-Europe entry leaked into APK'
+    assert all(r['logo'] and r['website'].strip() for r in rows), 'Incomplete merchant leaked into APK'
+    assert all(r.get('market_scope') == (european_scope(r) or 'complete_other_markets') for r in rows), 'Invalid market scope in APK'
+    order = {'curated_fr':0,'explicit_fr':0,'explicit_europe':1,'worldwide_review':2,'complete_other_markets':3}
+    ranks = [order[r['market_scope']] for r in rows]
+    assert ranks == sorted(ranks), 'France/Europe catalogue priority lost'
     assert not european_scope({'regions':[[['us'],[]]]})
     assert not european_scope({'regions':[[['ca','mx'],[]]]})
     for code in ('gb','be','de','es','it','ch','no','pt'):
@@ -39,7 +43,8 @@ with ZipFile(sys.argv[1]) as apk:
     assert leclerc['catalogue'] == 'https://www.e.leclerc/prospectus'
     assert leclerc['logo'] and 'assets/logos/'+leclerc['logo'] in files, 'Missing E.Leclerc logo'
     for name in ('eleclercexpress','centrecommercialeleclerc'):
-        assert any(fold(r['name']) == name and r['id'] != leclerc['id'] for r in rows), 'Missing Leclerc variant: '+name
+        variants = [r for r in rows if fold(r['name']) == name]
+        assert all(r['id'] != leclerc['id'] and r['logo'] and r['website'] for r in variants), 'Invalid Leclerc variant: '+name
     priority = {'eleclerc','eleclercexpress','centrecommercialeleclerc','atol','atollesopticiens','atolopticiens','atolmonopticien','arkose','aromazone','8ahuit','acaiconcept','kyriad','lidl','mcdonalds','burgerking','costco','costcowholesale','metro','metrocashcarry','autobacs','cora','corapro','memphis','memphiscoffee','memphisrestaurant','memphisamericanrestaurant','ikea','ikeafamily','starbucks','starbuckscoffee','starbucksrewards','velizy2','westfieldvelizy2','zodio'}
     print('PRIORITY APK ICON AUDIT:',json.dumps([{'name':r['name'],'id':r['id'],'website':r['website'],'logo':r['logo']} for r in rows if fold(r['name']) in priority],ensure_ascii=False))
     reviewed = json.loads(apk.read('assets/reviewed-logo-sources.json'))

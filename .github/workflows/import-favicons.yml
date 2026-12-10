@@ -5,6 +5,10 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/import-favicons.yml'
   schedule:
     - cron: '25 4 * * *'
 permissions:
@@ -38,7 +42,7 @@ jobs:
           run=$(jq -r '.id' <<< "$candidate")
           source=$(jq -r '.head_sha' <<< "$candidate")
           [[ "$run" =~ ^[0-9]+$ && "$source" =~ ^[0-9a-f]{40}$ ]]
-          if [[ -n "$previous" && "$previous" != null && "$run" -le "$previous" ]]; then echo "Research already imported."; exit 0; fi
+          if [[ -n "$previous" && "$previous" != null && "$run" -le "$previous" ]] && jq -e '.policy == "complete-merchants-v1"' scripts/logo-research-ready.json >/dev/null; then echo "Research already imported."; exit 0; fi
           git merge-base --is-ancestor "$source" "$head" || { echo "::notice::Research source is not an ancestor of main."; exit 0; }
           gh run download "$run" -n candidats-logos -D /tmp/icon-candidates
           jq -e --arg run "$run" --arg sha "$source" '.schema==2 and .research_run==$run and .research_sha==$sha' /tmp/icon-candidates/provenance.json
@@ -68,6 +72,16 @@ jobs:
               if sites:
                   target.write_text(json.dumps(sites,ensure_ascii=False,sort_keys=True,indent=2)+'\n')
           PY
+      - name: Restore verified reviewed logos from published APK
+        if: steps.research.outputs.run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/catalogue-cache
+          baseline=/tmp/catalogue-cache/reviewed-baseline.apk
+          gh release download android-47530825075 --repo "$GITHUB_REPOSITORY" --pattern Mes-Cartes-Fidelite.apk --output "$baseline" --clobber
+          echo "8ed4ade6100220430bc609f79016b2f653fd80cd84fc1e03451cdb121ec6fad4  $baseline" | sha256sum --check
       - name: Calculate coverage of imported catalogue
         if: steps.research.outputs.run != ''
         env:
@@ -81,9 +95,11 @@ jobs:
           rows=json.loads(Path('/tmp/catalogue-final/catalogue.json').read_text())
           total=len(rows)
           with_logo=sum(bool(r['logo']) for r in rows)
-          fr=[r for r in rows if r.get('fr_scope') or r.get('fr')]
+          fr=[r for r in rows if r.get('market_scope') in ('curated_fr','explicit_fr')]
           fr_with=sum(bool(r['logo']) for r in fr)
           record={'fr_total':len(fr),'fr_with_logo':fr_with,'fr_coverage_percent':round(100*fr_with/max(1,len(fr)),2),'research_run':os.environ['RESEARCH_RUN'],'research_sha':json.loads(Path('/tmp/icon-candidates/provenance.json').read_text())['research_sha'],'total':total,'with_logo':with_logo,'missing':total-with_logo,'coverage_percent':round(100*with_logo/total,2)}
+          cleanup=json.loads(Path('/tmp/catalogue-cache/catalogue-cleanup-summary.json').read_text())
+          record.update(policy='complete-merchants-v1',excluded=cleanup['excluded'],retained_scopes=cleanup['retained_scopes'],with_website=cleanup['with_website'])
           Path('scripts/logo-research-ready.json').write_text(json.dumps(record,indent=2)+'\n')
           print('FINAL LOGO COVERAGE:',json.dumps(record))
           PY

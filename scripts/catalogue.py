@@ -223,6 +223,8 @@ def baseline_reviewed_images(cache, records):
 def reviewed_logos(rows, cache, logos, out):
     import io
     from urllib.request import Request
+    from urllib.error import HTTPError
+    import time
     credits = {}
     records = {**REVIEWED_LOGOS, **PRIORITY_CARD_LOGOS}
     baseline = baseline_reviewed_images(cache, records)
@@ -242,11 +244,21 @@ def reviewed_logos(rows, cache, logos, out):
                 path = cache / ('reviewed-' + key + ('.svg' if record['source'].endswith('.svg') else '.png'))
                 if not path.exists():
                     req = Request(record['source'], headers={'User-Agent':'MesCartesFidelite/1.0 (github.com/TheDwarfy01/mes-cartes-fidelite)'})
-                    with urlopen(req, timeout=30) as response:
-                        expected_host = urlsplit(record['source']).hostname
-                        if expected_host not in ('upload.wikimedia.org','images.eu.ctfassets.net','images.prismic.io') or urlsplit(response.geturl()).hostname != expected_host:
-                            raise ValueError('Unexpected logo host')
-                        data = response.read(2*1024*1024+1)
+                    for attempt in range(4):
+                        try:
+                            with urlopen(req, timeout=30) as response:
+                                expected_host = urlsplit(record['source']).hostname
+                                if expected_host not in ('upload.wikimedia.org','images.eu.ctfassets.net','images.prismic.io') or urlsplit(response.geturl()).hostname != expected_host:
+                                    raise ValueError('Unexpected logo host')
+                                data = response.read(2*1024*1024+1)
+                            break
+                        except HTTPError as exc:
+                            if exc.code != 429 or attempt == 3:
+                                raise
+                            retry_after = exc.headers.get('Retry-After', '')
+                            delay = min(180, max(30 * (2 ** attempt), int(retry_after) if retry_after.isdigit() else 0))
+                            print('Reviewed logo rate limited:', key, 'retry in', delay, 'seconds', flush=True)
+                            time.sleep(delay)
                     if not data or len(data)>2*1024*1024:
                         raise ValueError('Invalid reviewed logo size')
                     path.write_bytes(data)
