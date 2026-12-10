@@ -2429,7 +2429,8 @@ function prefs() {
   );
   paintDatabaseInventory(p);
   const siteButton=button("Site officiel de Fidélia",()=>Wallet.site("https://thedwarfy01.github.io/mes-cartes-fidelite/"));siteButton.id="official-website";siteButton.prepend(walletIcon("globe"));
-  main.append(card("globe","À propos de Fidélia","Version installée : "+Wallet.installedVersion(),siteButton),
+  const githubStar=button("Mettre une étoile sur GitHub",()=>Wallet.site("https://github.com/TheDwarfy01/mes-cartes-fidelite"));githubStar.id="github-star";githubStar.prepend(walletIcon("star"));
+  main.append(card("globe","À propos de Fidélia","Version installée : "+Wallet.installedVersion(),siteButton,githubStar,el("p","Un soutien gratuit au projet open source. Sur GitHub, connecte-toi puis appuie sur Star.")),
     fold("settings-library","cards","Bibliothèque intégrée",brands.length.toLocaleString("fr-FR")+" enseignes",
       el("p","Name Suggestion Index, Wikidata et logos Open Food Facts. Les programmes de fidélité dépendent des magasins."),
       button("Crédits des logos Wikimedia",()=>Wallet.site("https://github.com/TheDwarfy01/mes-cartes-fidelite/blob/main/docs/LOGOS.md")),
