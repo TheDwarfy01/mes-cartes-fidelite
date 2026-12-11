@@ -882,6 +882,13 @@ function shoppingAiPrefs(p=profile()){
   if(!state.shoppingAi[p.id])state.shoppingAi[p.id]={stock:"",people:4,days:7,preferences:"",history:true};
   return state.shoppingAi[p.id];
 }
+function liaHouseholdCounts(cfg){
+  const valid=n=>Number.isInteger(n)&&n>=0&&n<=30;
+  return valid(cfg.adults)&&valid(cfg.children)&&cfg.adults+cfg.children>=1&&cfg.adults+cfg.children<=30?{adults:cfg.adults,children:cfg.children}:null;
+}
+function liaPreferenceText(cfg){
+  return [cfg.allergies?.trim()?"Allergies et intolérances : "+cfg.allergies.trim():"",String(cfg.preferences||"").trim(),cfg.budget?.trim()?"Budget habituel : "+cfg.budget.trim():""].filter(Boolean).join("\n");
+}
 function shoppingAiNormalize(rows){
   if(!Array.isArray(rows))return [];
   const out=[];
@@ -1111,7 +1118,7 @@ function liaIntent(text){
 // Deliberately narrow fast path: only plain grocery requests, never dietary or
 // budget restrictions, named products, or complex multi-part instructions.
 function liaSimpleGroceries(text,cfg){
-  if(String(cfg.preferences||"").trim())return false;
+  if(liaPreferenceText(cfg))return false;
   const q=liaText(text);
   const clean=q.replace(/^(?:(?:coucou|salut|bonjour|alors|non|oui|en fait|s il te plait|stp|je veux|je voudrais|j aimerais|peux tu|pourrais tu|tu peux|juste|seulement|simplement|me|fais moi|fais|prepare moi|prepare|donne moi|donne|propose moi|propose|creer|faire|preparer|avoir|une|ma|mes|la|les) )+/,"").replace(/ (?:s il te plait|stp|merci|sans recettes?|sans menus?|pas de recettes?|pas de menus?)$/,"");
   return /^(?:(?:liste (?:de |des )?courses|courses)(?: (?:pour )?(?:remplir|reapprovisionner|remplir a nouveau) (?:le|mon|notre) frigo)?|(?:remplir|reapprovisionner) (?:le|mon|notre) frigo)$/.test(clean);
@@ -1119,7 +1126,7 @@ function liaSimpleGroceries(text,cfg){
 // Strictly parse ordinary family-size grocery requests. Specific dietary
 // constraints or custom shopping instructions still go to the local model.
 function liaFamilyPlan(text,cfg){
-  if(String(cfg.preferences||"").trim())return null;
+  if(liaPreferenceText(cfg))return null;
   const q=liaText(text);
   const number="(?:[1-9]|1[0-9]|2[0-9]|30|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze)";
   const words={un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14};
@@ -1133,7 +1140,7 @@ function liaFamilyPlan(text,cfg){
   return people>=1&&people<=30&&days>=1&&days<=14?{...cfg,people,days}:null;
 }
 function liaEmptyStockFollowup(text,cfg,s){
-  if(String(cfg.preferences||"").trim())return null;
+  if(liaPreferenceText(cfg))return null;
   const q=liaText(text);
   // Only accept an explicit empty-stock instruction plus a generic list request,
   // never infer that an allergy or exclusion has been withdrawn.
@@ -1177,7 +1184,7 @@ function liaFastShopping(p,s,text){
   // Do not bypass the model for restrictions, named custom products or quantities.
   const constrained=/\b(?:sans|sauf|allerg\w*|intoler\w*|vegetar\w*|vegan|halal|casher|budget|euros?|moins de|regime|diabet\w*|uniquement|\d+)\b/.test(q);
   const generic=liaRefill(text)||wholeHome||liaFinishInventory(text);
-  if(!liaSimpleGroceries(text,cfg)&&(!generic||constrained||String(cfg.preferences||"").trim()||/\b(?:recettes?|menus?|repas)\b/.test(q)))return false;
+  if(!liaSimpleGroceries(text,cfg)&&(!generic||constrained||liaPreferenceText(cfg)||/\b(?:recettes?|menus?|repas)\b/.test(q)))return false;
   s.inventoryAwait=false;s.inventoryGoal="";s.favoriteProposal=[];s.webQuery="";
   s.proposal=liaGroceryProposal(cfg,shoppingList(p),wholeHome);
   s.intent="shopping";
@@ -1286,7 +1293,7 @@ function shoppingAiSend(text,approvedWebQuery=""){
   const habits=cfg.history&&/\b(habitudes?|historique|anciennes? listes?|dernieres? listes?|habituel\w*)\b/.test(scope);
   const favoriteContext=/\b(favoris?|preferes?)\b/.test(scope)||habits;
   const freshObjective=!!intent&&!approvedWebQuery;
-  const payload={request:text,intent:intent||"conversation",voiceMode:s.voiceMode,approvedWebQuery:String(approvedWebQuery).trim().slice(0,120),people:cfg.people,days:cfg.days,preferences:cfg.preferences,
+  const payload={request:text,intent:intent||"conversation",voiceMode:s.voiceMode,approvedWebQuery:String(approvedWebQuery).trim().slice(0,120),people:cfg.people,days:cfg.days,preferences:liaPreferenceText(cfg),...(liaHouseholdCounts(cfg)||{}),
     stock:(food||intent==="shopping")?cfg.stock:"",
     list:shopping?items(shoppingList(p).filter(x=>!x.done).slice(0,35)):[],
     favorites:favoriteContext?shoppingFavorites(p).slice(0,15):[],
@@ -1327,13 +1334,25 @@ function shoppingAiPage(follow=false){
     d.addEventListener("toggle",()=>{if(d.open)s.settingsSection=id;else if(s.settingsSection===id)s.settingsSection="";});
     const body=el("div",undefined,"lia-memory-body");body.append(el("p",description,"money-hint"));d.append(body);intro.append(d);return {d,body};
   };
+  const family=liaHouseholdCounts(cfg);
+  const familySummary=()=>{const f=liaHouseholdCounts(cfg);return (f?f.adults+" adulte(s) · "+f.children+" enfant(s)":cfg.people+" personne(s) · composition non renseignée")+" · "+cfg.days+" jour(s)";};
+  const household=section("lia-memory-household","Mon foyer",familySummary(),"Valeurs habituelles uniquement. Une demande différente ne les modifie pas.");
   const people=input(String(cfg.people),"number");people.min="1";people.max="30";
+  const adults=input(family?String(family.adults):"","number");adults.min="0";adults.max="30";adults.placeholder="Non renseigné";
+  const children=input(family?String(family.children):"","number");children.min="0";children.max="30";children.placeholder="Non renseigné";
   const days=input(String(cfg.days),"number");days.min="1";days.max="14";
-  const household=section("lia-memory-household","Mon foyer",cfg.people+" personne(s) · "+cfg.days+" jour(s)","Valeurs habituelles si tu ne précises rien. Pour un repas ou des courses exceptionnels, indique simplement les quantités de personnes et la durée dans ta demande.");
-  const counts=el("div",undefined,"lia-memory-counts");counts.append(field("Personnes",people),field("Jours de courses",days));household.body.append(counts);
-  const pref=el("textarea");pref.rows=3;pref.maxLength=1500;pref.value=cfg.preferences;pref.placeholder="Allergies, aliments à éviter, habitudes, budget…";
-  const preferences=section("lia-memory-preferences","Mes préférences et allergies",cfg.preferences.trim()?"Informations enregistrées":"Non renseignées","Contraintes habituelles à prendre en compte dans les suggestions. Une allergie enregistrée doit rester respectée, même pour une demande ponctuelle.");
-  preferences.body.append(field("Informations à retenir",pref));
+  const familyFields=el("div",undefined,"lia-memory-counts");familyFields.append(field("Adultes",adults),field("Enfants",children));
+  const counts=el("div",undefined,"lia-memory-counts");counts.append(field("Total de personnes",people),field("Durée habituelle (jours)",days));
+  people.readOnly=!!family;
+  const totalHint=el("small",family?"Total calculé automatiquement.":"Tu peux garder un total sans préciser la composition.","money-hint");
+  const clearFamily=button("Ne pas préciser adultes / enfants",()=>{adults.value="";children.value="";people.readOnly=false;store();});
+  clearFamily.hidden=!family;
+  household.body.append(familyFields,counts,totalHint,clearFamily);
+  const allergy=el("textarea");allergy.rows=2;allergy.maxLength=500;allergy.value=String(cfg.allergies||"");allergy.placeholder="Ex. arachides, lactose…";
+  const pref=el("textarea");pref.rows=3;pref.maxLength=1500;pref.value=cfg.preferences;pref.placeholder="Ex. cuisine rapide, pas de champignons…";
+  const budget=input(String(cfg.budget||""));budget.maxLength=100;budget.placeholder="Ex. 100 € par semaine";
+  const preferences=section("lia-memory-preferences","Mes préférences et allergies",liaPreferenceText(cfg)?"Informations enregistrées":"Non renseignées","Les allergies sont des contraintes à respecter. Les goûts et le budget sont des préférences que tu peux adapter dans chaque conversation.");
+  preferences.body.append(field("Allergies et intolérances",allergy),field("Goûts et autres préférences",pref),field("Budget habituel (facultatif)",budget));
   const stock=el("textarea");stock.rows=4;stock.maxLength=5000;stock.value=cfg.stock;stock.placeholder="Ex. 6 œufs, 500 g de poulet, 2 courgettes, riz…";
   const inventory=section("lia-memory-stock","Mon frigo et mes placards",cfg.stock.trim()?"Inventaire renseigné":"Inventaire non renseigné","Le stock déclaré peut aider à préparer des recettes ou à éviter des achats en double. Il n’est pas obligatoire et Lia ne connaît pas les produits que tu as consommés depuis.");
   const dictation=button("Dicter mon inventaire",()=>{store();s.settingsSection="lia-memory-stock";shoppingAiListen(s,"stock");});dictation.prepend(walletIcon("mic"));
@@ -1342,16 +1361,28 @@ function shoppingAiPage(follow=false){
   const habits=section("lia-memory-history","Mes habitudes",cfg.history?"Historique autorisé":"Historique désactivé","Lia consulte tes anciennes listes uniquement lorsque tu demandes de tenir compte de tes habitudes. Une ancienne liste ne représente jamais ton stock actuel.");
   const historyRow=el("label",undefined,"lia-memory-toggle");historyRow.append(el("span","Autoriser les anciennes listes"),history);habits.body.append(historyRow);
   const store=()=>{
-    cfg.stock=stock.value.slice(0,5000);cfg.people=Math.max(1,Math.min(30,Math.round(Number(people.value)||Number(cfg.people)||4)));cfg.days=Math.max(1,Math.min(14,Math.round(Number(days.value)||Number(cfg.days)||7)));cfg.preferences=pref.value.slice(0,1500);cfg.history=history.checked;
-    people.value=String(cfg.people);days.value=String(cfg.days);save();
-    household.d.querySelector("small").textContent=cfg.people+" personne(s) · "+cfg.days+" jour(s)";
-    preferences.d.querySelector("small").textContent=cfg.preferences.trim()?"Informations enregistrées":"Non renseignées";
+    const next={...cfg},hasBoth=adults.value!==""&&children.value!=="",a=Number(adults.value),c=Number(children.value);
+    if(hasBoth&&(!Number.isInteger(a)||!Number.isInteger(c)||a<0||c<0||a+c<1||a+c>30)){totalHint.textContent="Indique un total de 1 à 30 personnes.";return;}
+    if(hasBoth){next.adults=a;next.children=c;next.people=a+c;}
+    else if(adults.value===""&&children.value===""){delete next.adults;delete next.children;next.people=Math.max(1,Math.min(30,Math.round(Number(people.value)||Number(cfg.people)||4)));}
+    else{totalHint.textContent="Renseigne aussi le deuxième nombre (0 si aucun).";return;}
+    next.days=Math.max(1,Math.min(14,Math.round(Number(days.value)||Number(cfg.days)||7)));
+    const newStock=stock.value.slice(0,5000);if(newStock!==cfg.stock)next.stockUpdatedAt=new Date().toISOString();
+    next.stock=newStock;next.allergies=allergy.value.slice(0,500);next.preferences=pref.value.slice(0,1500);next.budget=budget.value.slice(0,100);next.history=history.checked;
+    state.shoppingAi[p.id]=next;
+    try{save();}catch{state.shoppingAi[p.id]=cfg;notice("Impossible d’enregistrer la mémoire.");return;}
+    for(const k of Object.keys(cfg))if(!Object.hasOwn(next,k))delete cfg[k];
+    Object.assign(cfg,next);state.shoppingAi[p.id]=cfg;
+    people.value=String(cfg.people);days.value=String(cfg.days);people.readOnly=!!liaHouseholdCounts(cfg);clearFamily.hidden=!people.readOnly;
+    totalHint.textContent=people.readOnly?"Total calculé automatiquement.":"Tu peux garder un total sans préciser la composition.";
+    household.d.querySelector("small").textContent=familySummary();
+    preferences.d.querySelector("small").textContent=liaPreferenceText(cfg)?"Informations enregistrées":"Non renseignées";
     inventory.d.querySelector("small").textContent=cfg.stock.trim()?"Inventaire renseigné":"Inventaire non renseigné";
     habits.d.querySelector("small").textContent=cfg.history?"Historique autorisé":"Historique désactivé";
   };
-  for(const e of [stock,people,days,pref,history])e.onchange=store;
+  for(const e of [stock,people,adults,children,days,allergy,pref,budget,history])e.onchange=store;
   intro.append(el("small","Modifications enregistrées automatiquement pour ce profil.","money-hint"));
-  const example=el("section",undefined,"lia-settings-example");example.append(el("b","Exemple"),el("p","Ton foyer habituel : 4 personnes. Si tu demandes « Fais-moi une liste pour 2 personnes pour 3 jours », Lia utilise cette demande sans changer tes habitudes."));
+  const example=el("section",undefined,"lia-settings-example");example.append(el("b","Tu n’as rien à remplir pour discuter"),el("p","« Fais-moi une liste pour 2 personnes pour 3 jours » : Lia suit cette demande sans changer ton foyer habituel."));
   intro.append(example);
   const modelPanel=el("section",undefined,"shopping-ai-panel");modelPanel.id="shopping-model-panel";
   modelPanel.append(el("h2","Choisir une IA locale"),el("p","Gemma 4 E2B (2,59 Go), E4B (3,66 Go) ou Qwen3.5-4B INT4 (2,75 Go, expérimental). Sans compte ni clé API après téléchargement. Le modèle actuel est conservé jusqu’à validation du nouveau.","money-hint"));
