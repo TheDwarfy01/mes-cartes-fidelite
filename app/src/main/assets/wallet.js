@@ -945,6 +945,7 @@ function liaDisplayPhase(s,muted){
   if(s.voicePhase==="starting")return "starting";
   if(s.voicePhase==="transcribing")return "transcribing";
   if(s.voicePhase==="listening")return "listening";
+  if(s.voicePhase==="idle"&&/refusé|indisponible|impossible/i.test(s.voiceStatus||""))return "micerror";
   if(s.textMode)return "text";
   return "idle";
 }
@@ -959,6 +960,7 @@ function shoppingAiVoiceView(s=shoppingAiSession()){
     listening:["Lia t’écoute","À toi de parler.","Parler"],
     muted:["Micro coupé","Réactive le micro pour parler.","Activer le micro"],
     error:["Réponse interrompue","Relance la demande ou reformule-la.","Reprendre la parole"],
+    micerror:["Microphone ou lecture indisponible",s.voiceStatus,"Réessayer"],
     settings:["Réglages de Lia","Configure ton foyer et ton assistant.","Reprendre la conversation"],
     text:["Conversation écrite","Écris ton message puis envoie-le.","Passer en vocal"],
     idle:["Lia est prête",s.voiceMode?"Le micro n’est pas encore ouvert.":"Appuie pour démarrer la conversation.","Parler à Lia"]
@@ -973,6 +975,7 @@ function shoppingAiVoiceView(s=shoppingAiSession()){
   dock.querySelector(".lia-voice-end").hidden=!s.voiceMode;const key=dock.querySelector(".lia-keyboard");key.setAttribute("aria-pressed",String(s.textMode));key.setAttribute("aria-label",s.textMode?"Fermer le clavier":"Écrire à Lia");
 }
 function liaPhaseAction(s){
+  if(liaDisplayPhase(s,shoppingAiPrefs().micMuted===true)==="listening")return;
   if(shoppingAiPrefs().micMuted===true)liaToggleMute(s);
   s.failedRequest="";s.status="";
   liaOpenVoice(s);
