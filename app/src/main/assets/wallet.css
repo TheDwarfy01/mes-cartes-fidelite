@@ -742,3 +742,14 @@ html[data-palette="white"] .settings-card .profile-ai-delete{color:#a62323}
 
 /* Keep primary settings actions separated from their heading. */
 body[data-screen="settings"] .settings-card > .settings-card-head + button{display:flex;width:100%;align-items:center;justify-content:center;gap:7px;margin-top:16px;box-sizing:border-box}
+
+/* AMOLED: invert the card front, not the merchant artwork or scannable code. */
+html[data-palette="black"] .loyalty-flip-front{background:#fff;color:#161616}
+html[data-palette="black"] .loyalty-flip-visual{background:#000;color:#fff}
+html[data-palette="black"] .loyalty-flip-visual .loyalty-flip-brand-name{border-left-color:#515151;color:#fff}
+html[data-palette="black"] .loyalty-flip-visual .initial{background:transparent;color:#fff}
+html[data-palette="black"] .loyalty-flip-visual img.logo{background:#fff;border-radius:8px;padding:4px;box-sizing:border-box}
+html[data-palette="black"] .loyalty-flip-meta>span+span{border-left-color:#d6d6d6}
+html[data-palette="black"] .loyalty-banner-star{color:#ffd36a}
+html[data-palette="black"] .loyalty-flip-details{background:#000;color:#fff}
+html[data-palette="black"] .loyalty-flip-trigger.is-flipped ~ .loyalty-flip-details{background:#fff;color:#161616}
