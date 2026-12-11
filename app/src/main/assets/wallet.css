@@ -778,3 +778,29 @@ html[data-palette="black"] .loyalty-flip-trigger.is-flipped ~ .loyalty-flip-deta
 .lia-error-panel{display:grid;gap:10px;padding:15px;margin:12px 0;border:1px solid #e77a7a;border-radius:16px;background:var(--panel)}
 .lia-error-panel h3,.lia-error-panel p{margin:0}
 @media(prefers-reduced-motion:reduce){.lia-voice-dock .lia-orb:before,.lia-voice-dock .lia-orb:after{animation:none!important}}
+
+
+/* Optional memory settings, visually separate from the actual conversation. */
+.lia-settings-page{display:grid;gap:12px;padding:4px 0 12px}
+.lia-settings-heading{display:grid;gap:9px;padding:14px 0 4px}
+.lia-settings-heading h1{font-size:23px;margin:0}
+.lia-settings-heading p,.lia-settings-example p{margin:0;line-height:1.45}
+.lia-settings-heading button{width:100%;margin-top:4px}
+.lia-memory-section{border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+.lia-memory-section>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;padding:15px;cursor:pointer}
+.lia-memory-section>summary::-webkit-details-marker{display:none}
+.lia-memory-section>summary:after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-right:4px;flex:none;opacity:.7}
+.lia-memory-section[open]>summary:after{transform:rotate(225deg)}
+.lia-memory-section>summary>div{display:grid;gap:5px;min-width:0}
+.lia-memory-section>summary b{font-size:15px}
+.lia-memory-section>summary small{font-size:12px;opacity:.75;font-weight:400}
+.lia-memory-body{display:grid;gap:12px;padding:12px 15px 15px;border-top:1px solid var(--line)}
+.lia-memory-body p{margin:0;line-height:1.4}
+.lia-memory-body textarea{width:100%;box-sizing:border-box}
+.lia-memory-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.lia-memory-counts input{width:100%;box-sizing:border-box}
+.lia-memory-toggle{display:flex;align-items:center;justify-content:space-between;gap:14px;cursor:pointer}
+.lia-memory-toggle input{width:22px;height:22px;flex:none;accent-color:#9273e8}
+.lia-settings-example{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:7px;font-size:13px}
+.lia-memory-model{margin-top:6px;border-color:var(--line)}
+.lia-voice-dock[data-phase="settings"]{--lia-phase-color:#8993a2}
