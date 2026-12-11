@@ -940,12 +940,12 @@ function liaDisplayPhase(s,muted){
   if(s.speechActive||s.voicePhase==="speaking")return "speaking";
   if(s.pending)return "thinking";
   if(s.failedRequest)return "error";
-  if(s.settingsOpen)return "settings";
   if(muted)return "muted";
   if(s.voicePhase==="starting")return "starting";
   if(s.voicePhase==="transcribing")return "transcribing";
   if(s.voicePhase==="listening")return "listening";
   if(s.voicePhase==="idle"&&/refusé|indisponible|impossible/i.test(s.voiceStatus||""))return "micerror";
+  if(s.settingsOpen)return "settings";
   if(s.textMode)return "text";
   return "idle";
 }
@@ -961,7 +961,7 @@ function shoppingAiVoiceView(s=shoppingAiSession()){
     muted:["Micro coupé","Réactive le micro pour parler.","Activer le micro"],
     error:["Réponse interrompue","Relance la demande ou reformule-la.","Reprendre la parole"],
     micerror:["Microphone ou lecture indisponible",s.voiceStatus,"Réessayer"],
-    settings:["Réglages de Lia","Configure ton foyer et ton assistant.","Reprendre la conversation"],
+    settings:["Mémoire de Lia","Informations facultatives, utiles pour les prochaines demandes.","Retour à la conversation"],
     text:["Conversation écrite","Écris ton message puis envoie-le.","Passer en vocal"],
     idle:["Lia est prête",s.voiceMode?"Le micro n’est pas encore ouvert.":"Appuie pour démarrer la conversation.","Parler à Lia"]
   };
@@ -976,6 +976,7 @@ function shoppingAiVoiceView(s=shoppingAiSession()){
 }
 function liaPhaseAction(s){
   if(liaDisplayPhase(s,shoppingAiPrefs().micMuted===true)==="listening")return;
+  if(s.settingsOpen&&s.voicePhase==="idle"){liaToggleSettings(s);return;}
   if(shoppingAiPrefs().micMuted===true)liaToggleMute(s);
   s.failedRequest="";s.status="";
   liaOpenVoice(s);
@@ -1314,25 +1315,50 @@ function shoppingAiPage(follow=false){
   const p=profile(),s=shoppingAiSession(p),cfg=shoppingAiPrefs(p);
   if(s.unread){s.unread=false;s.showTranscript=true;}
   shoppingAiVoiceDock(s);
-  const intro=el("section",undefined,"shopping-ai-panel");
-  intro.classList.add("shopping-ai-intro");intro.append(el("h1","Mon assistant courses"),el("p","Ton frigo, tes repas, tes courses."),el("small",Wallet.shoppingAiModel()?(Wallet.shoppingAiModel()==="QWEN35_4B"?"Qwen3.5-4B INT4":"Gemma 4 "+Wallet.shoppingAiModel())+" · modèle local":"Mode léger · modèle IA facultatif","money-hint"));
-  const settingsBox=el("details");settingsBox.append(el("summary","Mon foyer et mon frigo"));settingsBox.className="shopping-ai-household";
-  const stock=el("textarea");stock.rows=4;stock.maxLength=5000;stock.value=cfg.stock;stock.placeholder="Ex. 6 œufs, 500 g de poulet, 2 courgettes, riz…";
+  const intro=el("section",undefined,"lia-settings-page");
+  const heading=el("div",undefined,"lia-settings-heading");
+  heading.append(el("h1","Ce que Lia retient"),el("p","Facultatif. Discute normalement avec Lia : ces informations servent seulement à personnaliser les réponses."));
+  const back=button("Retour à la conversation",()=>liaToggleSettings(s),"primary");back.id="lia-settings-back";
+  heading.append(back);intro.append(heading);
+  const section=(id,title,summary,description)=>{
+    const d=el("details",undefined,"lia-memory-section");d.id=id;
+    const label=el("summary"),copy=el("div");copy.append(el("b",title),el("small",summary));label.append(copy);d.append(label);
+    d.open=s.settingsSection===id;
+    d.addEventListener("toggle",()=>{if(d.open)s.settingsSection=id;else if(s.settingsSection===id)s.settingsSection="";});
+    const body=el("div",undefined,"lia-memory-body");body.append(el("p",description,"money-hint"));d.append(body);intro.append(d);return {d,body};
+  };
   const people=input(String(cfg.people),"number");people.min="1";people.max="30";
   const days=input(String(cfg.days),"number");days.min="1";days.max="14";
-  const pref=el("textarea");pref.rows=2;pref.maxLength=1500;pref.value=cfg.preferences;pref.placeholder="Allergies, aliments à éviter, budget, temps de cuisine…";
-
-  const history=el("input");history.type="checkbox";history.checked=cfg.history;
-  const store=()=>{cfg.stock=stock.value.slice(0,5000);cfg.people=Math.max(1,Math.min(30,Math.round(Number(people.value)||1)));cfg.days=Math.max(1,Math.min(14,Math.round(Number(days.value)||7)));cfg.preferences=pref.value.slice(0,1500);cfg.history=history.checked;save();};
+  const household=section("lia-memory-household","Mon foyer",cfg.people+" personne(s) · "+cfg.days+" jour(s)","Valeurs habituelles si tu ne précises rien. Pour un repas ou des courses exceptionnels, indique simplement les quantités de personnes et la durée dans ta demande.");
+  const counts=el("div",undefined,"lia-memory-counts");counts.append(field("Personnes",people),field("Jours de courses",days));household.body.append(counts);
+  const pref=el("textarea");pref.rows=3;pref.maxLength=1500;pref.value=cfg.preferences;pref.placeholder="Allergies, aliments à éviter, habitudes, budget…";
+  const preferences=section("lia-memory-preferences","Mes préférences et allergies",cfg.preferences.trim()?"Informations enregistrées":"Non renseignées","Contraintes habituelles à prendre en compte dans les suggestions. Une allergie enregistrée doit rester respectée, même pour une demande ponctuelle.");
+  preferences.body.append(field("Informations à retenir",pref));
+  const stock=el("textarea");stock.rows=4;stock.maxLength=5000;stock.value=cfg.stock;stock.placeholder="Ex. 6 œufs, 500 g de poulet, 2 courgettes, riz…";
+  const inventory=section("lia-memory-stock","Mon frigo et mes placards",cfg.stock.trim()?"Inventaire renseigné":"Inventaire non renseigné","Le stock déclaré peut aider à préparer des recettes ou à éviter des achats en double. Il n’est pas obligatoire et Lia ne connaît pas les produits que tu as consommés depuis.");
+  const dictation=button("Dicter mon inventaire",()=>{store();s.settingsSection="lia-memory-stock";shoppingAiListen(s,"stock");});dictation.prepend(walletIcon("mic"));
+  inventory.body.append(field("Produits actuellement disponibles",stock),dictation);
+  const history=el("input");history.type="checkbox";history.checked=!!cfg.history;
+  const habits=section("lia-memory-history","Mes habitudes",cfg.history?"Historique autorisé":"Historique désactivé","Lia consulte tes anciennes listes uniquement lorsque tu demandes de tenir compte de tes habitudes. Une ancienne liste ne représente jamais ton stock actuel.");
+  const historyRow=el("label",undefined,"lia-memory-toggle");historyRow.append(el("span","Autoriser les anciennes listes"),history);habits.body.append(historyRow);
+  const store=()=>{
+    cfg.stock=stock.value.slice(0,5000);cfg.people=Math.max(1,Math.min(30,Math.round(Number(people.value)||Number(cfg.people)||4)));cfg.days=Math.max(1,Math.min(14,Math.round(Number(days.value)||Number(cfg.days)||7)));cfg.preferences=pref.value.slice(0,1500);cfg.history=history.checked;
+    people.value=String(cfg.people);days.value=String(cfg.days);save();
+    household.d.querySelector("small").textContent=cfg.people+" personne(s) · "+cfg.days+" jour(s)";
+    preferences.d.querySelector("small").textContent=cfg.preferences.trim()?"Informations enregistrées":"Non renseignées";
+    inventory.d.querySelector("small").textContent=cfg.stock.trim()?"Inventaire renseigné":"Inventaire non renseigné";
+    habits.d.querySelector("small").textContent=cfg.history?"Historique autorisé":"Historique désactivé";
+  };
   for(const e of [stock,people,days,pref,history])e.onchange=store;
-  settingsBox.append(field("Contenu du frigo et des placards",stock),button("🎙 Dicter le contenu de mon frigo",()=>{store();shoppingAiListen(s,"stock");}),field("Nombre de personnes",people),field("Nombre de jours",days),field("Préférences",pref),field("Utiliser les anciennes listes si la demande concerne mes habitudes",history));
-  settingsBox.open=true;intro.append(settingsBox,el("p","Objectif : commencer à répondre rapidement. Les réponses longues continuent jusqu’à leur fin ou jusqu’à ton arrêt manuel.","money-hint"));
+  intro.append(el("small","Modifications enregistrées automatiquement pour ce profil.","money-hint"));
+  const example=el("section",undefined,"lia-settings-example");example.append(el("b","Exemple"),el("p","Ton foyer habituel : 4 personnes. Si tu demandes « Fais-moi une liste pour 2 personnes pour 3 jours », Lia utilise cette demande sans changer tes habitudes."));
+  intro.append(example);
   const modelPanel=el("section",undefined,"shopping-ai-panel");modelPanel.id="shopping-model-panel";
   modelPanel.append(el("h2","Choisir une IA locale"),el("p","Gemma 4 E2B (2,59 Go), E4B (3,66 Go) ou Qwen3.5-4B INT4 (2,75 Go, expérimental). Sans compte ni clé API après téléchargement. Le modèle actuel est conservé jusqu’à validation du nouveau.","money-hint"));
   const modelButton=button("Gérer dans Profil",()=>{shoppingAiPauseAudio(s);prefs();document.getElementById("profile-ai-card")?.scrollIntoView({block:"start"});});modelButton.id="shopping-model-button";
   const modelProgress=el("p","","money-hint");modelProgress.id="shopping-model-status";modelProgress.setAttribute("aria-live","polite");
   modelPanel.append(modelButton,modelProgress);
-  main.append(modelPanel);if(s.settingsOpen)main.append(intro);
+  if(s.settingsOpen){main.append(intro);modelPanel.classList.add("lia-memory-model");}main.append(modelPanel);
   if(!s.settingsOpen&&!s.messages.length&&!s.pending){
     const welcome=el("section",undefined,"lia-welcome");
     welcome.append(el("small","Lia · ton assistante"),el("h1","Qu’est-ce qu’on prépare ?"),el("p",liaWelcome));
@@ -1349,7 +1375,7 @@ function shoppingAiPage(follow=false){
   }
   const notes=el("details");notes.append(el("summary","Mes notes ("+shoppingAiNotes(p).length+")"));
   for(const n of shoppingAiNotes(p)){const row=el("div",undefined,"lia-note");row.append(el("small",new Date(n.date).toLocaleString("fr-FR")),el("p",n.text),button("Supprimer",()=>{const all=shoppingAiNotes(p),i=all.findIndex(x=>x.id===n.id);if(i<0||!confirm("Supprimer cette note ?"))return;const old=all.splice(i,1)[0];try{save();shoppingAiPage();}catch{all.splice(i,0,old);notice("Suppression impossible.");}}));notes.append(row);}
-  if(s.settingsOpen){main.append(notes,button("Effacer la conversation",()=>{if(s.pending||!confirm("Effacer la conversation actuelle ?"))return;try{s.ignoredRequest=JSON.parse(Wallet.liaSnapshot()).id;}catch{}s.messages=[];liaSaveHistory(p,s);s.proposal=[];s.favoriteProposal=[];s.inventoryAwait=false;s.partial="";s.webQuery="";s.status="";s.draft="";s.greeted=false;s.lastTiming=null;s.startedAt=null;shoppingAiPage();}),button("Retour à la conversation",()=>liaToggleSettings(s),"primary"));}
+  if(s.settingsOpen){main.append(notes,button("Effacer la conversation",()=>{if(s.pending||!confirm("Effacer la conversation actuelle ?"))return;try{s.ignoredRequest=JSON.parse(Wallet.liaSnapshot()).id;}catch{}s.messages=[];liaSaveHistory(p,s);s.proposal=[];s.favoriteProposal=[];s.inventoryAwait=false;s.partial="";s.webQuery="";s.status="";s.failedRequest="";s.draft="";s.greeted=false;s.lastTiming=null;s.startedAt=null;shoppingAiPage();}),button("Retour à la conversation",()=>liaToggleSettings(s),"primary"));}
   if(!s.settingsOpen&&s.voiceMode&&!s.showTranscript&&s.messages.length){const card=el("section",undefined,"lia-voice-summary");card.append(el("p","Conversation en cours"),button("Afficher les échanges",()=>{s.showTranscript=true;shoppingAiPage(true);},"lia-text-link"));main.append(card);}
   if(!s.settingsOpen&&s.pending){
     const timer=el("small","Temps écoulé : "+liaDuration(liaElapsed(shoppingAiRequest?.startedAt)),"lia-timing lia-timing-active");
