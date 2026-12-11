@@ -392,8 +392,8 @@ body[data-screen="settings"] #main{padding-top:2px}
 .settings-card select,.settings-card input{background:var(--settings-input);border-color:var(--settings-border);min-height:44px;padding:9px 10px;font-size:14px;min-width:0}
 .settings-card button{min-height:44px;padding:9px 12px;font-size:14px;white-space:normal;border-color:var(--settings-border);background:var(--settings-input)}
 .settings-card button:focus-visible,.settings-card select:focus-visible,.settings-fold summary:focus-visible{outline:2px solid var(--settings-purple);outline-offset:2px}
-.settings-add,.settings-card #official-website{width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:8px;color:var(--settings-purple);background:var(--settings-tint)!important}
-.settings-add svg,.settings-card #official-website svg{width:19px;height:19px;flex:none}
+.settings-add{width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:8px;color:var(--settings-purple);background:var(--settings-tint)!important}
+.settings-add svg{width:19px;height:19px;flex:none}
 .settings-new-profile[hidden]{display:none}
 .settings-new-profile button{width:100%}
 .settings-country-row{display:flex;gap:8px;align-items:center;margin-top:12px}
@@ -410,6 +410,9 @@ body[data-screen="settings"] #main{padding-top:2px}
 .settings-fold summary::-webkit-details-marker{display:none}
 .settings-fold summary>svg{width:19px;height:19px;flex:none;color:var(--settings-muted)}
 .settings-fold[open] summary>svg{transform:rotate(90deg)}
+.settings-action-row{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;text-align:left;white-space:normal;min-height:44px}
+.settings-action-row>svg{width:19px;height:19px;flex:none;color:var(--settings-muted)}
+.settings-action-row:focus-visible{outline:2px solid var(--settings-purple);outline-offset:2px}
 .settings-content{border-top:1px solid var(--settings-border);padding:10px 13px 13px;display:grid;gap:8px}
 .settings-content section{display:grid;gap:8px}
 .settings-content p{margin:0}

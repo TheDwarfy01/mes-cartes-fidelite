@@ -2324,11 +2324,17 @@ function prefs() {
   support.addEventListener("close",()=>{if(supportIcon.isConnected)supportIcon.focus();});
   support.addEventListener("click",event=>{if(event.target===support){const r=support.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)support.close();}});
   const head=(icon,title,description="")=>{
-    const row=el("div",undefined,"settings-card-head"), mark=el("span",undefined,"settings-icon"), copy=el("span",undefined,"settings-copy");
+    const row=el("span",undefined,"settings-card-head"), mark=el("span",undefined,"settings-icon"), copy=el("span",undefined,"settings-copy");
     mark.append(walletIcon(icon));copy.append(el("span",title,"settings-heading"));if(description)copy.append(el("small",description));row.append(mark,copy);return row;
   };
   const card=(icon,title,description,...children)=>{
     const panel=el("section",undefined,"settings-card");panel.append(head(icon,title,description),...children);return panel;
+  };
+  const actionCard=(id,icon,title,description,label,fn)=>{
+    const row=button("",fn,"settings-card settings-action-row");row.type="button";row.id=id;row.title=label;
+    row.setAttribute("aria-label",title+" : "+description+". "+label);
+    const chevron=walletIcon("chevron");chevron.setAttribute("aria-hidden","true");
+    row.append(head(icon,title,description),chevron);return row;
   };
   const fold=(id,icon,title,description,...children)=>{
     const panel=el("details",undefined,"settings-card settings-fold");panel.id=id;panel.open=expanded.has(id);
@@ -2414,13 +2420,12 @@ function prefs() {
     fold("settings-backup","cloud","Sauvegarde et restauration","Automatique, complète ou individuelle.",...backupSections),
     fold("settings-share","user","Partage des profils","Accéder aux profils familiaux et invitations.",
       button("Partager mon profil / accéder aux profils reçus",shareSettings),button("Partager l’application",()=>Wallet.shareInvitation("",""))),
-    card("trash","Corbeille des cartes",deletedCards(p).filter(t=>t.card&&!p.cards.some(c=>c.restoredFrom===t.id)).length+" carte(s) supprimée(s)",button("Ouvrir la corbeille",trashPage)),
+    actionCard("settings-trash","trash","Corbeille des cartes",deletedCards(p).filter(t=>t.card&&!p.cards.some(c=>c.restoredFrom===t.id)).length+" carte(s) supprimée(s)","Ouvrir la corbeille",trashPage),
     fold("settings-links","globe","Liens des enseignes",state.links?"Liens affichés":"Liens masqués",
       button(state.links?"Masquer les liens des enseignes":"Afficher les liens des enseignes",()=>{state.links=!state.links;save();prefs();}))
   );
   paintDatabaseInventory(p);
-  const siteButton=button("Site officiel de Fidélia",()=>Wallet.site("https://thedwarfy01.github.io/mes-cartes-fidelite/"));siteButton.id="official-website";siteButton.prepend(walletIcon("globe"));
-  main.append(card("globe","À propos de Fidélia","Version installée : "+Wallet.installedVersion(),siteButton),
+  main.append(actionCard("official-website","globe","À propos de Fidélia","Version installée : "+Wallet.installedVersion(),"Site officiel de Fidélia",()=>Wallet.site("https://thedwarfy01.github.io/mes-cartes-fidelite/")),
     fold("settings-library","cards","Bibliothèque intégrée",brands.length.toLocaleString("fr-FR")+" enseignes",
       el("p","Name Suggestion Index, Wikidata et logos Open Food Facts. Les programmes de fidélité dépendent des magasins."),
       button("Crédits des logos Wikimedia",()=>Wallet.site("https://github.com/TheDwarfy01/mes-cartes-fidelite/blob/main/docs/LOGOS.md")),

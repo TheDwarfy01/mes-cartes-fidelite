@@ -75,6 +75,14 @@ class WalletDeviceTest {
             }
         }
     }
+    @Test fun profileActionsUseAlignedClickableRows() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true", js(scenario,"(()=>{prefs();return ['settings-trash','official-website'].every(id=>{const b=document.getElementById(id),h=b?.querySelector('.settings-card-head'),a=b?.lastElementChild;if(!b||!h||!a)return false;const r=b.getBoundingClientRect(),hr=h.getBoundingClientRect(),ar=a.getBoundingClientRect();return b.tagName==='BUTTON'&&b.classList.contains('settings-card')&&a.tagName.toLowerCase()==='svg'&&!!b.getAttribute('aria-label')&&ar.left>=hr.right&&Math.abs((ar.top+ar.bottom)/2-(hr.top+hr.bottom)/2)<2&&r.right-ar.right<25;});})()"))
+            assertEquals("true", js(scenario,"(()=>{document.querySelector('#settings-trash').click();return screen==='trash';})()"))
+        }
+    }
+
     @Test fun databaseInventoryRequiresConfirmationAndProtectsDivergentCopies() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
