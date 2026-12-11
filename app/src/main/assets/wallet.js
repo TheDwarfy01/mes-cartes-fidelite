@@ -936,16 +936,46 @@ function shoppingAiPartial(raw){
 }
 function shoppingAiAtBottom(){return main.scrollHeight-main.clientHeight-main.scrollTop<100;}
 function shoppingAiFollow(){requestAnimationFrame(()=>{if(screen==="shopping-ai")main.scrollTop=main.scrollHeight;});}
+function liaDisplayPhase(s,muted){
+  if(s.speechActive||s.voicePhase==="speaking")return "speaking";
+  if(s.pending)return "thinking";
+  if(s.failedRequest)return "error";
+  if(s.settingsOpen)return "settings";
+  if(muted)return "muted";
+  if(s.voicePhase==="starting")return "starting";
+  if(s.voicePhase==="transcribing")return "transcribing";
+  if(s.voicePhase==="listening")return "listening";
+  if(s.textMode)return "text";
+  return "idle";
+}
 function shoppingAiVoiceView(s=shoppingAiSession()){
   const dock=document.getElementById("lia-voice-dock");if(!dock)return;
-  dock.dataset.active=String(s.voiceMode);
-  dock.dataset.phase=s.pending&&s.voiceMode&&s.voicePhase!=="speaking"?"thinking":s.voicePhase;
-  dock.querySelector(".lia-voice-mode").textContent=s.settingsOpen?"Réglages":s.textMode?"Conversation écrite":s.voiceMode?"Conversation vocale active":"Assistant personnel";
-  const muted=shoppingAiPrefs().micMuted===true;
+  const muted=shoppingAiPrefs().micMuted===true,phase=liaDisplayPhase(s,muted);
+  const states={
+    speaking:["Lia te parle","Tu peux l’interrompre pour reprendre la parole.","Interrompre et parler"],
+    thinking:["Lia réfléchit","Demande reçue. Je prépare ta réponse.","Modifier la demande"],
+    transcribing:["Lia transcrit","Je transforme tes paroles en texte.","Recommencer"],
+    starting:["Micro en cours d’activation","Attends que le micro soit prêt.","Recommencer"],
+    listening:["Lia t’écoute","À toi de parler.","Parler"],
+    muted:["Micro coupé","Réactive le micro pour parler.","Activer le micro"],
+    error:["Réponse interrompue","Relance la demande ou reformule-la.","Reprendre la parole"],
+    settings:["Réglages de Lia","Configure ton foyer et ton assistant.","Reprendre la conversation"],
+    text:["Conversation écrite","Écris ton message puis envoie-le.","Passer en vocal"],
+    idle:["Lia est prête",s.voiceMode?"Le micro n’est pas encore ouvert.":"Appuie pour démarrer la conversation.","Parler à Lia"]
+  };
+  const [label,description,action]=states[phase];
+  dock.dataset.active=String(s.voiceMode);dock.dataset.phase=phase;
+  dock.querySelector(".lia-voice-mode").textContent=label;
+  dock.querySelector(".lia-voice-status").textContent=description;
   const mic=dock.querySelector(".lia-mute");mic.replaceChildren(walletIcon(muted?"micOff":"mic"));mic.setAttribute("aria-pressed",String(muted));mic.setAttribute("aria-label",muted?"Réactiver le microphone":"Couper le microphone");mic.title=mic.getAttribute("aria-label");
-  dock.querySelector(".lia-voice-status").textContent=s.pending&&s.voiceMode&&s.voicePhase!=="speaking"?"Je réfléchis…":(muted&&s.voicePhase!=="speaking"?"Micro coupé":s.voiceStatus||(s.textMode?"Écris-moi un message":s.voiceMode?"Je suis là…":"Touche le frigo pour parler"));
-  const orb=dock.querySelector(".lia-orb");orb.setAttribute("aria-label",s.voiceMode?"Reprendre ou interrompre la réponse pour parler":"Activer la conversation vocale");orb.setAttribute("aria-pressed",String(s.voiceMode));
+  const orb=dock.querySelector(".lia-orb");orb.setAttribute("aria-label",action);orb.setAttribute("aria-pressed",String(s.voiceMode));
+  const primary=dock.querySelector(".lia-phase-action");primary.textContent=action;primary.disabled=phase==="listening"; 
   dock.querySelector(".lia-voice-end").hidden=!s.voiceMode;const key=dock.querySelector(".lia-keyboard");key.setAttribute("aria-pressed",String(s.textMode));key.setAttribute("aria-label",s.textMode?"Fermer le clavier":"Écrire à Lia");
+}
+function liaPhaseAction(s){
+  if(shoppingAiPrefs().micMuted===true)liaToggleMute(s);
+  s.failedRequest="";s.status="";
+  liaOpenVoice(s);
 }
 function shoppingAiFinishSpeech(s){
   if(s.speechText!=null){s.speechShown=s.speechText;s.speechActive=false;}
@@ -970,11 +1000,11 @@ function shoppingAiListen(s=shoppingAiSession(),target="message"){
   if(shoppingAiPrefs().micMuted===true){shoppingAiSetVoice(s,"idle","Micro coupé");return;}
   if(screen!=="shopping-ai"||((s.settingsOpen||s.textMode)&&target!=="stock")||s.pending||shoppingAiRequest||document.hidden)return;
   shoppingAiPauseAudio(s);shoppingAiVoiceTarget=target;
-  shoppingAiSetVoice(s,"listening","Activation du microphone…");Wallet.shoppingVoiceInput();
+  shoppingAiSetVoice(s,"starting","Activation du microphone…");Wallet.shoppingVoiceInput();
 }
 function shoppingAiRetry(s=shoppingAiSession(),delay=850){
   clearTimeout(s.voiceTimer);
-  if(shoppingAiPrefs().micMuted===true||!s.voiceMode||s.settingsOpen||s.textMode||s.pending||s.speechActive||screen!=="shopping-ai"||document.hidden)return;
+  if(shoppingAiPrefs().micMuted===true||!s.voiceMode||s.settingsOpen||s.textMode||s.pending||s.speechActive||s.failedRequest||screen!=="shopping-ai"||document.hidden)return;
   shoppingAiSetVoice(s,"idle","Je suis toujours là…");
   s.voiceTimer=setTimeout(()=>{if(s.voiceMode&&screen==="shopping-ai"&&shoppingAiSession()===s&&!s.pending&&!document.hidden)shoppingAiListen(s);},delay);
 }
@@ -1011,11 +1041,11 @@ function shoppingAiVoiceDock(s){
   let dock=document.getElementById("lia-voice-dock");
   if(!dock){
     dock=el("section",undefined,"lia-voice-dock");dock.id="lia-voice-dock";
-    const orb=button("",()=>liaOpenVoice(shoppingAiSession()),"lia-orb");
+    const orb=button("",()=>liaPhaseAction(shoppingAiSession()),"lia-orb");
     const mascot=el("span",undefined,"lia-fridge");mascot.setAttribute("aria-hidden","true");
     for(const cls of ["lia-fridge-eye left","lia-fridge-eye right","lia-fridge-cheek left","lia-fridge-cheek right","lia-fridge-mouth","lia-fridge-light"])mascot.append(el("span",undefined,cls));orb.append(mascot);
     const copy=el("div",undefined,"lia-voice-copy"),status=el("span","","lia-voice-status");status.setAttribute("role","status");
-    copy.append(el("span","Lia","lia-voice-name"),el("span","","lia-voice-mode"),status);
+    copy.append(el("span","Lia","lia-voice-name"),el("span","","lia-voice-mode"),status,button("",()=>liaPhaseAction(shoppingAiSession()),"lia-phase-action"));
     const end=button("",()=>{const current=shoppingAiSession();current.voiceMode=false;shoppingAiPauseAudio(current);shoppingAiPage();},"lia-voice-end");
     end.setAttribute("aria-label","Désactiver la conversation vocale");end.append(walletIcon("stop"));const tools=el("div",undefined,"lia-dock-tools");const key=button("",()=>liaToggleKeyboard(shoppingAiSession()),"lia-keyboard");key.append(walletIcon("keyboard"));const mic=button("",()=>liaToggleMute(shoppingAiSession()),"lia-mute");tools.append(key,mic,end);dock.append(orb,copy,tools);main.before(dock);
   }
@@ -1091,9 +1121,11 @@ function liaFamilyPlan(text,cfg){
   const words={un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14};
   const n=x=>Number(x)||words[x]||0;
   const clean=q.replace(/^(?:(?:coucou|salut|bonjour|alors|non|oui|en fait|s il te plait|stp|je veux|je voudrais|j aimerais|peux tu|pourrais tu|tu peux|juste|seulement|simplement|me|fais moi|fais|prepare moi|prepare|donne moi|donne|propose moi|propose|creer|faire|preparer|avoir|une|ma|mes|la|les) )+/,"").replace(/ (?:s il te plait|stp|merci)$/,"");
-  const m=new RegExp("^liste (?:de |des )?courses pour ("+number+") (?:personnes?|adultes?)(?: et ("+number+") enfants?)?(?: (?:pour|sur|pendant) ("+number+") jours?)?$").exec(clean);
+  const plain=clean.replace(/\b(?:s il te plait|stp|merci)\b/g," ").replace(/\s+/g," ").trim().replace(/\b(?:pour|sur|pendant) une semaine$/,"pour 7 jours");
+  const m=new RegExp("^liste (?:de |des )?courses pour ("+number+") (personnes?|adultes?|enfants?)(?: et ("+number+") (adultes?|enfants?))?(?: (?:pour|sur|pendant) ("+number+") jours?)?$").exec(plain);
   if(!m)return null;
-  const people=n(m[1])+n(m[2]),days=m[3]?n(m[3]):Number(cfg.days)||7;
+  if(m[3]&&(/personne/.test(m[2])||m[2].replace(/s$/,"")===m[4].replace(/s$/,"")))return null;
+  const people=n(m[1])+n(m[3]),days=m[5]?n(m[5]):Number(cfg.days)||7;
   return people>=1&&people<=30&&days>=1&&days<=14?{...cfg,people,days}:null;
 }
 function liaEmptyStockFollowup(text,cfg,s){
@@ -1194,6 +1226,7 @@ function shoppingAiSend(text,approvedWebQuery=""){
   const p=profile(),s=shoppingAiSession(p),cfg=shoppingAiPrefs(p);
   text=String(text||"").trim().slice(0,2000);
   if(!text)return;
+  s.failedRequest="";s.status="";
   if(s.pending)liaInterrupt(s);
   if(shoppingAiRequest)return;
   if(s.interruptedRequest){const prior=s.interruptedRequest;s.interruptedRequest="";if(text!==prior&&!text.startsWith(prior))text=(prior+"\nPrécision : "+text).slice(0,2000);}
@@ -1349,7 +1382,7 @@ function shoppingAiPage(follow=false){
     main.append(searchPanel);
   }
   if(!s.settingsOpen&&s.proposal.length){
-    const panel=el("section",undefined,"shopping-ai-panel");panel.append(el("h2","Produits proposés – à vérifier"));
+    const panel=el("section",undefined,"shopping-ai-panel");panel.id="lia-proposed-items";panel.append(el("h2","Ta liste de courses · "+s.proposal.length+" produits"),el("p","Vérifie les quantités avant d’ajouter les articles sélectionnés.","money-hint"));
     for(const x of s.proposal){
       const row=el("div",undefined,"shopping-ai-item"), check=el("input");check.type="checkbox";check.checked=x.selected;check.onchange=()=>x.selected=check.checked;
       const name=input(x.name);name.maxLength=150;name.onchange=()=>{x.name=name.value.trim().slice(0,150)||x.name;};
@@ -1369,7 +1402,12 @@ function shoppingAiPage(follow=false){
     for(const x of s.favoriteProposal){const row=el("div",undefined,"shopping-picker-row"),check=el("input");check.type="checkbox";check.checked=x.selected;check.onchange=()=>x.selected=check.checked;const label=el("div");label.append(el("b",x.name),el("small",x.category));row.append(check,productVisual(x.name,x.category),label);panel.append(row);}
     panel.append(button("Enregistrer les favoris sélectionnés",()=>{let n=0;for(const x of s.favoriteProposal.filter(x=>x.selected))if(favoriteShopping(x.name,x.category,p))n++;s.favoriteProposal=[];s.status=n+" produit(s) ajouté(s) aux favoris.";shoppingAiPage();},"primary"));main.append(panel);
   }
-  if(!s.settingsOpen&&s.status&&!s.pending)main.append(el("p",s.status,"money-hint"));
+  if(!s.settingsOpen&&s.status&&!s.pending){
+    if(s.failedRequest){
+      const error=el("section",undefined,"lia-error-panel");error.setAttribute("role","status");error.append(el("h3","La réponse n’a pas abouti"),el("p",s.status),button("Réessayer la dernière demande",()=>shoppingAiSend(s.failedRequest),"primary"),button("Reformuler",()=>{const draft=s.failedRequest;s.failedRequest="";s.draft=draft;liaToggleKeyboard(s);s.textMode=true;s.showTranscript=true;shoppingAiPage(true);}));
+      main.append(error);
+    }else main.append(el("p",s.status,"money-hint"));
+  }
   shoppingAiInput=null;
   if(!s.settingsOpen&&s.textMode){
     const composer=el("div",undefined,"lia-composer");composer.id="lia-composer";
@@ -1379,7 +1417,8 @@ function shoppingAiPage(follow=false){
     composer.append(compose,send);main.after(composer);
   }
   refreshShoppingModelDownload();paintLiaTimer();
-  if(follow||(wasAtBottom&&!s.proposal.length&&!s.favoriteProposal.length))shoppingAiFollow();
+  if(s.proposal.length&&follow){requestAnimationFrame(()=>document.getElementById("lia-proposed-items")?.scrollIntoView({block:"start"}));}
+  else if(follow||(wasAtBottom&&!s.proposal.length&&!s.favoriteProposal.length))shoppingAiFollow();
   else if(same)main.scrollTop=oldScroll;
   if(!same&&s.voiceMode&&!s.pending&&!s.speechActive)shoppingAiRetry(s,350);
 }
@@ -1444,7 +1483,7 @@ function shoppingAiEvent(type,a,b){
     const s=shoppingSpeechSession||(screen==="shopping-ai"?shoppingAiSession():null);
     if(!s)return;
     if(/indisponible/i.test(a)&&s.speechActive){shoppingAiFinishSpeech(s);shoppingSpeechSession=null;if(screen==="shopping-ai"&&shoppingAiSession()===s)shoppingAiPage();else paintShoppingAiActivity();}
-    if(s.voicePhase!=="idle")shoppingAiSetVoice(s,a==="Je t’écoute…"?"listening":a==="Transcription…"?"transcribing":a==="Je te réponds…"?"speaking":"idle",a);
+    if(a==="Je te réponds…"){shoppingAiSetVoice(s,"speaking",a);}else if(!s.pending&&!s.speechActive&&s.voicePhase!=="idle"&&!s.failedRequest&&shoppingAiPrefs().micMuted!==true){shoppingAiSetVoice(s,a==="Je t’écoute…"?"listening":a==="Transcription…"?"transcribing":"idle",a);}
     return;
   }
   if(type==="shopping-ai-voice-retry"){
@@ -1458,7 +1497,7 @@ function shoppingAiEvent(type,a,b){
   }
   if(type==="shopping-voice"){
     if(screen==="shopping-ai"){
-      const s=shoppingAiSession();if(s.voicePhase==="idle"||shoppingAiPrefs().micMuted===true)return;
+      const s=shoppingAiSession();if(s.pending||s.speechActive||s.failedRequest||!["starting","listening","transcribing"].includes(s.voicePhase)||shoppingAiPrefs().micMuted===true)return;
       if(shoppingAiVoiceTarget==="stock"){const cfg=shoppingAiPrefs();cfg.stock=(cfg.stock+"\n"+a).trim().slice(0,5000);save();shoppingAiPage();if(s.voiceMode&&!s.settingsOpen)shoppingAiRetry(s);else shoppingAiSetVoice(s,"idle","");}
       else if(s.voiceMode){shoppingAiSend(String(a).trim());}else if(shoppingAiInput){shoppingAiInput.value=(shoppingAiInput.value+" "+a).trim().slice(0,2000);s.draft=shoppingAiInput.value;shoppingAiSetVoice(s,"idle","");}
     }return;
@@ -1488,9 +1527,9 @@ function shoppingAiEvent(type,a,b){
   s.lastTiming=timing;
   if(type==="shopping-ai-result"){
     try{const data=JSON.parse(b);if(typeof data.answer!=="string")throw Error();s.messages.push({role:"assistant",text:data.answer.slice(0,20000),requestId:a,...timing,sources:Array.isArray(data.sources)?data.sources.slice(0,6):[]});s.webQuery=typeof data.webQuery==="string"?data.webQuery.trim().slice(0,120):"";s.proposal=shoppingAiNormalize(data.items);s.favoriteProposal=shoppingAiNormalizeFavorites(data.favoriteItems);s.status="";if(completedRequest.nativeManaged){try{const info=JSON.parse(Wallet.liaSnapshot());if(info.id===a&&info.speaking){s.speechText=info.speech;s.speechShown="";s.speechActive=true;s.voicePhase="speaking";shoppingSpeechSession=s;}}catch{}}else if(s.voiceMode&&!s.earlySpoken&&!document.hidden){shoppingAiSpeak(s,data.answer.slice(0,20000));}}catch{timing.interrupted=true;s.status="Réponse invalide, réessaie.";}
-  }else {if(s.partial){s.messages.push({role:"assistant",text:s.partial+"\n[Réponse interrompue – liste non validée.]",requestId:a,...timing});if(!completedRequest.nativeManaged&&s.voiceMode&&!s.earlySpoken&&!document.hidden)shoppingAiSpeak(s,s.partial);}s.status=b;}
+  }else {if(s.partial){s.messages.push({role:"assistant",text:s.partial+"\n[Réponse interrompue – liste non validée.]",requestId:a,...timing});if(!completedRequest.nativeManaged&&s.voiceMode&&!s.earlySpoken&&!document.hidden)shoppingAiSpeak(s,s.partial);}s.status=b||"La réponse locale a été interrompue.";s.failedRequest=completedRequest.request;s.voicePhase="idle";s.voiceStatus="";clearTimeout(s.voiceTimer);s.voiceTimer=null;}
   s.partial="";s.recoveredRequest=a;liaSaveHistory(p,s);
-  if(screen==="shopping-ai"&&profile().id===p.id){shoppingAiPage();if(s.voiceMode&&s.voicePhase!=="speaking")shoppingAiRetry(s);}
+  if(screen==="shopping-ai"&&profile().id===p.id){shoppingAiPage(true);if(s.voiceMode&&!s.failedRequest&&s.voicePhase!=="speaking")shoppingAiRetry(s);}
   else {s.unread=true;paintShoppingAiActivity();}
 }
 
