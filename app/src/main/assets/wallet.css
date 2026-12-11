@@ -739,3 +739,6 @@ html[data-palette="white"] .settings-card .profile-ai-delete{color:#a62323}
 .lia-mute{display:grid;place-items:center;width:40px;min-height:40px;padding:0;border:1px solid var(--line);border-radius:14px;background:transparent}
 .lia-mute svg{width:21px;height:21px}
 .lia-mute[aria-pressed=true]{color:#e47b7b;border-color:#e47b7b}
+
+/* Keep primary settings actions separated from their heading. */
+body[data-screen="settings"] .settings-card > .settings-card-head + button{display:flex;width:100%;align-items:center;justify-content:center;gap:7px;margin-top:16px;box-sizing:border-box}
