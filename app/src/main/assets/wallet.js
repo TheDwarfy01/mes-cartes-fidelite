@@ -1233,6 +1233,28 @@ function shoppingAiLocalAction(p,s,text){
   if(s.inventoryAwait&&/\b(?:recettes?|menus?|courses|manquants?|manque)\b/.test(q))s.inventoryAwait=false;
   return false;
 }
+// Only explicit household statements can propose durable memory changes.
+function liaFamilyMemory(p,s,text){
+  const q=liaText(text),cfg=shoppingAiPrefs(p);
+  if(s.memoryProposal){
+    const proposal=s.memoryProposal;s.memoryProposal=null;
+    if(/^(?:oui|oui merci|oui retiens le|oui enregistre|enregistre|confirme|d accord|vas y)$/.test(q)){
+      const previous={...cfg};Object.assign(cfg,proposal,{people:proposal.adults+proposal.children});
+      try{save();}catch{for(const k of Object.keys(cfg))if(!Object.hasOwn(previous,k))delete cfg[k];Object.assign(cfg,previous);shoppingAiLocalReply(s,text,"Je n’ai pas pu enregistrer ton foyer. Réessaie dans mes réglages.",true);return true;}
+      shoppingAiLocalReply(s,text,"C’est enregistré : "+cfg.adults+" adulte(s) et "+cfg.children+" enfant(s) dans ton foyer habituel.",true);return true;
+    }
+    if(/^(?:non|non merci|annule|ne retiens pas|ne change rien)$/.test(q)){shoppingAiLocalReply(s,text,"D’accord, je ne modifie pas ton foyer habituel.",true);return true;}
+  }
+  const numbers={zero:0,un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10};
+  const parse=v=>Object.hasOwn(numbers,v)?numbers[v]:Number(v);
+  const number="(?:[0-9]|[12][0-9]|30|zero|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
+  const match=new RegExp("^(?:(?:retiens que|memorise que) )?(?:nous sommes|on est|il y a|notre foyer compte) ("+number+") (adultes?|enfants?) et ("+number+") (adultes?|enfants?)(?: (?:a la maison|dans notre foyer|chez nous))?$").exec(q);
+  if(!match||match[2].replace(/s$/,"")===match[4].replace(/s$/,""))return false;
+  const first=parse(match[1]),second=parse(match[3]),adults=match[2].startsWith("adulte")?first:second,children=first+second-adults;
+  if(adults+children<1||adults+children>30)return false;
+  s.memoryProposal={adults,children};
+  shoppingAiLocalReply(s,text,"Veux-tu que je retienne "+adults+" adulte(s) et "+children+" enfant(s) pour tes prochaines listes de courses ?",true);return true;
+}
 function shoppingAiSend(text,approvedWebQuery=""){
   const p=profile(),s=shoppingAiSession(p),cfg=shoppingAiPrefs(p);
   text=String(text||"").trim().slice(0,2000);
@@ -1244,6 +1266,7 @@ function shoppingAiSend(text,approvedWebQuery=""){
 
   s.startedAt=performance.now();s.lastTiming=null;
   shoppingAiPauseAudio(s);
+  if(!approvedWebQuery&&liaFamilyMemory(p,s,text))return;
   let intent=approvedWebQuery?"":liaIntent(text);
   if(!approvedWebQuery){
     const q=liaText(text);
@@ -1362,10 +1385,10 @@ function shoppingAiPage(follow=false){
   const historyRow=el("label",undefined,"lia-memory-toggle");historyRow.append(el("span","Autoriser les anciennes listes"),history);habits.body.append(historyRow);
   const store=()=>{
     const next={...cfg},hasBoth=adults.value!==""&&children.value!=="",a=Number(adults.value),c=Number(children.value);
-    if(hasBoth&&(!Number.isInteger(a)||!Number.isInteger(c)||a<0||c<0||a+c<1||a+c>30)){totalHint.textContent="Indique un total de 1 à 30 personnes.";return;}
-    if(hasBoth){next.adults=a;next.children=c;next.people=a+c;}
+    const validFamily=hasBoth&&Number.isInteger(a)&&Number.isInteger(c)&&a>=0&&c>=0&&a+c>=1&&a+c<=30;
+    if(validFamily){next.adults=a;next.children=c;next.people=a+c;}
     else if(adults.value===""&&children.value===""){delete next.adults;delete next.children;next.people=Math.max(1,Math.min(30,Math.round(Number(people.value)||Number(cfg.people)||4)));}
-    else{totalHint.textContent="Renseigne aussi le deuxième nombre (0 si aucun).";return;}
+    // A partial/invalid edit keeps the previously saved composition; other settings can still be saved.
     next.days=Math.max(1,Math.min(14,Math.round(Number(days.value)||Number(cfg.days)||7)));
     const newStock=stock.value.slice(0,5000);if(newStock!==cfg.stock)next.stockUpdatedAt=new Date().toISOString();
     next.stock=newStock;next.allergies=allergy.value.slice(0,500);next.preferences=pref.value.slice(0,1500);next.budget=budget.value.slice(0,100);next.history=history.checked;
@@ -1374,7 +1397,7 @@ function shoppingAiPage(follow=false){
     for(const k of Object.keys(cfg))if(!Object.hasOwn(next,k))delete cfg[k];
     Object.assign(cfg,next);state.shoppingAi[p.id]=cfg;
     people.value=String(cfg.people);days.value=String(cfg.days);people.readOnly=!!liaHouseholdCounts(cfg);clearFamily.hidden=!people.readOnly;
-    totalHint.textContent=people.readOnly?"Total calculé automatiquement.":"Tu peux garder un total sans préciser la composition.";
+    totalHint.textContent=hasBoth&&!validFamily?"Indique un total de 1 à 30 personnes. Ancienne composition conservée.":!hasBoth&&(adults.value!==""||children.value!=="")?"Renseigne aussi le deuxième nombre (0 si aucun).":people.readOnly?"Total calculé automatiquement.":"Tu peux garder un total sans préciser la composition.";
     household.d.querySelector("small").textContent=familySummary();
     preferences.d.querySelector("small").textContent=liaPreferenceText(cfg)?"Informations enregistrées":"Non renseignées";
     inventory.d.querySelector("small").textContent=cfg.stock.trim()?"Inventaire renseigné":"Inventaire non renseigné";
@@ -1396,6 +1419,10 @@ function shoppingAiPage(follow=false){
     if(!s.voiceMode){const chips=el("div",undefined,"lia-chips");for(const [label,request] of [["Mon frigo","Fais le point sur le frigo"],["Mes ingrédients","Donner mes ingrédients"],["Mes courses","Prépare mes courses"]])chips.append(button(label,()=>{s.textMode=true;s.showTranscript=true;shoppingAiSend(request);}));welcome.append(chips);}
     main.append(welcome);
   }
+  if(!s.settingsOpen&&s.memoryProposal&&!s.pending){
+    const prompt=el("section",undefined,"lia-settings-example");prompt.append(el("b","Mémoriser ton foyer ?"),el("p",s.memoryProposal.adults+" adulte(s) et "+s.memoryProposal.children+" enfant(s)"));
+    const actions=el("div",undefined,"lia-chips");actions.append(button("Oui, retenir",()=>shoppingAiSend("oui"),"primary"),button("Non, garder mes réglages",()=>shoppingAiSend("non")));prompt.append(actions);main.append(prompt);
+  }
   if(!s.settingsOpen&&s.inventoryAwait&&!s.pending){const prompt=el("section",undefined,"lia-conversation-prompt");prompt.append(el("p","Dis-moi ce qu’il reste, ou écris tes ingrédients."));const choices=el("div",undefined,"lia-chips");choices.append(button("Écrire",()=>{if(!s.textMode)liaToggleKeyboard(s);else document.getElementById("lia-message-input")?.focus();}),button("Terminer",()=>{s.inventoryAwait=false;shoppingAiPage();}));prompt.append(choices);main.append(prompt);}
   if(!s.settingsOpen&&!s.pending&&s.messages.length&&!s.textMode&&!s.showTranscript&&!s.voiceMode){main.append(button("Voir la conversation",()=>{s.showTranscript=true;shoppingAiPage(true);},"lia-text-link"));}
   if(!s.settingsOpen&&!s.pending&&shoppingAiLastAnswer(s)){
@@ -1406,7 +1433,7 @@ function shoppingAiPage(follow=false){
   }
   const notes=el("details");notes.append(el("summary","Mes notes ("+shoppingAiNotes(p).length+")"));
   for(const n of shoppingAiNotes(p)){const row=el("div",undefined,"lia-note");row.append(el("small",new Date(n.date).toLocaleString("fr-FR")),el("p",n.text),button("Supprimer",()=>{const all=shoppingAiNotes(p),i=all.findIndex(x=>x.id===n.id);if(i<0||!confirm("Supprimer cette note ?"))return;const old=all.splice(i,1)[0];try{save();shoppingAiPage();}catch{all.splice(i,0,old);notice("Suppression impossible.");}}));notes.append(row);}
-  if(s.settingsOpen){main.append(notes,button("Effacer la conversation",()=>{if(s.pending||!confirm("Effacer la conversation actuelle ?"))return;try{s.ignoredRequest=JSON.parse(Wallet.liaSnapshot()).id;}catch{}s.messages=[];liaSaveHistory(p,s);s.proposal=[];s.favoriteProposal=[];s.inventoryAwait=false;s.partial="";s.webQuery="";s.status="";s.failedRequest="";s.draft="";s.greeted=false;s.lastTiming=null;s.startedAt=null;shoppingAiPage();}),button("Retour à la conversation",()=>liaToggleSettings(s),"primary"));}
+  if(s.settingsOpen){main.append(notes,button("Effacer la conversation",()=>{if(s.pending||!confirm("Effacer la conversation actuelle ?"))return;try{s.ignoredRequest=JSON.parse(Wallet.liaSnapshot()).id;}catch{}s.messages=[];liaSaveHistory(p,s);s.proposal=[];s.favoriteProposal=[];s.inventoryAwait=false;s.partial="";s.webQuery="";s.status="";s.failedRequest="";s.memoryProposal=null;s.draft="";s.greeted=false;s.lastTiming=null;s.startedAt=null;shoppingAiPage();}),button("Retour à la conversation",()=>liaToggleSettings(s),"primary"));}
   if(!s.settingsOpen&&s.voiceMode&&!s.showTranscript&&s.messages.length){const card=el("section",undefined,"lia-voice-summary");card.append(el("p","Conversation en cours"),button("Afficher les échanges",()=>{s.showTranscript=true;shoppingAiPage(true);},"lia-text-link"));main.append(card);}
   if(!s.settingsOpen&&s.pending){
     const timer=el("small","Temps écoulé : "+liaDuration(liaElapsed(shoppingAiRequest?.startedAt)),"lia-timing lia-timing-active");
