@@ -402,6 +402,17 @@ class WalletDeviceTest {
             assertEquals("true",js(scenario,"(()=>{shoppingAiPage();const s=shoppingAiSession(),dock=document.querySelector('#lia-voice-dock'),mascot=dock.querySelector('svg.lia-mascot'),before={...s},cfg=shoppingAiPrefs(),mute=cfg.micMuted;try{cfg.micMuted=false;s.pending=false;s.speechActive=false;s.failedRequest='';s.voicePhase='listening';shoppingAiVoiceView(s);if(dock.dataset.phase!=='listening'||!mascot)return false;s.pending=true;shoppingAiVoiceView(s);if(dock.dataset.phase!=='thinking'||getComputedStyle(mascot.querySelector('.lia-thought')).display==='none')return false;s.pending=false;s.speechActive=true;shoppingAiVoiceView(s);if(dock.dataset.phase!=='speaking'||getComputedStyle(mascot.querySelector('.lia-talk')).display==='none')return false;s.speechActive=false;s.voicePhase='idle';s.failedRequest='test';shoppingAiVoiceView(s);return dock.dataset.phase==='error'&&getComputedStyle(mascot.querySelector('.lia-sad')).display!=='none'&&dock.querySelector('svg.lia-mascot')===mascot;}finally{Object.assign(s,before);cfg.micMuted=mute;shoppingAiVoiceView(s);}})()"))
         }
     }
+    @Test fun liaNewConversationButtonOpensComposerAndArchivesPreviousChat() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            val original=js(scenario,"profile().id")
+            try {
+                assertEquals("true",js(scenario,"(()=>{const p=fresh('Test nouvelle conversation');state.profiles.push(p);state.active=p.id;save();shoppingAiPage();const s=shoppingAiSession();s.messages=[{role:'user',text:'Ancienne conversation'}];liaSaveHistory(p,s);shoppingAiPrefs(p).micMuted=true;shoppingAiPage();const b=document.querySelector('#lia-new-conversation');if(!b||b.closest('details')||!b.closest('#lia-pinned-actions'))return false;b.click();const n=shoppingAiSession();return n!==s&&n.textMode&&!n.voiceMode&&!n.settingsOpen&&n.messages.length===0&&!!document.querySelector('#lia-message-input')&&liaHistoryStore(p.id).archives.length===1&&liaHistoryStore(p.id).archives[0].messages[0].text==='Ancienne conversation';})()"))
+            } finally {
+                js(scenario,"(()=>{const original="+original+";const id=profile().id;if(id!==original){state.profiles=state.profiles.filter(p=>p.id!==id);state.active=original;save();}home();})()")
+            }
+        }
+    }
     @Test fun liaConversationDeletionAndArchivesAreProfileScoped() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

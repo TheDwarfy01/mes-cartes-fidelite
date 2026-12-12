@@ -909,6 +909,21 @@ function liaConfirmDelete(p,action,archiveId){
   dialog.addEventListener("close",()=>dialog.remove(),{once:true});
   document.body.append(dialog);dialog.showModal();
 }
+function liaStartNewConversation(p,s){
+  if(profile().id!==p.id)return;
+  const written=s.textMode||shoppingAiPrefs(p).micMuted===true;
+  if(!liaChangeConversation(p,s,"new"))return;
+  const next=shoppingAiSession(p);next.settingsOpen=false;
+  if(written){
+    next.textMode=true;next.showTranscript=true;next.voiceMode=false;
+    shoppingAiPage();main.scrollTop=0;
+    document.getElementById("lia-message-input")?.focus();
+  }else{
+    next.greeted=true;next.textMode=false;next.showTranscript=false;next.voiceMode=true;
+    shoppingAiPage();main.scrollTop=0;
+    shoppingAiListen(next);
+  }
+}
 function liaPinnedConversationActions(p,s){
   document.getElementById("lia-pinned-actions")?.remove();
   const actions=el("div",undefined,"lia-conversation-buttons lia-pinned-actions");actions.id="lia-pinned-actions";
@@ -916,7 +931,8 @@ function liaPinnedConversationActions(p,s){
   del.id="lia-delete-conversation";del.disabled=!s.messages.length&&!s.pending&&!s.failedRequest;
   const clear=button("Effacer tout l’historique",()=>liaConfirmDelete(p,"all"),"lia-conversation-delete");
   clear.id="lia-clear-history";
-  actions.append(del,clear);main.before(actions);
+  const start=button("Nouvelle conversation",()=>liaStartNewConversation(p,s),"primary lia-new-conversation");start.id="lia-new-conversation";start.prepend(walletIcon("lia"));
+  actions.append(start,del,clear);main.before(actions);
 }
 function liaConversationControls(p,s){
   const panel=el("section",undefined,"lia-conversation-controls");
@@ -925,7 +941,6 @@ function liaConversationControls(p,s){
   history.id="lia-conversation-history";history.open=!!s.historyOpen;
   history.addEventListener("toggle",()=>s.historyOpen=history.open);
   history.append(el("summary","Conversations précédentes ("+data.archives.length+")"));
-  const freshButton=button("Nouvelle conversation",()=>liaChangeConversation(p,s,"new"));freshButton.id="lia-new-conversation";history.append(freshButton);
   if(!data.archives.length)history.append(el("p","Aucune conversation archivée.","money-hint"));
   for(const entry of data.archives){
     const row=el("div",undefined,"lia-conversation-entry"),first=entry.messages?.find(m=>m.role==="user")?.text||"Conversation";
