@@ -1903,7 +1903,9 @@ function shoppingPage(){
         const amount=button(i.qty.toLocaleString("fr-FR")+" "+unitName(),()=>{
           document.getElementById("shopping-edit-dialog")?.remove();
           const d=el("dialog",undefined,"wallet-status-dialog shopping-edit-dialog");d.id="shopping-edit-dialog";
-          d.append(el("h2",i.name),quantityControls(),fav,remove,button("Fermer",()=>d.close(),"primary"));
+          const favoriteRow=el("div",undefined,"shopping-dialog-favorite");favoriteRow.append(fav,el("span","Favori"));
+          remove.append(el("span","Supprimer le produit"));remove.addEventListener("click",()=>d.close(),{once:true});
+          d.append(el("h2",i.name),quantityControls(),favoriteRow,remove,button("Fermer",()=>d.close(),"primary"));
           // Keep the list and the edited quantity synchronized on exit.
           d.addEventListener("close",()=>{d.remove();draw();},{once:true});
           document.body.append(d);d.showModal();
