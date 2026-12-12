@@ -1320,13 +1320,19 @@ function liaFamilyPlan(text,cfg){
   const number="(?:[1-9]|1[0-9]|2[0-9]|30|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze)";
   const words={un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14};
   const n=x=>Number(x)||words[x]||0;
-  const clean=q.replace(/^(?:(?:coucou|salut|bonjour|alors|non|oui|en fait|s il te plait|stp|je veux|je voudrais|j aimerais|peux tu|pourrais tu|tu peux|juste|seulement|simplement|me|fais moi|fais|prepare moi|prepare|donne moi|donne|propose moi|propose|creer|faire|preparer|avoir|une|ma|mes|la|les) )+/,"").replace(/ (?:s il te plait|stp|merci)$/,"");
-  const plain=clean.replace(/\b(?:s il te plait|stp|merci)\b/g," ").replace(/\s+/g," ").trim().replace(/\b(?:pour|sur|pendant) une semaine$/,"pour 7 jours");
-  const m=new RegExp("^liste (?:de |des )?courses pour ("+number+") (personnes?|adultes?|enfants?)(?: et ("+number+") (adultes?|enfants?))?(?: (?:pour|sur|pendant) ("+number+") jours?)?$").exec(plain);
+  const clean=q.replace(/^(?:(?:cc|coucou|salut|bonjour|bonsoir|alors|non|oui|en fait|s il te plait|stp|je veux|je voudrais|j aimerais|peux tu|pourrais tu|tu peux|juste|seulement|simplement|me|fais moi|fais|prepare moi|prepare|donne moi|donne|propose moi|propose|creer|faire|preparer|avoir|une|ma|mes|la|les) )+/,"").replace(/ (?:s il te plait|stp|merci)$/,"");
+  let plain=clean.replace(/\b(?:s il te plait|stp|merci)\b/g," ").replace(/\s+/g," ").trim().replace(/\b(?:pour|sur|pendant) une semaine$/,"pour 7 jours");
+  // Strip only an explicit, fully matched household add-on. Other qualifiers
+  // (allergies, exclusions, budget, individual items) must reach the model.
+  const homeSuffix=/ (?:et|avec|ainsi que|en incluant|incluant|plus) (?:(?:aussi|egalement) )?(?:(?:pour |les |des |l |de l |du )*)(?:produits? (?:d |de |pour l )?)?(?:entretien(?: (?:de |pour )?(?:la |ma |notre )?maison)?|hygiene(?: et (?:l )?entretien)?|menage|dph|maison)$/;
+  const wholeHome=homeSuffix.test(plain);
+  if(wholeHome)plain=plain.replace(homeSuffix,"").trim();
+  plain=plain.replace(/\b(?:pour|sur|pendant) une semaine$/,"pour 7 jours");
+  const m=new RegExp("^liste (?:de |des )?courses (?:pour )?("+number+") (personnes?|adultes?|enfants?)(?: et ("+number+") (adultes?|enfants?))?(?: (?:pour|sur|pendant) ("+number+") jours?)?$").exec(plain);
   if(!m)return null;
   if(m[3]&&(/personne/.test(m[2])||m[2].replace(/s$/,"")===m[4].replace(/s$/,"")))return null;
   const people=n(m[1])+n(m[3]),days=m[5]?n(m[5]):Number(cfg.days)||7;
-  return people>=1&&people<=30&&days>=1&&days<=14?{...cfg,people,days}:null;
+  return people>=1&&people<=30&&days>=1&&days<=14?{...cfg,people,days,wholeHome}:null;
 }
 function liaEmptyStockFollowup(text,cfg,s){
   if(liaPreferenceText(cfg))return null;
@@ -1358,7 +1364,7 @@ function liaGroceryProposal(cfg,current=[],wholeHome=false,fullFood=false){
     if(!key||/\b(?:pas|sans|plus|manque|acheter|vide)\b/.test(stock))return false;
     return (" "+stock+" ").includes(" "+key+" ");
   };
-  return base.filter(([name])=>!existing.has(liaText(name))&&!stockKnown(name)).map(([name,n,unit,category])=>({name,qty:unit==="kg"?Math.max(.1,Math.round(n*scale*10)/10):Math.max(1,Math.round(n*scale)),unit,category,selected:true}));
+  return base.filter(([name])=>!existing.has(liaText(name))&&!stockKnown(name)).map(([name,n,unit,category])=>({name,qty:unit==="kg"?Math.max(.1,Math.round(n*scale*10)/10):Math.max(1,Math.round(n*(["Hygiène","Entretien"].includes(category)?1:scale))),unit,category,selected:true}));
 }
 // Resolve only unambiguous follow-ups in an existing grocery conversation.
 function liaShoppingFollowup(text,cfg,s){
@@ -1376,7 +1382,7 @@ function liaShoppingFollowup(text,cfg,s){
   if(repeat)return lastPlan;
   if(/^pour /.test(q)){
     const plan=liaFamilyPlan("liste de courses "+q,{...cfg,days:lastPlan.days});
-    if(plan)return plan;
+    if(plan)return {...plan,wholeHome:plan.wholeHome||lastPlan.wholeHome===true};
   }
   return null;
 }
@@ -1388,8 +1394,8 @@ function liaFastShopping(p,s,text){
     s.inventoryAwait=false;s.inventoryGoal="";s.favoriteProposal=[];s.webQuery="";s.intent="shopping";
     // Keep an already prepared proposal visible when the user simply asks where it is.
     const reuse=!!liaShoppingFollowup(text,cfg,s)&&!/^(?:pour )/.test(liaText(text))&&s.proposal.length;
-    if(!reuse)s.proposal=liaGroceryProposal(plan,shoppingList(p),false,true);
-    const answer=s.proposal.length?"Voici une liste de courses pour "+plan.people+" personnes sur "+plan.days+" jours, avec les quantités à vérifier. Tu peux ajouter les produits sélectionnés à ta liste.":"Les produits proposés sont déjà dans ta liste ou ton inventaire.";
+    if(!reuse)s.proposal=liaGroceryProposal(plan,shoppingList(p),plan.wholeHome===true,true);
+    const answer=s.proposal.length?"Voici une liste de courses pour "+plan.people+" personnes sur "+plan.days+" jours"+(plan.wholeHome?", avec les produits d’hygiène et d’entretien":"")+". Vérifie les quantités et ajoute les produits sélectionnés à ta liste.":"Les produits proposés sont déjà dans ta liste ou ton inventaire.";
     shoppingAiLocalReply(s,text,answer,true);return true;
   }
   // Do not bypass the model for restrictions, named custom products or quantities.
@@ -1416,7 +1422,7 @@ function shoppingAiLocalAction(p,s,text){
     shoppingAiLocalReply(s,text,value&&shoppingAiSaveNote(p,value)?"C’est enregistré dans tes notes.":"Je n’ai pas de réponse à enregistrer, ou la sauvegarde a échoué.",true);return true;
   }
   if(/^(?:ajoute|mets|enregistre)(?: moi)? (?:ca|cela|ces produits|ces courses|cette liste(?: la)?|les produits(?: selectionnes)?|les courses) (?:a|dans|sur) (?:ma|la|mes|les) liste(?: de courses)?$/.test(q)&&rows.length){
-    const ok=shoppingAiApply(p,rows);if(ok)s.proposal=[];
+    const ok=shoppingAiApply(p,rows);if(ok){s.proposal=[];s.listAdded=true;}
     shoppingAiLocalReply(s,text,ok?"C’est ajouté à ta liste.":"Je n’ai pas pu ajouter les produits. Vérifie les quantités.",true);return true;
   }
   if(/^(?:ajoute|mets|enregistre)(?: moi)? (?:ca|cela|ces produits|ces courses|cette liste(?: la)?|les produits(?: selectionnes)?|les courses) (?:en|dans|comme|a) (?:tant que )?(?:(?:mes|les) )?favoris$/.test(q)&&(rows.length||s.favoriteProposal.some(x=>x.selected))){
@@ -1695,7 +1701,7 @@ function shoppingAiPage(follow=false){
       const quantity=el("div",undefined,"shopping-ai-product-quantity");quantity.append(qty,unit);
       row.append(head,quantity);panel.append(row);
     }
-    panel.append(button("Ajouter les produits sélectionnés",()=>{if(shoppingAiApply(p,s.proposal)){s.proposal=[];s.status="Produits ajoutés à ta liste.";shoppingAiPage();}},"primary"));
+    panel.append(button("Ajouter les produits sélectionnés",()=>{if(shoppingAiApply(p,s.proposal)){s.proposal=[];s.listAdded=true;s.status="Produits ajoutés à ta liste.";shoppingAiPage(true);}},"primary"));
     main.append(panel);
   }
   if(!s.settingsOpen&&s.favoriteProposal?.length){
@@ -1708,6 +1714,10 @@ function shoppingAiPage(follow=false){
       const error=el("section",undefined,"lia-error-panel");error.setAttribute("role","status");error.append(el("h3","La réponse n’a pas abouti"),el("p",s.status),button("Réessayer la dernière demande",()=>shoppingAiSend(s.failedRequest),"primary"),button("Reformuler",()=>{const draft=s.failedRequest;s.failedRequest="";s.draft=draft;liaToggleKeyboard(s);s.textMode=true;s.showTranscript=true;shoppingAiPage(true);}));
       main.append(error);
     }else main.append(el("p",s.status,"money-hint"));
+  }
+  if(!s.settingsOpen&&!s.pending&&s.listAdded){
+    const open=button("Voir ma liste de courses ("+shoppingList(p).filter(x=>!x.done).length+" à acheter)",shoppingPage,"primary shopping-main");
+    open.id="lia-open-shopping-list";open.prepend(walletIcon("cart"));main.append(open);
   }
   shoppingAiInput=null;
   if(!s.settingsOpen&&s.textMode){

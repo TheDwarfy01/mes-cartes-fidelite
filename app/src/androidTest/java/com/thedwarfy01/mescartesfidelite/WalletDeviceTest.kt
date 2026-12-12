@@ -467,6 +467,12 @@ class WalletDeviceTest {
             assertEquals("true",js(scenario,"(()=>{shoppingAiSend('bonjour');const m=shoppingAiSession().messages.at(-1);return Number.isFinite(m.durationMs)&&m.durationMs>=0&&liaDuration(650)==='650 ms';})()"))
         }
     }
+    @Test fun liaFamilyShoppingWithHouseholdProductsRecognizesShortGreeting() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true",js(scenario,"(()=>{const cfg={people:4,days:7,preferences:'',allergies:'aucune',budget:''},q='Cc une liste de courses 2 adultes et 2 enfants et pour l’entretien de la maison',plan=liaFamilyPlan(q,cfg);if(!plan||plan.people!==4||plan.days!==7||!plan.wholeHome)return false;const rows=liaGroceryProposal(plan,[],plan.wholeHome,true);return rows.some(x=>x.category==='Entretien')&&rows.some(x=>x.category==='Hygiène')&&rows.some(x=>x.name==='Carottes')&&liaFamilyPlan(q+' sans lait',cfg)===null&&liaFamilyPlan(q,{...cfg,allergies:'arachides'})===null&&liaFamilyPlan('liste de courses pour 2 adultes et 2 enfants pour une semaine avec des produits d’entretien',cfg)?.days===7;})()"))
+        }
+    }
     @Test fun liaSpokenGroceryRequestAndFollowupsUseLocalFastPath() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
