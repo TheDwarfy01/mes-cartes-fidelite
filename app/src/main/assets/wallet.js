@@ -408,6 +408,7 @@ function button(label, fn, cls) {
 function page(id, title) {
   if(pickerCleanup){pickerCleanup();pickerCleanup=null;}
   if(screen==="shopping-ai"&&id!=="shopping-ai"){const s=shoppingAiSession();clearTimeout(s.voiceTimer);s.voiceTimer=null;Wallet.shoppingStopListening();if(s.voicePhase==="listening"||s.voicePhase==="transcribing"){s.voicePhase="idle";s.voiceStatus="";}document.getElementById("lia-voice-dock")?.remove();document.getElementById("lia-composer")?.remove();}
+  if(id!=="shopping-ai"){document.getElementById("lia-pinned-actions")?.remove();document.getElementById("lia-delete-dialog")?.remove();}
   screen = id;
   document.body.dataset.screen = id;
   main.replaceChildren();
@@ -889,16 +890,36 @@ function liaChangeConversation(p,s,action,archiveId){
   shoppingAiSessions.delete(p.id);
   const next=shoppingAiSession(p);next.settingsOpen=settingsOpen;next.textMode=textMode;next.showTranscript=action==="restore"||textMode;
   notice(action==="all"?"Historique des conversations effacé.":action==="delete"?"Conversation supprimée.":action==="restore"?"Conversation ouverte.":"Nouvelle conversation.");
-  shoppingAiPage();return true;
+  shoppingAiPage();main.scrollTop=0;return true;
+}
+function liaConfirmDelete(p,action,archiveId){
+  document.getElementById("lia-delete-dialog")?.remove();
+  const all=action==="all",archive=action==="remove-archive";
+  const title=all?"Effacer tout l’historique ?":archive?"Supprimer cette ancienne conversation ?":"Supprimer la conversation actuelle ?";
+  const description=all?"La conversation actuelle et les anciennes conversations de ce profil seront effacées. Tes listes de courses, notes et préférences seront conservées.":archive?"Cette ancienne conversation sera définitivement supprimée.":"Les messages affichés seront définitivement supprimés. Les anciennes conversations restent disponibles.";
+  const dialog=el("dialog",undefined,"wallet-status-dialog lia-delete-dialog");dialog.id="lia-delete-dialog";
+  const heading=el("h2",title);heading.id="lia-delete-title";dialog.setAttribute("aria-labelledby",heading.id);
+  const confirmButton=button(all?"Effacer définitivement":"Supprimer définitivement",()=>{
+    if(profile().id!==p.id||screen!=="shopping-ai"){dialog.close();return;}
+    dialog.close();
+    if(liaChangeConversation(p,shoppingAiSession(p),action,archiveId))main.scrollTop=0;
+  },"lia-confirm-danger");confirmButton.id="lia-delete-confirm";
+  const cancel=button("Annuler",()=>dialog.close());cancel.id="lia-delete-cancel";cancel.autofocus=true;
+  dialog.append(heading,el("p",description),confirmButton,cancel);
+  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+  document.body.append(dialog);dialog.showModal();
+}
+function liaPinnedConversationActions(p,s){
+  document.getElementById("lia-pinned-actions")?.remove();
+  const actions=el("div",undefined,"lia-conversation-buttons lia-pinned-actions");actions.id="lia-pinned-actions";
+  const del=button("Supprimer la conversation",()=>liaConfirmDelete(p,"delete"),"lia-conversation-delete");
+  del.id="lia-delete-conversation";del.disabled=!s.messages.length&&!s.pending&&!s.failedRequest;
+  const clear=button("Effacer tout l’historique",()=>liaConfirmDelete(p,"all"),"lia-conversation-delete");
+  clear.id="lia-clear-history";
+  actions.append(del,clear);main.before(actions);
 }
 function liaConversationControls(p,s){
   const panel=el("section",undefined,"lia-conversation-controls");
-  const actions=el("div",undefined,"lia-conversation-buttons");
-  const del=button("Supprimer la conversation",()=>{if(confirm("Supprimer définitivement la conversation actuelle ? Les anciennes conversations restent disponibles."))liaChangeConversation(p,s,"delete");},"lia-conversation-delete");
-  del.id="lia-delete-conversation";del.disabled=!s.messages.length&&!s.pending&&!s.failedRequest;
-  const clear=button("Effacer tout l’historique",()=>{if(confirm("Supprimer définitivement la conversation actuelle et toutes les anciennes conversations de ce profil ? Tes listes de courses, notes et préférences seront conservées."))liaChangeConversation(p,s,"all");},"lia-conversation-delete");
-  clear.id="lia-clear-history";
-  actions.append(del,clear);panel.append(actions);
   const data=liaHistoryStore(p.id);
   const history=el("details",undefined,"lia-conversation-history");
   history.id="lia-conversation-history";history.open=!!s.historyOpen;
@@ -910,7 +931,7 @@ function liaConversationControls(p,s){
     const row=el("div",undefined,"lia-conversation-entry"),first=entry.messages?.find(m=>m.role==="user")?.text||"Conversation";
     row.append(el("b",String(first).slice(0,100)),el("small",new Date(entry.date).toLocaleString("fr-FR")));
     const buttons=el("div",undefined,"lia-conversation-buttons");
-    buttons.append(button("Ouvrir",()=>liaChangeConversation(p,s,"restore",entry.id)),button("Supprimer",()=>{if(confirm("Supprimer cette ancienne conversation ?"))liaChangeConversation(p,s,"remove-archive",entry.id);},"lia-conversation-delete"));row.append(buttons);history.append(row);
+    buttons.append(button("Ouvrir",()=>liaChangeConversation(p,s,"restore",entry.id)),button("Supprimer",()=>liaConfirmDelete(p,"remove-archive",entry.id),"lia-conversation-delete"));row.append(buttons);history.append(row);
   }
   panel.append(history);return panel;
 }
@@ -1467,6 +1488,7 @@ function shoppingAiPage(follow=false){
   const p=profile(),s=shoppingAiSession(p),cfg=shoppingAiPrefs(p);
   if(s.unread){s.unread=false;s.showTranscript=true;}
   shoppingAiVoiceDock(s);
+  liaPinnedConversationActions(p,s);
   const intro=el("section",undefined,"lia-settings-page");
   const heading=el("div",undefined,"lia-settings-heading");
   heading.append(el("h1","Ce que Lia retient"),el("p","Facultatif. Discute normalement avec Lia : ces informations servent seulement à personnaliser les réponses."));
@@ -2911,6 +2933,7 @@ window.walletEvent = (type, a, b, c, d) => {
   }
 };
 window.goBack = () => {
+  const deletion=document.querySelector("#lia-delete-dialog[open]");if(deletion){deletion.close();return;}
   const status=document.querySelector("#wallet-status-dialog[open]");if(status){status.close();return;}
   const support=document.querySelector("#settings-support-dialog[open]");if(support){support.close();return;}
   if(screen==="brand-review"){endBrandReview();return;}

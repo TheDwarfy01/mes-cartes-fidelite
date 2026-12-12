@@ -829,3 +829,9 @@ header .wallet-status-icon>svg{width:21px;height:21px;flex-shrink:0}
 .lia-conversation-history>button{width:100%;margin:5px 0}
 .lia-conversation-entry{border-top:1px solid var(--line);padding:10px 0;display:grid;gap:6px;overflow-wrap:anywhere}
 .lia-conversation-entry small{opacity:.75;font-size:12px}
+
+/* Keep conversation controls reachable while the message list scrolls. */
+.lia-pinned-actions{flex:none;width:calc(100% - 32px);max-width:628px;margin:0 auto 6px;padding:0;gap:8px}
+.lia-pinned-actions button{min-height:40px;padding:6px 5px;font-size:12px}
+.lia-pinned-actions button:disabled{opacity:.45}
+.lia-delete-dialog .lia-confirm-danger{background:#a82d35;border:1px solid #a82d35;color:#fff;font-weight:700}
