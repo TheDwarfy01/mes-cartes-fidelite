@@ -1192,7 +1192,8 @@ function liaMascot(){
       <path d="M19 36 H77" stroke="#84929e" stroke-width="2"/><path d="M21 38 H75" stroke="#fff" stroke-opacity=".7"/>
       <rect x="22" y="11" width="7" height="80" rx="3.5" fill="url(#lia-glass)"/>
       <rect x="69" y="16" width="4.5" height="13" rx="2.25" fill="#657584"/><rect x="69" y="44" width="4.5" height="16" rx="2.25" fill="#657584"/>
-      <circle cx="33" cy="22" r="5.6" fill="#85939d"/><circle class="lia-mascot-led" cx="33" cy="22" r="3.7"/>
+      <rect class="lia-display-frame" x="30" y="10" width="36" height="24" rx="6" fill="#7b8995"/><rect class="lia-display-screen" x="31.5" y="11.5" width="33" height="21" rx="4.5" fill="#182632"/>
+      <circle cx="24" cy="22" r="3.3" fill="#71818c"/><circle class="lia-mascot-led" cx="24" cy="22" r="2.1"/>
       <path class="lia-brow lia-brow-left" d="M29 48 Q35 44 41 48" fill="none" stroke="#506171" stroke-width="2" stroke-linecap="round"/>
       <path class="lia-brow lia-brow-right" d="M48 48 Q54 44 60 48" fill="none" stroke="#506171" stroke-width="2" stroke-linecap="round"/>
       <g class="lia-mascot-eyes"><g class="lia-pupil-left"><ellipse cx="35" cy="57" rx="5.5" ry="7.5" fill="#263643"/><circle cx="33.5" cy="54.5" r="1.9" fill="#fff"/></g><g class="lia-pupil-right"><ellipse cx="54" cy="57" rx="5.5" ry="7.5" fill="#263643"/><circle cx="52.5" cy="54.5" r="1.9" fill="#fff"/></g></g>
@@ -1200,21 +1201,24 @@ function liaMascot(){
       <g class="lia-smile"><path d="M36 72 Q45 76 54 72 Q54 83 45 83 Q36 83 36 72Z" fill="#344653"/><path d="M40 79 Q45 76 50 79 Q48 82 45 82 Q42 82 40 79Z" fill="#f0a3b2"/></g>
       <g class="lia-talk"><ellipse cx="45" cy="77" rx="8" ry="6" fill="#344653"/><ellipse cx="45" cy="80" rx="4.5" ry="2" fill="#f0a3b2"/></g>
       <path class="lia-sad" d="M38 81 Q45 72 52 81" stroke="#344653" stroke-width="2.8" stroke-linecap="round" fill="none"/>
-      <g class="lia-thought"><circle cx="42" cy="23" r="1.5"/><circle cx="48" cy="23" r="1.5"/><circle cx="54" cy="23" r="1.5"/></g>
+      <g class="lia-thought lia-screen-icon" fill="none" stroke="#ffe0a2" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M37 20a7 7 0 0 1 11-6 7 7 0 0 1 11 6c0 3-2 5-5 5h-3l-5 5v-5h-3c-3 0-6-2-6-5Z"/><circle cx="42" cy="20" r="1" fill="#ffe0a2" stroke="none"/><circle cx="48" cy="20" r="1" fill="#ffe0a2" stroke="none"/><circle cx="54" cy="20" r="1" fill="#ffe0a2" stroke="none"/></g>
       <g class="lia-expression-extra" stroke-linecap="round" stroke-linejoin="round">
         <path class="lia-mouth-neutral" d="M39 77 Q45 79 51 77" stroke="#344653" stroke-width="2.5" fill="none"/>
         <ellipse class="lia-mouth-surprised" cx="45" cy="77" rx="4.4" ry="5.6" fill="#344653"/>
         <path class="lia-mouth-worried" d="M37 79 Q41 73 45 77 Q49 81 53 75" stroke="#344653" stroke-width="2.4" fill="none"/>
         <g class="lia-happy-eyes" stroke="#263643" stroke-width="2.8" fill="none"><path d="M30 59 Q35 50 40 59"/><path d="M49 59 Q54 50 59 59"/></g>
         <g class="lia-closed-eyes" stroke="#263643" stroke-width="2.5" fill="none"><path d="M30 57 Q35 61 40 57"/><path d="M49 57 Q54 61 59 57"/></g>
-        <g class="lia-start-symbol" stroke="#4285f4" stroke-width="1.9" fill="none"><path d="M45 19a4 4 0 1 1-4 4"/><path d="M41 19v4h4"/></g>
-        <g class="lia-transcript-symbol" stroke="#4285f4" stroke-width="1.7"><path d="M41 19h14M41 23h10M41 27h13"/></g>
-        <g class="lia-text-symbol" stroke="#64748b" stroke-width="1.5" fill="none"><rect x="41" y="18" width="17" height="10" rx="2"/><path d="M44 21h2m2 0h2m2 0h2M45 24h9"/></g>
-        <g class="lia-settings-symbol" stroke="#64748b" stroke-width="1.6" fill="none"><circle cx="49" cy="23" r="4"/><path d="M49 16v3m0 8v3m-7-7h3m8 0h3m-12-5 2 2m6 6 2 2m0-10-2 2m-6 6-2 2"/></g>
-        <g class="lia-muted-symbol" stroke="#c96868" stroke-width="1.9" fill="none"><rect x="46" y="17" width="6" height="10" rx="3"/><path d="M42 19l14 11"/></g>
-        <g class="lia-error-symbol" stroke="#d95d62" stroke-width="2.5"><path d="M49 17v7"/><circle cx="49" cy="28" r=".6" fill="#d95d62"/></g>
-        <g class="lia-micerror-symbol" stroke="#d95d62" stroke-width="2" fill="none"><path d="M43 18l12 10m0-10L43 28"/></g>
-        <g class="lia-success-symbol" stroke="#24b879" stroke-width="2.6" fill="none"><path d="m43 23 4 4 9-9"/></g>
+        <g class="lia-idle-symbol lia-screen-icon" stroke="#e2e8f0" stroke-width="2.4" fill="none"><path d="M48 13v8M42 16a8 8 0 1 0 12 0"/></g>
+        <g class="lia-start-symbol lia-screen-icon" stroke="#9bceff" stroke-width="2.1" fill="none"><rect x="39" y="13" width="7" height="11" rx="3.5"/><path d="M36 21v1a6.5 6.5 0 0 0 13 0v-1M42.5 28v3m-4 0h8M56 16v8m-4-4h8"/></g>
+        <g class="lia-listen-symbol lia-screen-icon" stroke="#a1f2c8" stroke-width="2.2" fill="none"><rect x="44" y="13.5" width="8" height="12" rx="4"/><path d="M40 21v1a8 8 0 0 0 16 0v-1M48 30v1m-4 0h8"/></g>
+        <g class="lia-transcript-symbol lia-screen-icon" stroke="#9bceff" stroke-width="1.9" fill="none"><path d="M35 17v9m4-12v15m4-11v8M46 22h3m-2-2 2 2-2 2"/><rect x="51" y="15" width="10" height="14" rx="1.5"/><path d="M54 19h4m-4 3h4m-4 3h3"/></g>
+        <g class="lia-speaking-symbol lia-screen-icon" stroke="#dbc8ff" stroke-width="2.2" fill="none"><path d="M36 19h5l7-5v16l-7-5h-5z"/><path d="M52 18a6 6 0 0 1 0 8m4-11a10 10 0 0 1 0 14"/></g>
+        <g class="lia-text-symbol lia-screen-icon" stroke="#e2e8f0" stroke-width="1.9" fill="none"><rect x="35.5" y="15" width="25" height="15" rx="2.5"/><path d="M40 19h2m4 0h2m4 0h2m3 0h.5M40 23h2m4 0h2m4 0h2m3 0h.5M43 26.5h11"/></g>
+        <g class="lia-settings-symbol lia-screen-icon" stroke="#e2e8f0" stroke-width="2" fill="none"><path d="M46 13h4l1 3 3 1 3-1 2 4-2 2v3l2 2-2 3-3-1-3 1-1 2h-4l-1-2-3-1-3 1-2-3 2-2v-3l-2-2 2-4 3 1 3-1z"/><circle cx="48" cy="22.5" r="3.5"/></g>
+        <g class="lia-muted-symbol lia-screen-icon" stroke="#ffb5b5" stroke-width="2.1" fill="none"><rect x="44" y="13" width="8" height="12" rx="4"/><path d="M40 21v1a8 8 0 0 0 16 0v-1M48 30v1m-4 0h8M36 13l24 18" stroke-linecap="round"/></g>
+        <g class="lia-error-symbol lia-screen-icon" stroke="#ffb5b5" stroke-width="2.2" fill="none"><path d="M48 13 60 30H36Z"/><path d="M48 19v5"/><circle cx="48" cy="27" r=".7" fill="#ffb5b5"/></g>
+        <g class="lia-micerror-symbol lia-screen-icon" stroke="#ffb5b5" stroke-width="2.1" fill="none"><rect x="38" y="13" width="7" height="11" rx="3.5"/><path d="M35 21v1a6.5 6.5 0 0 0 13 0v-1M41.5 28v3m-4 0h8M53 18l7 8m0-8-7 8"/></g>
+        <g class="lia-success-symbol lia-screen-icon" stroke="#a1f2c8" stroke-width="2.7" fill="none"><circle cx="48" cy="22" r="9"/><path d="m43 22 3.5 4 7-8"/></g>
       </g>
     </g>`;
   return svg;

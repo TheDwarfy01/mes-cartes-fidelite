@@ -904,3 +904,17 @@ html:is([data-palette="black"],[data-palette="white"]) .lia-voice-dock .lia-orb{
 @keyframes lia-cute-cheer{0%,100%{transform:rotate(0)}40%{transform:rotate(32deg)}}
 @keyframes lia-cute-idle{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
 @media(prefers-reduced-motion:reduce){.lia-mascot,.lia-mascot *{animation:none!important}}
+
+/* High-contrast fridge display: recognizable icons, not tiny abstract marks. */
+.lia-voice-dock .lia-mascot-led{stroke:none}
+.lia-voice-dock .lia-screen-icon{stroke-linecap:round;stroke-linejoin:round}
+.lia-voice-dock[data-expression="idle"] .lia-idle-symbol,
+.lia-voice-dock[data-expression="listening"] .lia-listen-symbol,
+.lia-voice-dock[data-expression="speaking"] .lia-speaking-symbol{display:block}
+.lia-voice-dock[data-expression="thinking"] .lia-thought{fill:none}
+.lia-voice-dock[data-expression="starting"] .lia-start-symbol,
+.lia-voice-dock[data-expression="settings"] .lia-settings-symbol,
+.lia-voice-dock[data-expression="transcribing"] .lia-transcript-symbol{animation:none}
+.lia-voice-dock[data-expression="speaking"] .lia-speaking-symbol path:last-child{animation:lia-display-pulse 1.1s ease-in-out infinite}
+@keyframes lia-display-pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@media(prefers-reduced-motion:reduce){.lia-mascot,.lia-mascot *{animation:none!important}}
