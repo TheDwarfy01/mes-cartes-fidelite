@@ -835,3 +835,33 @@ header .wallet-status-icon>svg{width:21px;height:21px;flex-shrink:0}
 .lia-pinned-actions button{min-height:40px;padding:6px 5px;font-size:12px}
 .lia-pinned-actions button:disabled{opacity:.45}
 .lia-delete-dialog .lia-confirm-danger{background:#a82d35;border:1px solid #a82d35;color:#fff;font-weight:700}
+
+/* Expressive offline vector fridge; state follows the existing Lia voice state machine. */
+.lia-voice-dock .lia-orb{width:74px;height:86px;background:radial-gradient(ellipse at center,#8598aa24,transparent 70%);filter:none}
+html:is([data-palette="black"],[data-palette="white"]) .lia-voice-dock .lia-orb{filter:none}
+.lia-mascot{display:block;width:74px;height:83px;overflow:visible;pointer-events:none}
+.lia-mascot-body{transform-box:fill-box;transform-origin:center bottom}
+.lia-mascot-eyes,.lia-pupil-left,.lia-pupil-right,.lia-talk,.lia-arm,.lia-brow{transform-box:fill-box;transform-origin:center}
+.lia-mascot-eyes{animation:lia-cute-blink 4.8s infinite}
+.lia-mascot-led{fill:var(--lia-phase-color,#8993a2)}
+.lia-talk,.lia-sad,.lia-thought{display:none}
+.lia-voice-dock[data-phase="listening"] .lia-mascot-body{animation:lia-cute-listen 1.65s ease-in-out infinite}
+.lia-voice-dock[data-phase="listening"] .lia-mascot-eyes{animation:none;transform:scaleY(1.12)}
+.lia-voice-dock[data-phase="speaking"] .lia-smile,.lia-voice-dock[data-phase="error"] .lia-smile,.lia-voice-dock[data-phase="micerror"] .lia-smile{display:none}
+.lia-voice-dock[data-phase="speaking"] .lia-talk{display:block;animation:lia-cute-talk .7s ease-in-out infinite}
+.lia-voice-dock[data-phase="speaking"] .lia-arm-right{animation:lia-cute-wave 1.3s ease-in-out infinite;transform-origin:left center}
+.lia-voice-dock[data-phase="thinking"] .lia-mascot-body,.lia-voice-dock[data-phase="transcribing"] .lia-mascot-body{animation:lia-cute-think 2s ease-in-out infinite}
+.lia-voice-dock[data-phase="thinking"] .lia-thought,.lia-voice-dock[data-phase="transcribing"] .lia-thought{display:block;fill:var(--lia-phase-color)}
+.lia-thought circle{animation:lia-cute-dot 1.2s ease-in-out infinite}.lia-thought circle:nth-child(2){animation-delay:.2s}.lia-thought circle:nth-child(3){animation-delay:.4s}
+.lia-voice-dock[data-phase="thinking"] .lia-pupil-left,.lia-voice-dock[data-phase="thinking"] .lia-pupil-right{transform:translate(1px,-1.5px)}
+.lia-voice-dock[data-phase="error"] .lia-sad,.lia-voice-dock[data-phase="micerror"] .lia-sad{display:block}
+.lia-voice-dock[data-phase="error"] .lia-brow-left,.lia-voice-dock[data-phase="micerror"] .lia-brow-left{transform:rotate(-18deg)}
+.lia-voice-dock[data-phase="error"] .lia-brow-right,.lia-voice-dock[data-phase="micerror"] .lia-brow-right{transform:rotate(18deg)}
+.lia-voice-dock[data-phase="muted"] .lia-mascot-eyes{animation:none;transform:scaleY(.65)}
+@keyframes lia-cute-blink{0%,43%,47%,91%,95%,100%{transform:scaleY(1)}45%,93%{transform:scaleY(.08)}}
+@keyframes lia-cute-listen{0%,100%{transform:rotate(0)}50%{transform:rotate(-5deg) translateY(-1px)}}
+@keyframes lia-cute-talk{0%,100%{transform:scale(.8,.35)}20%{transform:scale(.95,1.15)}42%{transform:scale(1.1,.65)}65%{transform:scale(.8,1.3)}82%{transform:scale(1,.4)}}
+@keyframes lia-cute-wave{0%,100%{transform:rotate(0)}50%{transform:rotate(-12deg)}}
+@keyframes lia-cute-think{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(3deg)}}
+@keyframes lia-cute-dot{0%,100%{opacity:.3}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.lia-mascot,.lia-mascot *{animation:none!important}}

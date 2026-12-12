@@ -1168,13 +1168,44 @@ function liaToggleSettings(s){
   const open=!s.settingsOpen;shoppingAiPauseAudio(s);s.settingsOpen=open;shoppingAiPage();
   if(!open&&s.voiceMode&&!s.pending)shoppingAiRetry(s,350);
 }
+// Inline vector mascot: all expressions follow the actual assistant phase, offline.
+function liaMascot(){
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 100 112");svg.setAttribute("class","lia-mascot");svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
+  svg.innerHTML=`
+    <defs>
+      <linearGradient id="lia-metal" x1="0" x2="1" y1="0" y2="0.8"><stop stop-color="#fff"/><stop offset=".46" stop-color="#e1e7eb"/><stop offset="1" stop-color="#9faab5"/></linearGradient>
+      <linearGradient id="lia-side" x1="0" x2="1"><stop stop-color="#b5c1cb"/><stop offset="1" stop-color="#637180"/></linearGradient>
+      <linearGradient id="lia-glass" x2=".8" y2="1"><stop stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    </defs>
+    <ellipse class="lia-mascot-shadow" cx="50" cy="104" rx="35" ry="5" fill="#121923" opacity=".22"/>
+    <g class="lia-mascot-body">
+      <path class="lia-arm lia-arm-left" d="M22 64 Q10 62 12 76 Q14 81 20 76" fill="none" stroke="#aab7c3" stroke-width="7" stroke-linecap="round"/>
+      <path class="lia-arm lia-arm-right" d="M77 64 Q89 62 88 76 Q86 81 80 76" fill="none" stroke="#aab7c3" stroke-width="7" stroke-linecap="round"/>
+      <rect x="28" y="95" width="17" height="9" rx="4.5" fill="#778491"/><rect x="59" y="95" width="17" height="9" rx="4.5" fill="#778491"/>
+      <rect x="21" y="7" width="64" height="92" rx="16" fill="url(#lia-side)" stroke="#d3dce4" stroke-width="1"/>
+      <rect x="17" y="7" width="62" height="90" rx="15" fill="url(#lia-metal)" stroke="#f4f7fa" stroke-width="1.5"/>
+      <path d="M19 36 H77" stroke="#84929e" stroke-width="2"/><path d="M21 38 H75" stroke="#fff" stroke-opacity=".7"/>
+      <rect x="22" y="11" width="7" height="80" rx="3.5" fill="url(#lia-glass)"/>
+      <rect x="69" y="16" width="4.5" height="13" rx="2.25" fill="#657584"/><rect x="69" y="44" width="4.5" height="16" rx="2.25" fill="#657584"/>
+      <circle cx="33" cy="22" r="5.6" fill="#85939d"/><circle class="lia-mascot-led" cx="33" cy="22" r="3.7"/>
+      <path class="lia-brow lia-brow-left" d="M29 48 Q35 44 41 48" fill="none" stroke="#506171" stroke-width="2" stroke-linecap="round"/>
+      <path class="lia-brow lia-brow-right" d="M48 48 Q54 44 60 48" fill="none" stroke="#506171" stroke-width="2" stroke-linecap="round"/>
+      <g class="lia-mascot-eyes"><g class="lia-pupil-left"><ellipse cx="35" cy="57" rx="5.5" ry="7.5" fill="#263643"/><circle cx="33.5" cy="54.5" r="1.9" fill="#fff"/></g><g class="lia-pupil-right"><ellipse cx="54" cy="57" rx="5.5" ry="7.5" fill="#263643"/><circle cx="52.5" cy="54.5" r="1.9" fill="#fff"/></g></g>
+      <ellipse cx="29" cy="68" rx="5.8" ry="3" fill="#f3a5b0" opacity=".76"/><ellipse cx="61" cy="68" rx="5.8" ry="3" fill="#f3a5b0" opacity=".76"/>
+      <g class="lia-smile"><path d="M36 72 Q45 76 54 72 Q54 83 45 83 Q36 83 36 72Z" fill="#344653"/><path d="M40 79 Q45 76 50 79 Q48 82 45 82 Q42 82 40 79Z" fill="#f0a3b2"/></g>
+      <g class="lia-talk"><ellipse cx="45" cy="77" rx="8" ry="6" fill="#344653"/><ellipse cx="45" cy="80" rx="4.5" ry="2" fill="#f0a3b2"/></g>
+      <path class="lia-sad" d="M38 81 Q45 72 52 81" stroke="#344653" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+      <g class="lia-thought"><circle cx="42" cy="23" r="1.5"/><circle cx="48" cy="23" r="1.5"/><circle cx="54" cy="23" r="1.5"/></g>
+    </g>`;
+  return svg;
+}
 function shoppingAiVoiceDock(s){
   let dock=document.getElementById("lia-voice-dock");
   if(!dock){
     dock=el("section",undefined,"lia-voice-dock");dock.id="lia-voice-dock";
     const orb=button("",()=>liaPhaseAction(shoppingAiSession()),"lia-orb");
-    const mascot=el("span",undefined,"lia-fridge");mascot.setAttribute("aria-hidden","true");
-    for(const cls of ["lia-fridge-eye left","lia-fridge-eye right","lia-fridge-cheek left","lia-fridge-cheek right","lia-fridge-mouth","lia-fridge-light"])mascot.append(el("span",undefined,cls));orb.append(mascot);
+    orb.append(liaMascot());
     const copy=el("div",undefined,"lia-voice-copy"),status=el("span","","lia-voice-status");status.setAttribute("role","status");
     copy.append(el("span","Lia","lia-voice-name"),el("span","","lia-voice-mode"),status,button("",()=>liaPhaseAction(shoppingAiSession()),"lia-phase-action"));
     const end=button("",()=>{const current=shoppingAiSession();current.voiceMode=false;shoppingAiPauseAudio(current);shoppingAiPage();},"lia-voice-end");

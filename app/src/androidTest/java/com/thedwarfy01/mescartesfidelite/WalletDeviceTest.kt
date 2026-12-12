@@ -390,6 +390,12 @@ class WalletDeviceTest {
             }
         }
     }
+    @Test fun liaMascotReflectsVoicePhasesWithoutReload() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true",js(scenario,"(()=>{shoppingAiPage();const s=shoppingAiSession(),dock=document.querySelector('#lia-voice-dock'),mascot=dock.querySelector('svg.lia-mascot'),before={...s},cfg=shoppingAiPrefs(),mute=cfg.micMuted;try{cfg.micMuted=false;s.pending=false;s.speechActive=false;s.failedRequest='';s.voicePhase='listening';shoppingAiVoiceView(s);if(dock.dataset.phase!=='listening'||!mascot)return false;s.pending=true;shoppingAiVoiceView(s);if(dock.dataset.phase!=='thinking'||getComputedStyle(mascot.querySelector('.lia-thought')).display==='none')return false;s.pending=false;s.speechActive=true;shoppingAiVoiceView(s);if(dock.dataset.phase!=='speaking'||getComputedStyle(mascot.querySelector('.lia-talk')).display==='none')return false;s.speechActive=false;s.voicePhase='idle';s.failedRequest='test';shoppingAiVoiceView(s);return dock.dataset.phase==='error'&&getComputedStyle(mascot.querySelector('.lia-sad')).display!=='none'&&dock.querySelector('svg.lia-mascot')===mascot;}finally{Object.assign(s,before);cfg.micMuted=mute;shoppingAiVoiceView(s);}})()"))
+        }
+    }
     @Test fun liaConversationDeletionAndArchivesAreProfileScoped() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)
