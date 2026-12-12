@@ -390,6 +390,19 @@ class WalletDeviceTest {
             }
         }
     }
+    @Test fun liaConversationDeletionAndArchivesAreProfileScoped() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            val original=js(scenario,"profile().id")
+            try {
+                assertEquals("true",js(scenario,"(()=>{const p=fresh('Test historique Lia');state.profiles.push(p);state.active=p.id;save();shoppingAiPage();const s=shoppingAiSession();s.messages=[{role:'user',text:'Première conversation'}];liaSaveHistory(p,s);return !!document.querySelector('#lia-delete-conversation')&&!!document.querySelector('#lia-clear-history')&&liaChangeConversation(p,s,'new')&&liaHistoryStore(p.id).archives.length===1&&shoppingAiSession().messages.length===0;})()"))
+                assertEquals("true",js(scenario,"(()=>{const p=profile(),s=shoppingAiSession();s.messages=[{role:'user',text:'Deuxième conversation'}];liaSaveHistory(p,s);return liaChangeConversation(p,s,'delete')&&liaHistoryStore(p.id).current.length===0&&liaHistoryStore(p.id).archives.length===1;})()"))
+                assertEquals("true",js(scenario,"(()=>{const p=profile(),s=shoppingAiSession(),id=liaHistoryStore(p.id).archives[0].id;return liaChangeConversation(p,s,'restore',id)&&shoppingAiSession().messages[0].text==='Première conversation'&&liaChangeConversation(p,shoppingAiSession(),'all')&&liaHistoryStore(p.id).current.length===0&&liaHistoryStore(p.id).archives.length===0;})()"))
+            } finally {
+                js(scenario,"(()=>{const id=profile().id;state.profiles=state.profiles.filter(p=>p.id!==id);state.active="+org.json.JSONObject.quote(original)+";save();home();})()")
+            }
+        }
+    }
     @Test fun liaRequestSurvivesNavigationAndDeliversResultToOriginalSession() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

@@ -818,3 +818,14 @@ header .wallet-status-icon>svg{width:21px;height:21px;flex-shrink:0}
 .wallet-status-dialog h2{margin:0 0 10px;font-size:19px}
 .wallet-status-dialog p{line-height:1.5;margin:0 0 14px}
 .wallet-status-dialog button{width:100%;margin:4px 0}
+
+/* Conversation management is independent of shopping list history and preferences. */
+.lia-conversation-controls{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:10px;margin:10px 0}
+.lia-conversation-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lia-conversation-buttons button{width:100%;min-height:44px;padding:8px 6px;font-size:12px;line-height:1.35;white-space:normal}
+.lia-conversation-delete{border-color:#c96868!important}
+.lia-conversation-history{margin-top:8px}
+.lia-conversation-history summary{cursor:pointer;padding:8px 2px;font-size:13px;font-weight:600}
+.lia-conversation-history>button{width:100%;margin:5px 0}
+.lia-conversation-entry{border-top:1px solid var(--line);padding:10px 0;display:grid;gap:6px;overflow-wrap:anywhere}
+.lia-conversation-entry small{opacity:.75;font-size:12px}

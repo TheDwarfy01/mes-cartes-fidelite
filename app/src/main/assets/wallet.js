@@ -844,8 +844,76 @@ function shoppingChange(item,amount){
 // Assistant courses: local profile context; no card, account or Drive identifiers sent.
 const shoppingAiSessions=new Map();
 let shoppingAiRequest=null, shoppingAiInput=null, shoppingAiVoiceTarget="message", shoppingSpeechSession=null;
-function liaLoadHistory(id){try{const rows=JSON.parse(Wallet.liaHistory(id));return Array.isArray(rows)?rows.slice(-32):[];}catch{return [];}}
-function liaSaveHistory(p,s){try{Wallet.liaSaveHistory(p.id,JSON.stringify(s.messages.slice(-32).map(m=>({...m,text:String(m.text).slice(0,10000)}))));}catch{}}
+function liaHistoryStore(id){
+  const empty={current:[],archives:[],ignored:[]};
+  try{const data=JSON.parse(Wallet.liaHistory(id));
+    if(Array.isArray(data))return {...empty,current:data.slice(-32)};
+    if(data&&Array.isArray(data.current)&&Array.isArray(data.archives))return {current:data.current.slice(-32),archives:data.archives,ignored:Array.isArray(data.ignored)?data.ignored:[]};
+  }catch{}
+  return empty;
+}
+function liaHistoryRows(messages){return messages.slice(-32).map(m=>({...m,text:String(m.text).slice(0,10000)}));}
+function liaWriteHistory(p,data){try{return Wallet.liaSaveHistory(p.id,JSON.stringify(data))===true;}catch{return false;}}
+function liaLoadHistory(id){return liaHistoryStore(id).current;}
+function liaSaveHistory(p,s){const data=liaHistoryStore(p.id);data.current=liaHistoryRows(s.messages);return liaWriteHistory(p,data);}
+function liaChangeConversation(p,s,action,archiveId){
+  // Never alter a different profile or resurrect a request after deletion/restart.
+  if(profile().id!==p.id)return false;
+  const data=liaHistoryStore(p.id);
+  if(action==="remove-archive"){
+    data.archives=data.archives.filter(x=>x.id!==archiveId);
+    if(!liaWriteHistory(p,data)){notice("Suppression impossible.");return false;}
+    shoppingAiPage();return true;
+  }
+  if(action==="new"||action==="restore"){
+    if(s.messages.length)data.archives.unshift({id:uid(),date:new Date().toISOString(),messages:liaHistoryRows(s.messages)});
+  }
+  if(action==="restore"){
+    const selected=data.archives.find(x=>x.id===archiveId);if(!selected)return false;
+    data.current=selected.messages;data.archives=data.archives.filter(x=>x.id!==archiveId);
+  }else data.current=[];
+  if(action==="all")data.archives=[];
+  let snapshot={};try{snapshot=JSON.parse(Wallet.liaSnapshot());}catch{}
+  const ownedRequest=shoppingAiRequest?.profile===p.id?shoppingAiRequest:null;
+  const ignored=[...data.ignored,ownedRequest?.id,snapshot.profile===p.id?snapshot.id:null].filter(Boolean);
+  data.ignored=[...new Set(ignored)].slice(-32);
+  if(!liaWriteHistory(p,data)){notice("Impossible d’enregistrer : historique trop volumineux ou stockage indisponible.");return false;}
+  if(ownedRequest)shoppingAiRequest=null;
+  clearTimeout(s.voiceTimer);
+  const ownAudio=shoppingSpeechSession===s;
+  if(ownAudio)shoppingSpeechSession=null;
+  if(ownedRequest||snapshot.profile===p.id&&snapshot.state==="pending")Wallet.shoppingAiRelease();
+  Wallet.shoppingStopListening();
+  if(ownAudio||!shoppingAiRequest)Wallet.shoppingStopVoice();
+  const settingsOpen=s.settingsOpen,textMode=s.textMode;
+  shoppingAiSessions.delete(p.id);
+  const next=shoppingAiSession(p);next.settingsOpen=settingsOpen;next.textMode=textMode;next.showTranscript=action==="restore"||textMode;
+  notice(action==="all"?"Historique des conversations effacé.":action==="delete"?"Conversation supprimée.":action==="restore"?"Conversation ouverte.":"Nouvelle conversation.");
+  shoppingAiPage();return true;
+}
+function liaConversationControls(p,s){
+  const panel=el("section",undefined,"lia-conversation-controls");
+  const actions=el("div",undefined,"lia-conversation-buttons");
+  const del=button("Supprimer la conversation",()=>{if(confirm("Supprimer définitivement la conversation actuelle ? Les anciennes conversations restent disponibles."))liaChangeConversation(p,s,"delete");},"lia-conversation-delete");
+  del.id="lia-delete-conversation";del.disabled=!s.messages.length&&!s.pending&&!s.failedRequest;
+  const clear=button("Effacer tout l’historique",()=>{if(confirm("Supprimer définitivement la conversation actuelle et toutes les anciennes conversations de ce profil ? Tes listes de courses, notes et préférences seront conservées."))liaChangeConversation(p,s,"all");},"lia-conversation-delete");
+  clear.id="lia-clear-history";
+  actions.append(del,clear);panel.append(actions);
+  const data=liaHistoryStore(p.id);
+  const history=el("details",undefined,"lia-conversation-history");
+  history.id="lia-conversation-history";history.open=!!s.historyOpen;
+  history.addEventListener("toggle",()=>s.historyOpen=history.open);
+  history.append(el("summary","Conversations précédentes ("+data.archives.length+")"));
+  const freshButton=button("Nouvelle conversation",()=>liaChangeConversation(p,s,"new"));freshButton.id="lia-new-conversation";history.append(freshButton);
+  if(!data.archives.length)history.append(el("p","Aucune conversation archivée.","money-hint"));
+  for(const entry of data.archives){
+    const row=el("div",undefined,"lia-conversation-entry"),first=entry.messages?.find(m=>m.role==="user")?.text||"Conversation";
+    row.append(el("b",String(first).slice(0,100)),el("small",new Date(entry.date).toLocaleString("fr-FR")));
+    const buttons=el("div",undefined,"lia-conversation-buttons");
+    buttons.append(button("Ouvrir",()=>liaChangeConversation(p,s,"restore",entry.id)),button("Supprimer",()=>{if(confirm("Supprimer cette ancienne conversation ?"))liaChangeConversation(p,s,"remove-archive",entry.id);},"lia-conversation-delete"));row.append(buttons);history.append(row);
+  }
+  panel.append(history);return panel;
+}
 function shoppingAiSession(p=profile()){
   if(!shoppingAiSessions.has(p.id))shoppingAiSessions.set(p.id,{messages:liaLoadHistory(p.id),proposal:[],favoriteProposal:[],pending:false,status:"",draft:"",voiceMode:false,voicePhase:"idle",voiceStatus:"",voiceTimer:null,partial:"",showTranscript:false,earlySpoken:false,inventoryAwait:false,settingsOpen:false,textMode:false,greeted:false});
   return shoppingAiSessions.get(p.id);
@@ -1436,6 +1504,7 @@ function shoppingAiPage(follow=false){
     if(!s.voiceMode){const chips=el("div",undefined,"lia-chips");for(const [label,request] of [["Mon frigo","Fais le point sur le frigo"],["Mes ingrédients","Donner mes ingrédients"],["Mes courses","Prépare mes courses"]])chips.append(button(label,()=>{s.textMode=true;s.showTranscript=true;shoppingAiSend(request);}));welcome.append(chips);}
     main.append(welcome);
   }
+  if(!s.settingsOpen)main.append(liaConversationControls(p,s));
   if(!s.settingsOpen&&s.memoryProposal&&!s.pending){
     const prompt=el("section",undefined,"lia-settings-example");prompt.append(el("b","Mémoriser ton foyer ?"),el("p",s.memoryProposal.adults+" adulte(s) et "+s.memoryProposal.children+" enfant(s)"));
     const actions=el("div",undefined,"lia-chips");actions.append(button("Oui, retenir",()=>shoppingAiSend("oui"),"primary"),button("Non, garder mes réglages",()=>shoppingAiSend("non")));prompt.append(actions);main.append(prompt);
@@ -1450,7 +1519,7 @@ function shoppingAiPage(follow=false){
   }
   const notes=el("details");notes.append(el("summary","Mes notes ("+shoppingAiNotes(p).length+")"));
   for(const n of shoppingAiNotes(p)){const row=el("div",undefined,"lia-note");row.append(el("small",new Date(n.date).toLocaleString("fr-FR")),el("p",n.text),button("Supprimer",()=>{const all=shoppingAiNotes(p),i=all.findIndex(x=>x.id===n.id);if(i<0||!confirm("Supprimer cette note ?"))return;const old=all.splice(i,1)[0];try{save();shoppingAiPage();}catch{all.splice(i,0,old);notice("Suppression impossible.");}}));notes.append(row);}
-  if(s.settingsOpen){main.append(notes,button("Effacer la conversation",()=>{if(s.pending||!confirm("Effacer la conversation actuelle ?"))return;try{s.ignoredRequest=JSON.parse(Wallet.liaSnapshot()).id;}catch{}s.messages=[];liaSaveHistory(p,s);s.proposal=[];s.favoriteProposal=[];s.inventoryAwait=false;s.partial="";s.webQuery="";s.status="";s.failedRequest="";s.memoryProposal=null;s.draft="";s.greeted=false;s.lastTiming=null;s.startedAt=null;shoppingAiPage();}),button("Retour à la conversation",()=>liaToggleSettings(s),"primary"));}
+  if(s.settingsOpen){main.append(notes,liaConversationControls(p,s),button("Retour à la conversation",()=>liaToggleSettings(s),"primary"));}
   if(!s.settingsOpen&&s.voiceMode&&!s.showTranscript&&s.messages.length){const card=el("section",undefined,"lia-voice-summary");card.append(el("p","Conversation en cours"),button("Afficher les échanges",()=>{s.showTranscript=true;shoppingAiPage(true);},"lia-text-link"));main.append(card);}
   if(!s.settingsOpen&&s.pending){
     const timer=el("small","Temps écoulé : "+liaDuration(liaElapsed(shoppingAiRequest?.startedAt)),"lia-timing lia-timing-active");
@@ -1563,7 +1632,7 @@ function liaRecover(){
   if(!r.id)return;
   const p=state.profiles.find(p=>p.id===r.profile);if(!p)return;
   const s=shoppingAiSession(p);
-  if(s.ignoredRequest===r.id)return;
+  if(s.ignoredRequest===r.id||liaHistoryStore(p.id).ignored.includes(r.id))return;
   if(r.speaking&&r.speech&&r.voice){s.speechText=r.speech;s.speechShown="";s.speechActive=true;s.voicePhase="speaking";shoppingSpeechSession=s;}
   if(s.messages.some(m=>m.role==="assistant"&&m.requestId===r.id)||s.recoveredRequest===r.id){paintShoppingAiActivity();return;}
   if(!s.messages.some(m=>m.role==="user"&&m.requestId===r.id))s.messages.push({role:"user",text:r.request,requestId:r.id});
