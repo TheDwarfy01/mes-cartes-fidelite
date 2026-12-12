@@ -431,6 +431,13 @@ class WalletDeviceTest {
             assertEquals("true",js(scenario,"(()=>{shoppingAiSend('bonjour');const m=shoppingAiSession().messages.at(-1);return Number.isFinite(m.durationMs)&&m.durationMs>=0&&liaDuration(650)==='650 ms';})()"))
         }
     }
+    @Test fun liaSpokenGroceryRequestAndFollowupsUseLocalFastPath() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true",js(scenario,"(()=>{const cfg={people:4,days:7,preferences:'',allergies:'aucune',budget:''},first='coucou je veux une liste de courses pour deux enfants et deux adultes s’il te plaît pour une semaine',s={messages:[{role:'user',text:first}]};const plan=liaFamilyPlan(first,cfg);return plan?.people===4&&plan.days===7&&liaShoppingFollowup('donne-moi une liste s’il te plaît',cfg,s)?.people===4&&liaShoppingFollowup('pour deux enfants et deux adultes',cfg,s)?.days===7&&liaShoppingFollowup('je trouve pas la liste',cfg,s)?.people===4&&liaShoppingFollowup('pour deux adultes et deux enfants',{...cfg,allergies:'noix'},s)===null&&liaFamilyPlan(first+' sans lait',cfg)===null;})()"))
+            assertEquals("true",js(scenario,"(()=>{const cfg={people:4,days:7,preferences:''};return liaShoppingFollowup('donne-moi une liste',cfg,{messages:[{role:'user',text:'une liste de courses sans lait'}]})===null&&liaShoppingFollowup('je trouve pas la liste',cfg,{messages:[{role:'user',text:'une liste de courses'},{role:'user',text:'sans noix'}]})===null&&liaShoppingFollowup('donne-moi une liste',cfg,{messages:[{role:'user',text:'une liste de courses'},{role:'user',text:'une recette de soupe'}]})===null;})()"))
+        }
+    }
     @Test fun liaSwitchesFromRecipeToGroceryListWithoutModel() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

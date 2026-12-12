@@ -934,7 +934,14 @@ function paintLiaTimer(){
   const node=document.getElementById("lia-request-timer");
   if(node&&shoppingAiRequest&&shoppingAiRequest.profile===profile().id){
     const elapsed=liaElapsed(shoppingAiRequest.startedAt);
-    if(elapsed!==null)node.textContent="Temps écoulé : "+liaDuration(elapsed);
+    if(elapsed!==null){
+      node.textContent="Temps écoulé : "+liaDuration(elapsed);
+      if(elapsed>=10000){
+        const status=document.querySelector("#lia-voice-dock[data-phase='thinking'] .lia-voice-status");
+        const session=shoppingAiSessions.get(profile().id);
+        if(status)status.textContent=session?.partial?"Réponse en cours de rédaction.":"Le moteur local prépare encore la réponse. Tu peux modifier ou arrêter la demande.";
+      }
+    }
   }
   const indicator=document.getElementById("lia-activity-status");
   if(indicator&&indicator.dataset.kind==="pending"&&shoppingAiRequest&&shoppingAiRequest.profile===profile().id){
@@ -972,7 +979,14 @@ function liaHouseholdCounts(cfg){
   return valid(cfg.adults)&&valid(cfg.children)&&cfg.adults+cfg.children>=1&&cfg.adults+cfg.children<=30?{adults:cfg.adults,children:cfg.children}:null;
 }
 function liaPreferenceText(cfg){
-  return [cfg.allergies?.trim()?"Allergies et intolérances : "+cfg.allergies.trim():"",String(cfg.preferences||"").trim(),cfg.budget?.trim()?"Budget habituel : "+cfg.budget.trim():""].filter(Boolean).join("\n");
+  // Explicit "none" entries are not dietary restrictions; all substantive constraints stay intact.
+  const value=(raw,kind)=>{
+    const text=String(raw||"").trim(),q=liaText(text);
+    const none=kind==="allergy"?/^(?:aucun|aucune|non|rien|ras|neant|pas d allergies?|aucune allergie|aucune intolerance|pas d intolerance|aucune allergie ni intolerance)$/:kind==="budget"?/^(?:aucun|aucune|non|rien|ras|neant|pas de budget|aucun budget|sans limite)$/:/^(?:aucun|aucune|non|rien|ras|neant|pas de preference|aucune preference)$/;
+    return (!q||none.test(q))?"":text;
+  };
+  const allergy=value(cfg.allergies,"allergy"),preferences=value(cfg.preferences,"preference"),budget=value(cfg.budget,"budget");
+  return [allergy?"Allergies et intolérances : "+allergy:"",preferences,budget?"Budget habituel : "+budget:""].filter(Boolean).join("\n");
 }
 function shoppingAiNormalize(rows){
   if(!Array.isArray(rows))return [];
@@ -1256,13 +1270,35 @@ function liaGroceryProposal(cfg,current=[],wholeHome=false,fullFood=false){
   };
   return base.filter(([name])=>!existing.has(liaText(name))&&!stockKnown(name)).map(([name,n,unit,category])=>({name,qty:unit==="kg"?Math.max(.1,Math.round(n*scale*10)/10):Math.max(1,Math.round(n*scale)),unit,category,selected:true}));
 }
+// Resolve only unambiguous follow-ups in an existing grocery conversation.
+function liaShoppingFollowup(text,cfg,s){
+  if(liaPreferenceText(cfg))return null;
+  const q=liaText(text).replace(/\b(?:s il te plait|stp|merci)\b/g," ").replace(/\s+/g," ").trim();
+  const recent=s.messages.filter(m=>m.role==="user").slice(-8).reverse();
+  const previous=recent.find(m=>["shopping","recipe","mixed","inventory"].includes(liaIntent(m.text)));
+  if(!previous||liaIntent(previous.text)!=="shopping")return null;
+  // Do not discard restrictions in earlier or intermediate requests.
+  const lastPlan=liaFamilyPlan(previous.text,cfg)||(liaSimpleGroceries(previous.text,cfg)?{...cfg}:null);
+  if(!lastPlan)return null;
+  const intervening=recent.slice(0,recent.indexOf(previous));
+  if(intervening.some(m=>/\b(?:sans|sauf|allerg\w*|intoler\w*|vegetar\w*|vegan|halal|casher|budget|euros?|regime|diabet\w*|uniquement)\b/.test(liaText(m.text))))return null;
+  const repeat=/^(?:(?:donne|montre|affiche|fais|prepare|renvoie|redonne)(?: moi)? (?:une|la|cette|ta) liste(?: de courses)?|(?:je )?(?:ne )?(?:trouve|vois) pas (?:la|ta) liste|ou est (?:la|ta) liste|la liste|une liste)$/.test(q);
+  if(repeat)return lastPlan;
+  if(/^pour /.test(q)){
+    const plan=liaFamilyPlan("liste de courses "+q,{...cfg,days:lastPlan.days});
+    if(plan)return plan;
+  }
+  return null;
+}
 function liaFastShopping(p,s,text){
   const cfg=shoppingAiPrefs(p);
   const q=liaText(text),wholeHome=liaHouseholdScope(text);
-  const plan=liaFamilyPlan(text,cfg)||liaEmptyStockFollowup(text,cfg,s);
+  const plan=liaFamilyPlan(text,cfg)||liaEmptyStockFollowup(text,cfg,s)||liaShoppingFollowup(text,cfg,s);
   if(plan){
     s.inventoryAwait=false;s.inventoryGoal="";s.favoriteProposal=[];s.webQuery="";s.intent="shopping";
-    s.proposal=liaGroceryProposal(plan,shoppingList(p),false,true);
+    // Keep an already prepared proposal visible when the user simply asks where it is.
+    const reuse=!!liaShoppingFollowup(text,cfg,s)&&!/^(?:pour )/.test(liaText(text))&&s.proposal.length;
+    if(!reuse)s.proposal=liaGroceryProposal(plan,shoppingList(p),false,true);
     const answer=s.proposal.length?"Voici une liste de courses pour "+plan.people+" personnes sur "+plan.days+" jours, avec les quantités à vérifier. Tu peux ajouter les produits sélectionnés à ta liste.":"Les produits proposés sont déjà dans ta liste ou ton inventaire.";
     shoppingAiLocalReply(s,text,answer,true);return true;
   }
@@ -1271,7 +1307,7 @@ function liaFastShopping(p,s,text){
   const generic=liaRefill(text)||wholeHome||liaFinishInventory(text);
   if(!liaSimpleGroceries(text,cfg)&&(!generic||constrained||liaPreferenceText(cfg)||/\b(?:recettes?|menus?|repas)\b/.test(q)))return false;
   s.inventoryAwait=false;s.inventoryGoal="";s.favoriteProposal=[];s.webQuery="";
-  s.proposal=liaGroceryProposal(cfg,shoppingList(p),wholeHome);
+  s.proposal=liaGroceryProposal(cfg,shoppingList(p),wholeHome,liaSimpleGroceries(text,cfg));
   s.intent="shopping";
   const answer=s.proposal.length?(wholeHome?"Voici une liste standard pour le frigo, l’épicerie, l’hygiène et l’entretien.":"Voici une liste de base pour remplir ton frigo.")+" J’ai tenu compte du stock déclaré. Vérifie les quantités et sélectionne les produits à ajouter.":"Les produits de base sont déjà dans ta liste ou ton inventaire. Dis-moi si tu veux d’autres suggestions.";
   shoppingAiLocalReply(s,text,answer,true);return true;
@@ -1371,6 +1407,7 @@ function shoppingAiSend(text,approvedWebQuery=""){
       if(goal==="shopping"||intent==="shopping")intent="shopping";
     }
     if(!intent&&liaHouseholdScope(text)&&s.intent==="shopping")intent="shopping";
+    if(!intent&&liaShoppingFollowup(text,cfg,s))intent="shopping";
   }
   if(!approvedWebQuery&&intent==="repair"){
     s.inventoryAwait=false;s.webQuery="";
