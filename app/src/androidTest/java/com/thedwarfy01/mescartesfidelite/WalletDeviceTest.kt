@@ -467,6 +467,13 @@ class WalletDeviceTest {
             assertEquals("true",js(scenario,"(()=>{shoppingAiSend('bonjour');const m=shoppingAiSession().messages.at(-1);return Number.isFinite(m.durationMs)&&m.durationMs>=0&&liaDuration(650)==='650 ms';})()"))
         }
     }
+    @Test fun liaSemanticIntentHandlesNewPhrasingAndRefusesUnknownConstraints() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true",js(scenario,"(()=>{const cfg={people:4,days:7,preferences:'',allergies:'',budget:''};const cases=[['Prépare les courses pour deux adultes et deux enfants',4,7],['On est quatre à la maison de quoi a-t-on besoin',4,7],['Cc fais-moi les courses pour toute la famille',4,7],['Prépare les provisions pour 3 personnes pendant 5 jours',3,5],['Pour 2 adultes et 3 enfants prépare une liste de courses avec entretien',5,7]];return cases.every(([q,p,d])=>{const plan=liaSemanticPlan(q,cfg);return plan?.people===p&&plan.days===d;})&&liaSemanticPlan(cases[4][0],cfg)?.wholeHome===true;})()"))
+            assertEquals("true",js(scenario,"(()=>{const cfg={people:4,days:7};return ['liste de courses sans lait','prépare les courses bio','prépare les courses avec du chocolat','liste de courses pour deux personnes avec un budget','supprime ma liste de courses','donne moi une recette','on est quatre à la maison','prépare les courses pour 40 personnes','prépare les courses pour 3 personnes et 4 personnes'].every(q=>liaSemanticPlan(q,cfg)===null)&&liaSemanticPlan('prépare les courses pour quatre personnes',{...cfg,allergies:'noix'})===null;})()"))
+        }
+    }
     @Test fun liaFamilyShoppingWithHouseholdProductsRecognizesShortGreeting() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

@@ -1291,6 +1291,86 @@ function liaRefill(text){
 function liaHouseholdScope(text){
   return /\b(?:hygiene|entretien|menage|maison|sols?|papier toilette|lessive|dph|liste (?:de courses )?(?:standard|complete|generale))\b/.test(liaText(text));
 }
+// Small offline intent classifier: cosine similarity over weighted concept vectors.
+// The classifier is not authorized to execute commands. Only fully understood
+// generic grocery requests can use the deterministic list planner.
+const liaIntentModel=(()=>{
+  const groups={
+    purchase:"courses course achats achat acheter achete achetes achetons acheterais acheteriez approvisionner reapprovisionner ravitailler ravitaillement provisions provision",
+    list:"liste listes checklist",
+    request:"fais faire faites prepare preparer prepares donne donner donnes propose proposer generer genere cree creer dresser etablir planifier organise organiser besoin prendre faut voudrais veux aimerais souhaites souhaite peux pourrais savoir",
+    family:"famille foyer personnes personne adultes adulte enfants enfant gamins gamin petits petit monde",
+    food:"alimentation alimentaire nourriture manger aliments aliment frigo refrigerateur placards placard epicerie",
+    home:"entretien hygiene menage dph nettoyants nettoyage domestique",
+    duration:"jour jours semaine semaines",
+    recipe:"recette recettes cuisiner cuisine cuisinerais plats plat repas menu menus",
+    inventory:"inventaire stock reste restes contenu possede dispose",
+    action:"ajoute ajouter supprime supprimer retire retirer coche cocher enregistre enregistrer efface effacer favoris favori",
+    social:"bonjour bonsoir salut coucou cc merci ca va",
+    clarify:"explique pourquoi comment difference prix combien coute cout"
+  };
+  const lookup=new Map(Object.entries(groups).flatMap(([k,v])=>v.split(" ").map(w=>[w,k])));
+  const stop=new Set("je j tu te t me m moi nous on il elle ils elles vous se s le la les l un une des du de d au aux a en et ou pour sur pendant avec ainsi que qui qu ce c cela ca cette ces mon ma mes ton ta tes notre nos votre vos leur leurs chez y est sont sommes sera seront etre stp plait merci cc coucou salut bonjour bonsoir alors bien aussi egalement toute tout tous toutes dont doit dois devons devez avoir ai as avons avez plus maintenant prochain prochaine prochaines prochains habituel habituelle standard complete complet generale general type normalement".split(" "));
+  const examples={
+    shopping:["purchase list request","purchase request family duration","request food family","request purchase food","request purchase family home","request list home food","purchase list","request purchase","request list purchase family food","request food duration","request purchase duration home"],
+    recipe:["request recipe food","recipe family duration","request recipe","recipe food","recipe inventory"],
+    inventory:["inventory food","inventory request","inventory food family","inventory","request inventory food"],
+    action:["action list purchase","action purchase","action list","action","action inventory"],
+    social:["social","social clarify"],
+    unknown:["clarify purchase","clarify food","clarify recipe","clarify","family","duration","food","home"]
+  };
+  const weights={purchase:2.5,list:1.6,request:1.1,family:1,duration:.8,food:1.2,home:1.2,recipe:3,inventory:3,action:4,social:1,clarify:3};
+  function vec(tokens){const out={};for(const token of new Set(tokens))out[token]=weights[token]||1.5;return out;}
+  function cosine(a,b){let dot=0,aa=0,bb=0;for(const [k,v] of Object.entries(a)){aa+=v*v;dot+=v*(b[k]||0);}for(const v of Object.values(b))bb+=v*v;return aa&&bb?dot/Math.sqrt(aa*bb):0;}
+  const trained=Object.entries(examples).flatMap(([label,rows])=>rows.map(row=>({label,v:vec(row.split(" "))})));
+  function classify(text){
+    const tokens=liaText(text).split(" ").filter(Boolean);
+    const features=tokens.filter(w=>!stop.has(w)&&!/^\d+$/.test(w)).map(w=>lookup.get(w)||w);
+    const v=vec(features),scores={};
+    for(const row of trained)scores[row.label]=Math.max(scores[row.label]||0,cosine(v,row.v));
+    const sorted=Object.entries(scores).sort((a,b)=>b[1]-a[1]);
+    return {intent:sorted[0]?.[0]||"unknown",score:sorted[0]?.[1]||0,margin:(sorted[0]?.[1]||0)-(sorted[1]?.[1]||0)};
+  }
+  return {classify,lookup,stop};
+})();
+function liaSemanticPlan(text,cfg){
+  if(liaPreferenceText(cfg))return null;
+  let q=liaText(text);
+  // Preserve all unrecognized constraints: an unknown term blocks fast execution,
+  // even when the intent classifier is confident. Never silently omit exclusions.
+  if(/\b(?:sans|sauf|except\w*|allerg\w*|intoler\w*|vegetar\w*|vegan|halal|casher|budget|euros?|regime|diabet\w*|uniquement|seulement|moins|maximum|minimum|pas|jamais|ni|bio|recettes?|menus?|repas|ajout\w*|supprim\w*|retir\w*|favoris?|prix|cout\w*|pourquoi|comment)\b/.test(q))return null;
+  const words={un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14,quinze:15,seize:16,vingt:20,trente:30};
+  const number="(?:[0-9]{1,2}|"+Object.keys(words).join("|")+")";
+  const n=x=>Object.hasOwn(words,x)?words[x]:Number(x);
+  let people=null,days=null,adult=null,child=null,invalid=false;
+  const set=(old,value)=>{if(old!==null&&old!==value)invalid=true;return value;};
+  q=q.replace(new RegExp("\\b("+number+") (adultes?|enfants?|personnes?|gamins?)\\b","g"),(_,x,kind)=>{
+    const value=n(x);
+    if(/adulte/.test(kind))adult=set(adult,value);
+    else if(/enfant|gamin/.test(kind))child=set(child,value);
+    else people=set(people,value);
+    return " famille ";
+  });
+  q=q.replace(new RegExp("\\b(?:on est|nous sommes|nous serons|on sera|pour) ("+number+")(?= (?:a la maison|chez nous|dans le foyer|dans la famille)|$)","g"),(_,x)=>{people=set(people,n(x));return " famille ";});
+  q=q.replace(new RegExp("\\b("+number+") (jours?|semaines?)\\b","g"),(_,x,kind)=>{days=set(days,n(x)*(kind.startsWith("semaine")?7:1));return " jours ";});
+  q=q.replace(/\b(?:la semaine|cette semaine|semaine prochaine|toute la semaine)\b/g,()=>{days=set(days,7);return " jours ";});
+  if(adult!==null||child!==null){
+    const total=(adult||0)+(child||0);
+    if(people!==null&&people!==total)invalid=true;
+    people=total;
+  }
+  const wholeHome=/\b(?:entretien|hygiene|menage|dph|nettoyage|domestique|nettoyants)\b/.test(q)||/\b(?:liste complete|courses completes|produits pour la maison)\b/.test(q);
+  const scope=q.replace(/\b(?:a la maison|chez nous|dans le foyer|dans la famille|de la maison|pour la maison)\b/g," ");
+  const unknown=scope.split(" ").filter(Boolean).filter(w=>!liaIntentModel.stop.has(w)&&!liaIntentModel.lookup.has(w)&&!["famille","produit","produits","maison","remplir","remplis","vide","necessaire","necessaires","quoi","besoins","ensemble","choses","essentiels","essentiel"].includes(w));
+  if(invalid||unknown.length)return null;
+  const result=liaIntentModel.classify(scope.replace(/\b(?:remplir|remplis)\b/g,"approvisionner").replace(/\b(?:necessaire|necessaires|besoins)\b/g,"besoin"));
+  if(result.intent!=="shopping"||result.score<.74||result.margin<.07)return null;
+  // A generic household statement alone is not a request for a grocery list.
+  if(!/\b(?:courses?|achats?|acheter|achete|provisions?|ravitaillement|approvisionner|reapprovisionner|remplir|remplis|liste|besoin|besoins|faut|necessaire|necessaires)\b/.test(scope))return null;
+  people=people??Number(cfg.people||4);days=days??Number(cfg.days||7);
+  if(!Number.isInteger(people)||people<1||people>30||!Number.isInteger(days)||days<1||days>14)return null;
+  return {...cfg,people,days,wholeHome};
+}
 function liaIntent(text){
   const q=liaText(text);
   if(/^(?:tu ne m ecoutes pas|tu m ecoutes pas|tu n ecoutes pas|tu ne comprends pas|tu comprends pas|ce n est pas ce que je demande|c est pas ce que je demande|tu te repetes|arrete de te repeter)$/.test(q))return "repair";
@@ -1302,7 +1382,9 @@ function liaIntent(text){
   if(recipe&&!noRecipe&&(!shopping||noShopping))return "recipe";
   if(shopping&&!noShopping&&recipe&&!noRecipe)return "mixed";
   if(/\b(?:inventaire|stock|contenu du frigo|faire le point|fais le point)\b/.test(q))return "inventory";
-  return "";
+  // A confident lightweight prediction supplies a routing hint only.
+  const prediction=liaIntentModel.classify(text);
+  return ["shopping","recipe","inventory"].includes(prediction.intent)&&prediction.score>=.74&&prediction.margin>=.07?prediction.intent:"";
 }
 // Deliberately narrow fast path: only plain grocery requests, never dietary or
 // budget restrictions, named products, or complex multi-part instructions.
@@ -1374,7 +1456,7 @@ function liaShoppingFollowup(text,cfg,s){
   const previous=recent.find(m=>["shopping","recipe","mixed","inventory"].includes(liaIntent(m.text)));
   if(!previous||liaIntent(previous.text)!=="shopping")return null;
   // Do not discard restrictions in earlier or intermediate requests.
-  const lastPlan=liaFamilyPlan(previous.text,cfg)||(liaSimpleGroceries(previous.text,cfg)?{...cfg}:null);
+  const lastPlan=liaFamilyPlan(previous.text,cfg)||(liaSimpleGroceries(previous.text,cfg)?{...cfg}:null)||liaSemanticPlan(previous.text,cfg);
   if(!lastPlan)return null;
   const intervening=recent.slice(0,recent.indexOf(previous));
   if(intervening.some(m=>/\b(?:sans|sauf|allerg\w*|intoler\w*|vegetar\w*|vegan|halal|casher|budget|euros?|regime|diabet\w*|uniquement)\b/.test(liaText(m.text))))return null;
@@ -1389,7 +1471,7 @@ function liaShoppingFollowup(text,cfg,s){
 function liaFastShopping(p,s,text){
   const cfg=shoppingAiPrefs(p);
   const q=liaText(text),wholeHome=liaHouseholdScope(text);
-  const plan=liaFamilyPlan(text,cfg)||liaEmptyStockFollowup(text,cfg,s)||liaShoppingFollowup(text,cfg,s);
+  const plan=liaFamilyPlan(text,cfg)||liaEmptyStockFollowup(text,cfg,s)||liaShoppingFollowup(text,cfg,s)||liaSemanticPlan(text,cfg);
   if(plan){
     s.inventoryAwait=false;s.inventoryGoal="";s.favoriteProposal=[];s.webQuery="";s.intent="shopping";
     // Keep an already prepared proposal visible when the user simply asks where it is.
@@ -1400,7 +1482,7 @@ function liaFastShopping(p,s,text){
   }
   // Do not bypass the model for restrictions, named custom products or quantities.
   const constrained=/\b(?:sans|sauf|allerg\w*|intoler\w*|vegetar\w*|vegan|halal|casher|budget|euros?|moins de|regime|diabet\w*|uniquement|\d+)\b/.test(q);
-  const generic=liaRefill(text)||wholeHome||liaFinishInventory(text);
+  const generic=liaFinishInventory(text)||!!liaSemanticPlan(text,cfg);
   if(!liaSimpleGroceries(text,cfg)&&(!generic||constrained||liaPreferenceText(cfg)||/\b(?:recettes?|menus?|repas)\b/.test(q)))return false;
   s.inventoryAwait=false;s.inventoryGoal="";s.favoriteProposal=[];s.webQuery="";
   s.proposal=liaGroceryProposal(cfg,shoppingList(p),wholeHome,liaSimpleGroceries(text,cfg));
@@ -1503,7 +1585,7 @@ function shoppingAiSend(text,approvedWebQuery=""){
       if(goal==="shopping"||intent==="shopping")intent="shopping";
     }
     if(!intent&&liaHouseholdScope(text)&&s.intent==="shopping")intent="shopping";
-    if(!intent&&liaShoppingFollowup(text,cfg,s))intent="shopping";
+    if(!intent&&(liaShoppingFollowup(text,cfg,s)||liaSemanticPlan(text,cfg)))intent="shopping";
   }
   if(!approvedWebQuery&&intent==="repair"){
     s.inventoryAwait=false;s.webQuery="";
