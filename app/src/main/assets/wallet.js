@@ -1320,7 +1320,7 @@ const liaIntentModel=(()=>{
     unknown:["clarify purchase","clarify food","clarify recipe","clarify","family","duration","food","home"]
   };
   const weights={purchase:2.5,list:1.6,request:1.1,family:1,duration:.8,food:1.2,home:1.2,recipe:3,inventory:3,action:4,social:1,clarify:3};
-  function vec(tokens){const out={};for(const token of new Set(tokens))out[token]=weights[token]||1.5;return out;}
+  function vec(tokens){const out=Object.create(null);for(const token of new Set(tokens))out[token]=Object.hasOwn(weights,token)?weights[token]:1.5;return out;}
   function cosine(a,b){let dot=0,aa=0,bb=0;for(const [k,v] of Object.entries(a)){aa+=v*v;dot+=v*(b[k]||0);}for(const v of Object.values(b))bb+=v*v;return aa&&bb?dot/Math.sqrt(aa*bb):0;}
   const trained=Object.entries(examples).flatMap(([label,rows])=>rows.map(row=>({label,v:vec(row.split(" "))})));
   function classify(text){
@@ -1363,7 +1363,8 @@ function liaSemanticPlan(text,cfg){
   const scope=q.replace(/\b(?:a la maison|chez nous|dans le foyer|dans la famille|de la maison|pour la maison)\b/g," ");
   const unknown=scope.split(" ").filter(Boolean).filter(w=>!liaIntentModel.stop.has(w)&&!liaIntentModel.lookup.has(w)&&!["famille","produit","produits","maison","remplir","remplis","vide","necessaire","necessaires","quoi","besoins","ensemble","choses","essentiels","essentiel"].includes(w));
   if(invalid||unknown.length)return null;
-  const result=liaIntentModel.classify(scope.replace(/\b(?:remplir|remplis)\b/g,"approvisionner").replace(/\b(?:necessaire|necessaires|besoins)\b/g,"besoin"));
+  const intentText=scope.replace(/\b(?:de quoi (?:a t on|avons nous|a on) besoin|de quoi (?:on|nous) (?:a|avons) besoin|qu est ce qu il (?:nous )?faut)\b/g,"achats besoin").replace(/\b(?:remplir|remplis)\b/g,"approvisionner").replace(/\b(?:necessaire|necessaires|besoins)\b/g,"besoin");
+  const result=liaIntentModel.classify(intentText);
   if(result.intent!=="shopping"||result.score<.74||result.margin<.07)return null;
   // A generic household statement alone is not a request for a grocery list.
   if(!/\b(?:courses?|achats?|acheter|achete|provisions?|ravitaillement|approvisionner|reapprovisionner|remplir|remplis|liste|besoin|besoins|faut|necessaire|necessaires)\b/.test(scope))return null;
