@@ -1076,6 +1076,10 @@ function liaDisplayPhase(s,muted){
   if(s.textMode)return "text";
   return "idle";
 }
+function liaMascotExpression(s,phase){
+  if((phase==="idle"||phase==="text")&&s.lastTiming&&!s.lastTiming.interrupted&&s.messages.at(-1)?.role==="assistant")return "success";
+  return phase;
+}
 function shoppingAiVoiceView(s=shoppingAiSession()){
   const dock=document.getElementById("lia-voice-dock");if(!dock)return;
   const muted=shoppingAiPrefs().micMuted===true,phase=liaDisplayPhase(s,muted);
@@ -1093,7 +1097,7 @@ function shoppingAiVoiceView(s=shoppingAiSession()){
     idle:["Lia est prête",s.voiceMode?"Le micro n’est pas encore ouvert.":"Appuie pour démarrer la conversation.","Parler à Lia"]
   };
   const [label,description,action]=states[phase];
-  dock.dataset.active=String(s.voiceMode);dock.dataset.phase=phase;
+  dock.dataset.active=String(s.voiceMode);dock.dataset.phase=phase;dock.dataset.expression=liaMascotExpression(s,phase);
   dock.querySelector(".lia-voice-mode").textContent=label;
   dock.querySelector(".lia-voice-status").textContent=description;
   const mic=dock.querySelector(".lia-mute");mic.replaceChildren(walletIcon(muted?"micOff":"mic"));mic.setAttribute("aria-pressed",String(muted));mic.setAttribute("aria-label",muted?"Réactiver le microphone":"Couper le microphone");mic.title=mic.getAttribute("aria-label");
@@ -1197,6 +1201,21 @@ function liaMascot(){
       <g class="lia-talk"><ellipse cx="45" cy="77" rx="8" ry="6" fill="#344653"/><ellipse cx="45" cy="80" rx="4.5" ry="2" fill="#f0a3b2"/></g>
       <path class="lia-sad" d="M38 81 Q45 72 52 81" stroke="#344653" stroke-width="2.8" stroke-linecap="round" fill="none"/>
       <g class="lia-thought"><circle cx="42" cy="23" r="1.5"/><circle cx="48" cy="23" r="1.5"/><circle cx="54" cy="23" r="1.5"/></g>
+      <g class="lia-expression-extra" stroke-linecap="round" stroke-linejoin="round">
+        <path class="lia-mouth-neutral" d="M39 77 Q45 79 51 77" stroke="#344653" stroke-width="2.5" fill="none"/>
+        <ellipse class="lia-mouth-surprised" cx="45" cy="77" rx="4.4" ry="5.6" fill="#344653"/>
+        <path class="lia-mouth-worried" d="M37 79 Q41 73 45 77 Q49 81 53 75" stroke="#344653" stroke-width="2.4" fill="none"/>
+        <g class="lia-happy-eyes" stroke="#263643" stroke-width="2.8" fill="none"><path d="M30 59 Q35 50 40 59"/><path d="M49 59 Q54 50 59 59"/></g>
+        <g class="lia-closed-eyes" stroke="#263643" stroke-width="2.5" fill="none"><path d="M30 57 Q35 61 40 57"/><path d="M49 57 Q54 61 59 57"/></g>
+        <g class="lia-start-symbol" stroke="#4285f4" stroke-width="1.9" fill="none"><path d="M45 19a4 4 0 1 1-4 4"/><path d="M41 19v4h4"/></g>
+        <g class="lia-transcript-symbol" stroke="#4285f4" stroke-width="1.7"><path d="M41 19h14M41 23h10M41 27h13"/></g>
+        <g class="lia-text-symbol" stroke="#64748b" stroke-width="1.5" fill="none"><rect x="41" y="18" width="17" height="10" rx="2"/><path d="M44 21h2m2 0h2m2 0h2M45 24h9"/></g>
+        <g class="lia-settings-symbol" stroke="#64748b" stroke-width="1.6" fill="none"><circle cx="49" cy="23" r="4"/><path d="M49 16v3m0 8v3m-7-7h3m8 0h3m-12-5 2 2m6 6 2 2m0-10-2 2m-6 6-2 2"/></g>
+        <g class="lia-muted-symbol" stroke="#c96868" stroke-width="1.9" fill="none"><rect x="46" y="17" width="6" height="10" rx="3"/><path d="M42 19l14 11"/></g>
+        <g class="lia-error-symbol" stroke="#d95d62" stroke-width="2.5"><path d="M49 17v7"/><circle cx="49" cy="28" r=".6" fill="#d95d62"/></g>
+        <g class="lia-micerror-symbol" stroke="#d95d62" stroke-width="2" fill="none"><path d="M43 18l12 10m0-10L43 28"/></g>
+        <g class="lia-success-symbol" stroke="#24b879" stroke-width="2.6" fill="none"><path d="m43 23 4 4 9-9"/></g>
+      </g>
     </g>`;
   return svg;
 }
