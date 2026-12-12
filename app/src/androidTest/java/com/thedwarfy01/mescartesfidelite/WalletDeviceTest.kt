@@ -402,6 +402,18 @@ class WalletDeviceTest {
             assertEquals("true",js(scenario,"(()=>{shoppingAiPage();const s=shoppingAiSession(),dock=document.querySelector('#lia-voice-dock'),mascot=dock.querySelector('svg.lia-mascot'),before={...s},cfg=shoppingAiPrefs(),mute=cfg.micMuted;try{cfg.micMuted=false;s.pending=false;s.speechActive=false;s.failedRequest='';s.voicePhase='listening';shoppingAiVoiceView(s);if(dock.dataset.phase!=='listening'||!mascot)return false;s.pending=true;shoppingAiVoiceView(s);if(dock.dataset.phase!=='thinking'||getComputedStyle(mascot.querySelector('.lia-thought')).display==='none')return false;s.pending=false;s.speechActive=true;shoppingAiVoiceView(s);if(dock.dataset.phase!=='speaking'||getComputedStyle(mascot.querySelector('.lia-talk')).display==='none')return false;s.speechActive=false;s.voicePhase='idle';s.failedRequest='test';shoppingAiVoiceView(s);return dock.dataset.phase==='error'&&getComputedStyle(mascot.querySelector('.lia-sad')).display!=='none'&&dock.querySelector('svg.lia-mascot')===mascot;}finally{Object.assign(s,before);cfg.micMuted=mute;shoppingAiVoiceView(s);}})()"))
         }
     }
+    @Test fun shoppingDisplayModesPersistAndLinearOptionsAreUsable() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            val original=js(scenario,"profile().id")
+            try {
+                assertEquals("true",js(scenario,"(()=>{const p=fresh('Test affichage courses');state.profiles.push(p);state.active=p.id;save();shoppingAdd('Courgettes','Fruits et légumes');shoppingPage();document.querySelector('[data-shopping-layout=compact]').click();if(document.querySelector('.shopping-list').dataset.layout!=='compact')return false;document.querySelector('[data-shopping-layout=linear]').click();shoppingPage();if(document.querySelector('.shopping-list').dataset.layout!=='linear'||document.querySelector('.shopping-item .product-visual'))return false;document.querySelector('.shopping-linear-amount').click();if(!document.querySelector('#shopping-edit-dialog[open] .shopping-quantity'))return false;window.goBack();return viewPrefs(p,'shopping').layout==='linear'&&!document.querySelector('#shopping-edit-dialog[open]');})()"))
+                assertEquals("true",js(scenario,"(()=>{document.querySelector('.shopping-check').click();return shoppingList()[0].done&&document.querySelector('.shopping-check').getAttribute('aria-pressed')==='true';})()"))
+            } finally {
+                js(scenario,"(()=>{const original="+original+";const id=profile().id;if(id!==original){state.profiles=state.profiles.filter(p=>p.id!==id);state.active=original;save();}home();})()")
+            }
+        }
+    }
     @Test fun liaNewConversationButtonOpensComposerAndArchivesPreviousChat() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

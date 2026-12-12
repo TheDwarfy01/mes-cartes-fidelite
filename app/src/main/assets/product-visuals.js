@@ -76,6 +76,8 @@ const productVisuals=(()=>{
  const pasta=(kind)=>Array.from({length:kind==="spaghetti"?8:5},(_,i)=>{const x=8+i*10,y=13+(i%3)*10;return kind==="farfalle"?path("M"+x+" "+y+"l8 5 8 -5 -1 16 -7 -5 -7 5Z","#e8b34f"):kind==="penne"?path("M"+x+" "+(y+6)+"l9 -9 6 6 -9 9Z","#edbb5b")+line("M"+(x+7)+" "+(y-2)+"l5 5","#b88735",2):kind==="spaghetti"?line("M"+(8+i*5)+" 53l17 -44","#e6b24e",3):kind==="coquillettes"?line("M"+x+" "+y+"q15 0 8 14","#e3aa46",6):kind==="fusilli"?line("M"+x+" "+y+"q12 -5 5 4t3 5t2 5","#e5af49",5):line("M"+x+" "+y+"q16 4 5 30","#e7b54d",5);}).join("");
  for(const [n,k] of [["Farfalle|Papillons","farfalle"],["Penne|Penne rigate","penne"],["Spaghetti","spaghetti"],["Coquillettes","coquillettes"],["Fusilli|Torsades","fusilli"],["Tagliatelles","tagliatelles"]])add(n,pasta(k));
  add("Lasagnes",path("M8 32 44 16 57 27 23 45Z","#e0a348")+path("M8 26 44 10 57 21 23 39Z","#f1ca76"));
+ add("Courgette|Courgettes",path("M12 43 Q4 35 19 24L43 9 Q58 5 57 19L32 46Q20 57 12 43Z","#43834a")+line("M19 39 47 15","#83b85e",4)+path("M48 9 56 5 60 10 54 16Z","#42673c"));
+ add("Jambon|Jambon blanc",path("M8 36Q10 12 35 12Q58 13 57 34L49 50Q26 58 8 36Z","#e5a0a9")+path("M12 34Q14 17 35 17Q52 17 53 33L46 44Q27 51 12 34Z","#f5bfc4")+ellipse(36,30,6,5,"#f7d8d0"));
  const exactEmoji={"Poires":"🍐","Bananes":"🍌","Oranges":"🍊","Clémentines":"🍊","Mandarines":"🍊","Citrons":"🍋","Raisins":"🍇","Fraises":"🍓","Myrtilles":"🫐","Cerises":"🍒","Pêches":"🍑","Pastèque":"🍉","Melon":"🍈","Kiwi":"🥝","Ananas":"🍍","Mangue":"🥭","Avocat":"🥑","Noix de coco":"🥥","Pommes de terre":"🥔","Patates douces":"🍠","Carottes":"🥕","Tomates":"🍅","Concombres":"🥒","Aubergines":"🍆","Poivrons":"🫑","Oignons":"🧅","Ail":"🧄","Brocolis":"🥦","Salade verte":"🥬","Maïs":"🌽","Champignons":"🍄","Cacahuètes":"🥜","Pain":"🍞","Baguette":"🥖","Croissant":"🥐","Œufs":"🥚","Beurre":"🧈","Lait":"🥛","Riz":"🍚","Miel":"🍯","Chocolat":"🍫","Biscuits":"🍪","Pizza":"🍕","Hamburger":"🍔","Frites":"🍟","Saucisses":"🌭","Bacon":"🥓","Steak de bœuf":"🥩","Poulet entier":"🍗","Crevettes":"🦐","Crabe":"🦀","Poulpe":"🐙","Huîtres":"🦪","Thé":"🍵","Café":"☕","Sel":"🧂","Glace":"🍦","Pop-corn":"🍿","Chips":"🥔","Marteau":"🔨","Tournevis":"🪛","Vis":"🔩","Peinture":"🎨","Chaussettes":"🧦","Parapluie":"☂️","Ballons":"🎈","Papier cadeau":"🎁","Pot de fleurs":"🪴","Croquettes chat":"🐈","Croquettes chien":"🐕"};
  const emoji={};for(const [n,v] of Object.entries(exactEmoji))emoji[key(n)]=v;
  const families=[[/^pomme(s)? (?!de terre)/,"pomme"],[/^savon(s)? liquide/,"savon liquide"],[/^savon(s)?\b/,"savon"],[/^papier(s)? (toilette|hygienique)/,"papier toilette"],[/^(essuie tout|sopalin|papier absorbant)/,"essuie tout"],[/^camembert\b/,"camembert"],[/^roquefort\b/,"roquefort"],[/^emmental rape/,"emmental rape"],[/^emmental\b/,"emmental"],[/^brie\b/,"brie"],[/^comte\b/,"comte"],[/^penne\b/,"penne"],[/^farfalle\b/,"farfalle"],[/^spaghetti\b/,"spaghetti"],[/^shampo(o)?ing\b/,"shampoing"],[/^dentifrice\b/,"dentifrice"]];
@@ -87,7 +89,14 @@ const productVisuals=(()=>{
  function render(name,category){
    const k=key(name),photo=photos[k],span=document.createElement("span");
    span.className="product-visual";span.setAttribute("aria-hidden","true");
-   function placeholder(){span.replaceChildren();span.dataset.visualLevel="missing";span.title="Photo non disponible";span.textContent="—";}
+   function placeholder(){
+     span.replaceChildren();
+     const family=families.find(([pattern])=>pattern.test(k))?.[1],shape=art[k]||(family&&art[family]);
+     if(shape){span.dataset.visualLevel="illustration";span.title="Illustration du produit";span.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true">'+shape+'</svg>';return;}
+     const symbol=emoji[k]||emoji[k.replace(/s$/,"")]||emoji[k+"s"];
+     if(symbol){span.dataset.visualLevel="illustration";span.title="Illustration du produit";span.textContent=symbol;return;}
+     span.dataset.visualLevel="category";span.title="Illustration du rayon : "+category;span.textContent=fallback[category]||"🛒";
+   }
    if(photo&&/^product-photos\/[a-f0-9]{20}\.jpg$/.test(photo.path)){
      const img=document.createElement("img");img.src=photo.path;img.alt="";img.loading="lazy";
      span.dataset.visualLevel="photo";span.title="Photo : "+photo.author+" · "+photo.license;

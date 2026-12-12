@@ -923,3 +923,39 @@ html:is([data-palette="black"],[data-palette="white"]) .lia-voice-dock .lia-orb{
 /* New conversation is an always-visible primary action, not an archive action. */
 .lia-pinned-actions .lia-new-conversation{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;font-size:14px;font-weight:700}
 .lia-new-conversation svg{width:18px;height:18px;flex:none}
+
+/* Shopping list density choices and clear action labels. */
+.shopping-display-label{display:block;font-weight:650;margin-top:12px}
+.shopping-display-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0 10px}
+.shopping-display-modes button{min-height:42px;padding:7px 3px;font-size:13px}
+.shopping-display-modes button[aria-pressed="true"]{background:var(--action);color:#112d32;font-weight:750}
+.shopping-checkbox{display:grid;place-items:center;width:22px;height:22px;border:2px solid currentColor;border-radius:5px;font-weight:800;font-size:16px;line-height:1}
+.shopping-list .shopping-check{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px;min-height:44px;background:transparent;color:var(--ink);border-color:transparent}
+.shopping-list .shopping-check[aria-pressed="true"] .shopping-checkbox{background:#21865a;border-color:#21865a;color:white}
+.shopping-list .shopping-check small,.shopping-fav-wrap small{font-size:10px;white-space:nowrap}
+.shopping-list .shopping-remove{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:44px;font-size:10px;padding:4px;color:var(--ink);border-color:transparent;background:transparent}
+.shopping-list .shopping-remove svg{width:20px;height:20px}
+.shopping-fav-wrap{display:flex;flex-direction:column;align-items:center}
+.shopping-list .shopping-favorite{min-height:40px;padding:4px 8px}
+.shopping-qty-stepper{display:flex;align-items:center;gap:3px}
+.shopping-qty-field,.shopping-unit-field{display:flex;flex-direction:column;gap:3px;min-width:0}
+.shopping-unit-field{flex:1}
+.shopping-qty-field small,.shopping-unit-field small{font-size:11px;opacity:.8}
+.shopping-qty-stepper input{width:57px}
+.shopping-list[data-layout="list"] .shopping-item-top{gap:5px}
+.shopping-list[data-layout="list"] .shopping-quantity{align-items:flex-end}
+.shopping-list[data-layout="compact"] .shopping-item{padding:5px 7px;margin:3px 0;border-radius:9px}
+.shopping-list[data-layout="compact"] .shopping-item-top{gap:5px}
+.shopping-list[data-layout="compact"] .product-visual{width:32px;height:32px;min-width:32px}
+.shopping-list[data-layout="compact"] .shopping-quantity{margin-top:0;gap:5px;padding-left:44px}
+.shopping-list[data-layout="compact"] .shopping-quantity button,.shopping-list[data-layout="compact"] .shopping-quantity input,.shopping-list[data-layout="compact"] .shopping-quantity select{min-height:36px;padding:4px;font-size:13px}
+.shopping-list[data-layout="linear"] .shopping-item{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:2px 0;margin:0}
+.shopping-list[data-layout="linear"] .shopping-item-top{gap:7px;min-height:46px}
+.shopping-list[data-layout="linear"] .shopping-item-top b{font-size:14px}
+.shopping-linear-amount{flex:none;min-height:44px;padding:5px 8px;font-size:12px;max-width:45%;overflow-wrap:anywhere}
+.shopping-linear-star{color:#e5b957;font-size:17px}
+.shopping-edit-dialog .shopping-quantity{align-items:flex-end;margin-bottom:12px}
+.shopping-edit-dialog .shopping-quantity button{width:auto;margin:0}
+.shopping-edit-dialog .shopping-remove svg{width:18px;height:18px}
+.product-visual[data-visual-level="illustration"] svg{width:100%;height:100%}
+.product-visual[data-visual-level="illustration"],.product-visual[data-visual-level="category"]{font-size:23px}
