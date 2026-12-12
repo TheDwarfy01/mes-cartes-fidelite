@@ -594,6 +594,7 @@ function backupSettings(p) {
 }
 let releaseState = {kind:"neutral", text:"Version · Vérification en cours", at:0};
 let driveState = {key:"", kind:"neutral", text:"Drive · Non vérifié", at:0};
+const driveRequests = new Map();
 let lastReleaseRequest = 0;
 let releasePending = false;
 function requestReleaseCheck(force=false){
@@ -602,8 +603,9 @@ function requestReleaseCheck(force=false){
   if(releasePending&&age<30000)return;
   if(!force&&lastReleaseRequest&&age<60000)return;
   releasePending=true;lastReleaseRequest=Date.now();
-  if(releaseState.kind!=="available")releaseState={kind:"neutral",text:"Version · Vérification…",at:0};
-  paintStatus();Wallet.checkLatestVersion();
+  if(!releaseState.at)releaseState={kind:"pending",text:"Version · Vérification…",at:0};
+  paintStatus();
+  try{Wallet.checkLatestVersion();}catch{releasePending=false;releaseState={kind:"error",text:"Version · Vérification impossible",at:Date.now()};paintStatus();}
 }
 const statusTime = at => at ? " · " + new Date(at).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}) : "";
 function paintStatus() {
@@ -611,21 +613,28 @@ function paintStatus() {
   if(d) {
     const p = profile(), stateForProfile = driveState.key === p.id ? driveState : {kind:"neutral",text:"Drive · Non vérifié",at:0};
     d.dataset.kind = stateForProfile.kind;
-    statusIconText(d,stateForProfile.text + statusTime(stateForProfile.at));
+    statusIconText(d,stateForProfile.text + statusTime(stateForProfile.at)+(driveRequests.has(p.id)?" · Contrôle en cours":""),stateForProfile.kind==="neutral"&&/Non configur/i.test(stateForProfile.text)?"À config.":stateForProfile.kind==="ok"?"Vérifié":undefined);
   }
   if(v) {
     v.dataset.kind = releaseState.kind;
-    statusIconText(v,releaseState.text + statusTime(releaseState.at));
+    statusIconText(v,releaseState.text + statusTime(releaseState.at)+(releasePending?" · Contrôle en cours":""));
   }
 }
 function checkHomeStatus(force = false) {
   requestReleaseCheck(force);
   if(!["home","shopping","settings","sharing","trash"].includes(screen) || document.hidden) return;
   const p = profile();
-  driveState = {key:p.id,kind:"neutral",text:"Drive · Vérification…",at:0};
+  requestDriveCheck(p,force);
+}
+function requestDriveCheck(p,force=false){
+  const started=driveRequests.get(p.id);
+  if(started&&Date.now()-started<60000)return;
+  // Preserve the last confirmed result during periodic checks. Never mark an unverified profile green.
+  if(driveState.key!==p.id||!driveState.at)driveState={key:p.id,kind:"pending",text:"Drive · Vérification…",at:0};
+  driveRequests.set(p.id,Date.now());
   paintStatus();
-  Wallet.checkDrive(p.id, p.link || "");
-
+  try{Wallet.checkDrive(p.id,p.link||"");}
+  catch{driveRequests.delete(p.id);driveState={key:p.id,kind:"error",text:"Drive · Vérification impossible",at:Date.now()};paintStatus();}
 }
 // Session only: do not put location or store distances in profile backups.
 let nearbyMode=false, nearbyBusy=false, nearbyData=null, nearbyAt=0, nearbyMessage="";
@@ -870,12 +879,20 @@ setInterval(()=>{if(shoppingAiRequest&&!document.hidden)paintLiaTimer();},250);
 function paintShoppingAiActivity(){
   const existing=document.getElementById("lia-activity-status");
   const s=screen==="setup"?null:shoppingAiSessions.get(profile().id);
-  if(screen==="shopping-ai"||!s||(!s.pending&&!s.unread&&!s.speechActive)){existing?.remove();return;}
-  const kind=s.pending?"pending":s.speechActive?"available":s.status?"error":"available";
-  const label=s.pending?"Lia prépare une réponse":s.speechActive?"Lia lit sa réponse":s.status?"Lia : réponse interrompue ou indisponible":"Nouvelle réponse de Lia";
+  if(screen==="shopping-ai"||screen==="setup"||(screen!=="home"&&(!s||(!s.pending&&!s.unread&&!s.speechActive)))){existing?.remove();return;}
+  let kind="neutral",label="Lia · Modèle non installé",short="À config.";
+  try{
+    if(s?.pending){kind="pending";label="Lia prépare une réponse";short="Réfléchit";}
+    else if(s?.speechActive){kind="pending";label="Lia lit sa réponse";short="Parle";}
+    else if(s?.status){kind="error";label="Lia · "+s.status;short="Erreur";}
+    else if(s?.unread){kind="available";label="Nouvelle réponse de Lia";short="Réponse";}
+    else if(Wallet.shoppingAiDownloadActive()){kind="pending";label="Lia · "+Wallet.shoppingAiDownloadStatus();short="Télécharge";}
+    else if(Wallet.shoppingAiConfigured()){kind="ok";label="Lia · Modèle local installé";short="Installée";}
+    else {label="Lia · "+Wallet.shoppingAiDownloadStatus();if(/impossible|interrompu|rejeté|incompatible/i.test(label)){kind="error";short="Erreur";}}
+  }catch{kind="error";label="Lia · État indisponible";short="Erreur";}
   const b=existing||button("",()=>shoppingAiPage(),"wallet-status-icon lia-activity-status");
-  if(!existing){b.id="lia-activity-status";b.append(walletIcon("lia"),el("span","","sr-only"));b.setAttribute("aria-live","polite");settings.before(b);}
-  b.dataset.kind=kind;statusIconText(b,label);paintLiaTimer();
+  if(!existing){b.id="lia-activity-status";b.append(walletIcon("lia"),el("span","Lia","wallet-status-name"),el("span","","wallet-status-value"));b.setAttribute("aria-live","polite");settings.before(b);}
+  b.dataset.kind=kind;statusIconText(b,label,short);paintLiaTimer();
 }
 function shoppingAiPrefs(p=profile()){
   if(!state.shoppingAi||typeof state.shoppingAi!=="object")state.shoppingAi={};
@@ -1527,6 +1544,7 @@ function refreshProfileAiModel(){
   });
 }
 function refreshShoppingModelDownload(){
+  if(screen==="home"){paintShoppingAiActivity();return;}
   if(screen==="settings"){refreshProfileAiModel();return;}
   if(screen!=="shopping-ai")return;
   const btn=document.getElementById("shopping-model-button"),status=document.getElementById("shopping-model-status"),panel=document.getElementById("shopping-model-panel");
@@ -1758,27 +1776,43 @@ function walletIcon(name){
   for(const d of walletIconPaths[name]||[]){const p=document.createElementNS(ns,"path");p.setAttribute("d",d);s.append(p);}
   return s;
 }
-function statusIconText(b,value){
-  b.querySelector(".sr-only").textContent=value;
-  b.setAttribute("aria-label",value);b.title=value;
+function statusIconText(b,value,short){
+  const names={ok:"À jour",available:"Disponible",error:"Erreur",pending:"Contrôle",neutral:"Non vérifié"};
+  const node=b.querySelector(".wallet-status-value");
+  const next=short||names[b.dataset.kind]||"Inconnu";
+  if(node&&node.textContent!==next)node.textContent=next;
+  if(b.getAttribute("aria-label")!==value)b.setAttribute("aria-label",value);
+  b.title=value;
+}
+function statusDialog(title,description,actions){
+  document.getElementById("wallet-status-dialog")?.remove();
+  const d=el("dialog",undefined,"wallet-status-dialog");d.id="wallet-status-dialog";
+  d.append(el("h2",title),el("p",description));
+  for(const [name,action] of actions)d.append(button(name,()=>{d.close();action();}));
+  d.append(button("Fermer",()=>d.close()));
+  d.addEventListener("close",()=>d.remove(),{once:true});
+  main.append(d);d.showModal();
 }
 function walletHeader(){
-  const create=(id,name,action)=>{
+  const create=(id,name,label,action)=>{
     const b=button("",action,"wallet-status-icon");b.id=id;
-    b.append(walletIcon(name),el("span","","sr-only"));b.setAttribute("aria-live","polite");return b;
+    b.append(walletIcon(name),el("span",label,"wallet-status-name"),el("span","","wallet-status-value"));b.setAttribute("aria-live","polite");return b;
   };
-  const version=create("version-status","download",()=>{
-    if(releaseState.kind==="available")Wallet.site("https://github.com/TheDwarfy01/mes-cartes-fidelite/releases/latest");
-    else{notice(releaseState.text+" · "+Wallet.installedVersion());requestReleaseCheck(true);}
+  const version=create("version-status","download","MAJ",()=>{
+    const actions=[["Vérifier maintenant",()=>requestReleaseCheck(true)]];
+    if(releaseState.kind==="available")actions.unshift(["Télécharger la mise à jour",()=>Wallet.site("https://github.com/TheDwarfy01/mes-cartes-fidelite/releases/latest")]);
+    statusDialog("Mises à jour",releaseState.text+statusTime(releaseState.at)+" · Installée : "+Wallet.installedVersion(),actions);
   });
-  const drive=create("drive-status","cloud",()=>{
-    const p=profile();
-    if(!p.link&&!Wallet.hasSharedFile(p.id)&&Wallet.backupStatus(p.id)==="Non configurée")prefs();
-    else{notice(driveState.key===p.id?driveState.text:"Vérification Drive");checkHomeStatus(true);}
+  const drive=create("drive-status","cloud","Cloud",()=>{
+    const p=profile(),current=driveState.key===p.id?driveState:{text:"Drive · Non vérifié",at:0};
+    const configured=!!(p.link||Wallet.hasSharedFile(p.id)||Wallet.backupStatus(p.id)!=="Non configurée");
+    const actions=configured?[["Vérifier / synchroniser",()=>requestDriveCheck(p,true)],["Gérer la sauvegarde",prefs]]:[["Configurer la sauvegarde",prefs]];
+    statusDialog("Sauvegarde et partage",current.text+statusTime(current.at)+(driveRequests.has(p.id)?" · Vérification en cours":""),actions);
   });
-  settings.before(version,drive);
+  const lia=document.getElementById("lia-activity-status");
+  (lia||settings).before(version,drive);
   settings.replaceChildren(walletIcon("settings"));
-  paintStatus();
+  paintStatus();paintShoppingAiActivity();
 }
 const startupViews=[["dashboard","Accueil"],["cards","Mes cartes de fidélité"],["gifts","Bons et cartes cadeaux"],["shopping","Liste de courses"],["profile","Profil et paramètres"]];
 function startupView(p=profile()){
@@ -2680,19 +2714,21 @@ window.walletEvent = (type, a, b, c, d) => {
   if (type === "backup-status") {
     if (screen === "settings") prefs();
     else if(screen==="sharing"&&a===profile().id)shareSettings();
-    else if(screen === "home" && a === profile().id) Wallet.checkDrive(a, profile().link || "");
+    else if(screen === "home" && a === profile().id) requestDriveCheck(profile(),true);
     return;
   }
   if (type === "drive-check") {
-    driveState = {key:a, ...JSON.parse(b), at:Date.now()};
+    driveRequests.delete(a);
+    if(a!==profile().id)return;
+    try{driveState = {key:a, ...JSON.parse(b), at:Date.now()};}
+    catch{driveState={key:a,kind:"error",text:"Drive · État illisible",at:Date.now()};}
     paintStatus();
     return;
   }
   if (type === "release-check") {
     releasePending=false;
     const result=JSON.parse(a);
-    if(result.kind==="error"&&releaseState.kind==="available")return;
-    releaseState = {...result, at:Date.now()};
+     releaseState = {...result, at:Date.now()};
     paintStatus();
     return;
   }
@@ -2769,6 +2805,7 @@ window.walletEvent = (type, a, b, c, d) => {
   }
 };
 window.goBack = () => {
+  const status=document.querySelector("#wallet-status-dialog[open]");if(status){status.close();return;}
   const support=document.querySelector("#settings-support-dialog[open]");if(support){support.close();return;}
   if(screen==="brand-review"){endBrandReview();return;}
   if (screen === "home" && homeView!=="dashboard") openWallet("dashboard");

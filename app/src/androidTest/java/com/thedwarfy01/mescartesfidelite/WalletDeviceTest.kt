@@ -128,6 +128,13 @@ class WalletDeviceTest {
             assertEquals("true", js(scenario, "document.querySelector('#version-status').dataset.kind==='available' && document.querySelector('#version-status').getAttribute('aria-label').includes('Mise à jour disponible')"))
         }
     }
+    @Test fun cloudKeepsVerifiedStatusDuringRefreshAndShowsActualFailure() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitHome(scenario)
+            assertEquals("true", js(scenario, "(()=>{const p=profile(),d=document.querySelector('#drive-status');window.walletEvent('drive-check',p.id,JSON.stringify({kind:'ok',text:'Drive · Copie vérifiée'}));requestDriveCheck(p,true);return d.dataset.kind==='ok'&&d.querySelector('.wallet-status-value').textContent==='Vérifié';})()"))
+            assertEquals("true", js(scenario, "(()=>{const p=profile(),d=document.querySelector('#drive-status');window.walletEvent('drive-check',p.id,JSON.stringify({kind:'error',text:'Drive · Non vérifiable'}));return d.dataset.kind==='error'&&d.querySelector('.wallet-status-value').textContent==='Erreur'&&!!document.querySelector('#lia-activity-status .wallet-status-name');})()"))
+        }
+    }
     @Test fun dashboardUsesCounterAndFiveNavigationTabs() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitHome(scenario)

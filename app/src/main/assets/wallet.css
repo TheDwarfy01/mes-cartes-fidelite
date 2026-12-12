@@ -804,3 +804,17 @@ html[data-palette="black"] .loyalty-flip-trigger.is-flipped ~ .loyalty-flip-deta
 .lia-settings-example{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:7px;font-size:13px}
 .lia-memory-model{margin-top:6px;border-color:var(--line)}
 .lia-voice-dock[data-phase="settings"]{--lia-phase-color:#8993a2}
+
+/* Accessible status buttons: the words carry meaning independently of the dot. */
+header .wallet-status-icon{width:48px;min-height:62px;padding:4px 1px 3px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px}
+header .wallet-status-icon>svg{width:21px;height:21px;flex-shrink:0}
+.wallet-status-name{font-size:10px;font-weight:650;line-height:1.15;white-space:nowrap}
+.wallet-status-value{font-size:8px;line-height:1.15;white-space:nowrap;color:var(--ink);opacity:.88}
+.wallet-status-icon[data-kind="pending"]:after,.lia-activity-status[data-kind="pending"]:after{background:#4285f4}
+.lia-activity-status[data-kind="available"]:after{background:#ffb940}
+@media(max-width:350px){header .wallet-status-icon{width:42px}.wallet-status-name{font-size:9px}.wallet-status-value{font-size:7.5px}}
+.wallet-status-dialog{width:min(360px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);padding:18px}
+.wallet-status-dialog::backdrop{background:#0009}
+.wallet-status-dialog h2{margin:0 0 10px;font-size:19px}
+.wallet-status-dialog p{line-height:1.5;margin:0 0 14px}
+.wallet-status-dialog button{width:100%;margin:4px 0}
