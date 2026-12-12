@@ -399,7 +399,7 @@ class WalletDeviceTest {
                 assertEquals("true",js(scenario,"(()=>{const p=profile(),s=shoppingAiSession();s.messages=[{role:'user',text:'Deuxième conversation'}];liaSaveHistory(p,s);return liaChangeConversation(p,s,'delete')&&liaHistoryStore(p.id).current.length===0&&liaHistoryStore(p.id).archives.length===1;})()"))
                 assertEquals("true",js(scenario,"(()=>{const p=profile(),s=shoppingAiSession(),id=liaHistoryStore(p.id).archives[0].id;return liaChangeConversation(p,s,'restore',id)&&shoppingAiSession().messages[0].text==='Première conversation'&&liaChangeConversation(p,shoppingAiSession(),'all')&&liaHistoryStore(p.id).current.length===0&&liaHistoryStore(p.id).archives.length===0;})()"))
             } finally {
-                js(scenario,"(()=>{const id=profile().id;state.profiles=state.profiles.filter(p=>p.id!==id);state.active="+org.json.JSONObject.quote(original)+";save();home();})()")
+                js(scenario,"(()=>{const original="+original+";const id=profile().id;if(id!==original){state.profiles=state.profiles.filter(p=>p.id!==id);state.active=original;save();}home();})()")
             }
         }
     }
