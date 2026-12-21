@@ -33,8 +33,14 @@ class MainActivity : ComponentActivity() {
     private fun cancelShoppingInference() { LiaForegroundService.stopAll() }
     private fun startShoppingInference(id:String,payload:String,profile:String) {
         if(isDestroyed||isFinishing)return
-        if(ShoppingModelDownloadService.isActive()){event("shopping-ai-error",id,"Installation du modèle en cours.");return}
-        if(!shoppingAi.configured()){event("shopping-ai-error",id,"Installe d’abord un modèle local.");return}
+        val provider=runCatching { JSONObject(payload).optString("provider","local") }.getOrDefault("local")
+        if(provider=="gemini"){
+            if(!GeminiFree.configured(this)){event("shopping-ai-error",id,"Configure d’abord une clé Gemini gratuite.");return}
+        }else{
+            if(provider!="local"){event("shopping-ai-error",id,"Moteur non reconnu.");return}
+            if(ShoppingModelDownloadService.isActive()){event("shopping-ai-error",id,"Installation du modèle en cours.");return}
+            if(!shoppingAi.configured()){event("shopping-ai-error",id,"Installe d’abord un modèle local.");return}
+        }
         if(!LiaForegroundService.ask(this,id,payload,profile))event("shopping-ai-error",id,"Une réponse est déjà en cours ou Android a refusé le lancement.")
     }
     private var shoppingRecognizer: android.speech.SpeechRecognizer? = null
@@ -810,7 +816,50 @@ class MainActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_TEXT, text)
         }
     }
+    private fun configureGeminiFree() {
+        val key=android.widget.EditText(this).apply {
+            hint="Clé API Google AI Studio"
+            inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        val confirm=android.widget.CheckBox(this).apply { text="Mon projet est au Free tier et aucune facturation n’est liée." }
+        val box=android.widget.LinearLayout(this).apply {
+            orientation=android.widget.LinearLayout.VERTICAL
+            setPadding(32,16,32,8)
+            addView(android.widget.TextView(this@MainActivity).apply { text="Utilise une clé personnelle d’un projet sans compte de facturation. Si tu actives la facturation, des frais peuvent s’appliquer : Fidélia ne peut pas vérifier ce réglage. Les demandes et le contexte transmis à Google peuvent servir à améliorer ses services." })
+            addView(key);addView(confirm)
+        }
+        val dialog=android.app.AlertDialog.Builder(this).setTitle("Gemini · clé gratuite").setView(box)
+            .setNegativeButton("Annuler",null).setNeutralButton("Supprimer la clé"){_,_->GeminiFree.clear(this);event("shopping-ai-config","Clé Gemini supprimée.")}
+            .setPositiveButton("Enregistrer",null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if(!confirm.isChecked){confirm.error="Confirme le projet sans facturation";return@setOnClickListener}
+                runCatching { GeminiFree.save(this,key.text.toString().trim()) }
+                    .onSuccess { dialog.dismiss();event("shopping-ai-config","Clé Gemini enregistrée sur ce téléphone.") }
+                    .onFailure { key.error="Clé invalide ou stockage sécurisé indisponible." }
+            }
+        }
+        dialog.show()
+    }
+
     inner class Bridge {
+        @JavascriptInterface fun geminiConfigured(): Boolean = GeminiFree.configured(this@MainActivity)
+        @JavascriptInterface fun geminiConfigure() = runOnUiThread { configureGeminiFree() }
+        @JavascriptInterface fun liaExternal(provider:String,prompt:String) = runOnUiThread {
+            if(prompt.length>16000)return@runOnUiThread
+            val url=when(provider){"chatgpt"->"https://chatgpt.com/";"gemini-web"->"https://gemini.google.com/";else->return@runOnUiThread}
+            runCatching {
+                val clip=android.content.ClipData.newPlainText("Demande Lia",prompt)
+                clip.description.extras=android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE",true) }
+                getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
+                startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))
+                event("notice","Demande copiée. Colle-la dans l’IA, puis copie sa réponse.")
+            }.onFailure { event("notice","Impossible d’ouvrir l’IA. Vérifie ton navigateur.") }
+        }
+        @JavascriptInterface fun openGeminiStudio() = runOnUiThread {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://aistudio.google.com/apikey"))) }
+        }
         @JavascriptInterface fun openShoppingSource(url: String) = runOnUiThread {
             if (url.matches(Regex("https://fr\\.(wikipedia|wikibooks)\\.org/\\?curid=[0-9]+"))) {
                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }

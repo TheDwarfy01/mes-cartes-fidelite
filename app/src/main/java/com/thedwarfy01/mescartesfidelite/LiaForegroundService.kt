@@ -89,7 +89,20 @@ internal class LiaForegroundService : Service() {
                 persist()
                 // The selected response target is not a cancellation deadline.
                 // Allow model initialization and long answers; explicit STOP remains available.
-                timeout=Runnable { complete("shopping-ai-error","Le moteur local ne répond plus. Réessaie.") }.also { handler.postDelayed(it,360_000L) }
+                timeout=Runnable { complete("shopping-ai-error","Le moteur IA ne répond plus. Réessaie.") }.also { handler.postDelayed(it,360_000L) }
+                if(request.optString("provider")=="gemini"){
+                    releaseModel()
+                    Thread {
+                        val result=runCatching { GeminiFree.ask(this,payload) }
+                        handler.post {
+                            if(job?.optString("id")==id && busy.get() && job?.optString("state")=="pending"){
+                                result.onSuccess { complete("shopping-ai-result",it) }
+                                    .onFailure { e -> complete("shopping-ai-error", if(e is IllegalStateException && listOf("Gemini","Quota","Accès","Modèle").any { e.message?.startsWith(it)==true }) e.message.orEmpty() else "Gemini ne répond pas ou la réponse est invalide. Réessaie ou choisis une autre IA gratuite.") }
+                            }
+                        }
+                    }.start()
+                    return START_NOT_STICKY
+                }
                 if(endpoint!=null)send(id,payload) else {
                     val link=object:ServiceConnection{
                         override fun onServiceConnected(n:ComponentName,b:IBinder){if(connection===this&&busy.get()){endpoint=Messenger(b);send(id,payload)}}
