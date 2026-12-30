@@ -1020,11 +1020,13 @@ function liaProviderLabel(provider){
 function liaIsExternal(provider){return provider==="chatgpt"||provider==="gemini-web";}
 function liaExternalPrompt(payload){
   const copy={...payload};delete copy.provider;delete copy.approvedWebQuery;
-  return 'Tu es Lia, assistant cuisine et courses. Réponds en français à la dernière demande. Respecte les allergies indiquées et les quantités explicites. Historique ≠ stock. Ne prétends pas avoir effectué des actions. Réponds uniquement en JSON valide, sans texte avant ou après : {"answer":"réponse complète","items":[{"name":"produit","qty":1,"unit":"","category":"rayon"}],"favoriteItems":[],"webQuery":""}. Max 40 achats uniquement si demandés. Quantités numériques, unités : vide, kg, g, L, mL, paquet, boîte, bouteille, rouleau. Pour les recettes et menus, détaille chaque repas demandé. N’invente pas de sources. Contexte : '+JSON.stringify(copy);
+  return 'Tu es Lia, assistant cuisine et courses. Réponds en français à la dernière demande. Respecte les allergies indiquées et les quantités explicites. Historique ≠ stock. Ne prétends pas avoir effectué des actions. Si aucune liste de produits n’est demandée, réponds en texte simple. Pour une liste de produits, réponds uniquement en JSON valide, sans texte avant ou après : {"answer":"réponse complète","items":[{"name":"produit","qty":1,"unit":"","category":"rayon"}],"favoriteItems":[],"webQuery":""}. Max 40 achats uniquement si demandés. Quantités numériques, unités : vide, kg, g, L, mL, paquet, boîte, bouteille, rouleau. Pour les recettes et menus, détaille chaque repas demandé. N’invente pas de sources. Contexte : '+JSON.stringify(copy);
 }
 function liaExternalParsed(raw){
   const text=String(raw||"").trim().replace(/^\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60$/,"");
   if(text.length>50000)throw Error("Réponse trop longue.");
+  if(!text)throw Error("Réponse vide.");
+  if(!text.startsWith("{")&&!text.startsWith("["))return {answer:text.slice(0,20000),items:[],favoriteItems:[],webQuery:"",sources:[]};
   const data=JSON.parse(text);
   if(!data||typeof data.answer!=="string"||!data.answer.trim()||!Array.isArray(data.items))throw Error("Format JSON incorrect.");
   return {answer:data.answer.slice(0,20000),items:data.items.slice(0,100),favoriteItems:Array.isArray(data.favoriteItems)?data.favoriteItems.slice(0,100):[],webQuery:"",sources:[]};
@@ -1655,7 +1657,7 @@ function shoppingAiSend(text,approvedWebQuery=""){
   if(compact)payload.contextPartial=true;
   if(provider==="gemini")payload.provider="gemini";
   if(liaIsExternal(provider)){
-    s.external={provider,prompt:liaExternalPrompt(payload),request:text};s.messages.push({role:"user",text});s.draft="";s.startedAt=null;s.pending=false;s.proposal=[];s.favoriteProposal=[];s.webQuery="";
+    s.externalDraft="";s.external={provider,prompt:liaExternalPrompt(payload),request:text};s.messages.push({role:"user",text});s.draft="";s.startedAt=null;s.pending=false;s.proposal=[];s.favoriteProposal=[];s.webQuery="";
     s.voiceMode=false;s.textMode=true;s.showTranscript=true;s.status="";liaSaveHistory(p,s);shoppingAiPage(true);return;
   }
   s.messages.push({role:"user",text});s.pending=true;s.partial="";s.earlySpoken=false;s.speechText=null;s.speechShown="";s.speechActive=false;s.status="Lia prépare sa réponse…";s.proposal=[];s.favoriteProposal=[];s.webQuery="";
@@ -1736,23 +1738,33 @@ function shoppingAiPage(follow=false){
   intro.append(example);
   const provider=liaProvider(cfg);
   const engine=el("section",undefined,"shopping-ai-panel");engine.id="lia-provider-panel";
-  const providerSelect=select([["local","IA locale · Gemma / Qwen"],["gemini","Gemini API · projet gratuit"],["gemini-web","Gemini · mon compte (manuel)"],["chatgpt","ChatGPT · mon compte (manuel)"]],provider);
+  const choices=[["local","Utiliser l’IA du téléphone"],["gemini-web","Utiliser Gemini"],["chatgpt","Utiliser ChatGPT"]];
+  if(provider==="gemini"||Wallet.geminiConfigured())choices.push(["gemini","Gemini dans Lia · clé personnelle"]);
+  const providerSelect=select(choices,provider);
   providerSelect.id="lia-provider";providerSelect.disabled=!!shoppingAiRequest;
   providerSelect.onchange=()=>{
     const chosen=providerSelect.value;
     if(chosen!=="local"&&!confirm("Cette IA externe reçoit ta demande et le contexte utile (frigo, liste, préférences, allergies). N’envoie pas de données sensibles sans accord. "+(chosen==="gemini"?"Utilise uniquement un projet Google sans facturation. Si tu actives la facturation, des frais peuvent s’appliquer.":"Tu colleras toi-même la demande dans le service sélectionné.")+" Continuer ?")){providerSelect.value=provider;return;}
     shoppingAiPauseAudio(s);s.voiceMode=false;s.textMode=true;s.status="";s.failedRequest="";s.external=null;s.externalDraft="";cfg.provider=chosen;save();shoppingAiPage();
   };
-  engine.append(field("Moteur de Lia",providerSelect));
+  engine.append(field("Assistant",providerSelect));
+  const advanced=el("details");advanced.append(el("summary","Options avancées"));
   if(provider==="gemini"){
-    engine.append(el("small",Wallet.geminiConfigured()?"Clé enregistrée · vérifie que le projet reste sans facturation.":"Clé gratuite Google AI Studio nécessaire.","money-hint"),
+    advanced.open=!Wallet.geminiConfigured();
+    advanced.append(el("small",Wallet.geminiConfigured()?"Clé enregistrée · vérifie que le projet reste sans facturation.":"Clé gratuite Google AI Studio nécessaire.","money-hint"),
       button("Configurer / supprimer la clé gratuite",()=>Wallet.geminiConfigure()),button("Créer une clé dans Google AI Studio",()=>Wallet.openGeminiStudio()));
-    engine.append(el("small","Aucun achat, recherche web payante ou basculement automatique. Google gère le quota et la facturation du projet.","money-hint"));
+    advanced.append(el("small","Aucun achat, recherche web payante ou basculement automatique. Google gère le quota et la facturation du projet.","money-hint"));
    }else if(liaIsExternal(provider)){
     const name=provider==="chatgpt"?"mon GPT":"mon Gem";
-    engine.append(el("small","Utilise ton compte habituel dans l’application ou le navigateur. Colle la demande, puis importe la réponse dans Lia. Aucune clé API nécessaire.","money-hint"),
+    engine.append(el("small","Utilise ton compte habituel dans l’application ou le navigateur. Colle la demande, puis importe la réponse dans Lia. Aucune clé API nécessaire.","money-hint"));
+    advanced.append(
       button((Wallet.liaHasLink(provider)?"Modifier ou retirer le lien vers ":"Ajouter le lien vers ")+name,()=>Wallet.liaEditLink(provider)));
   }
+  if(provider!=="gemini"){
+    advanced.append(el("small","Pour recevoir les réponses directement dans Lia avec Gemini, configure une clé Google AI Studio. Des frais sont possibles si la facturation est activée.","money-hint"),
+      button("Gérer ma clé Gemini",()=>Wallet.geminiConfigure()),button("Ouvrir Google AI Studio",()=>Wallet.openGeminiStudio()));
+  }
+  engine.append(advanced);
   main.append(engine);
   const modelPanel=el("section",undefined,"shopping-ai-panel");modelPanel.id="shopping-model-panel";
   modelPanel.append(el("h2","Choisir une IA locale"),el("p","Gemma 4 E2B (2,59 Go), E4B (3,66 Go) ou Qwen3.5-4B INT4 (2,75 Go, expérimental). Sans compte ni clé API après téléchargement. Le modèle actuel est conservé jusqu’à validation du nouveau.","money-hint"));
@@ -1774,12 +1786,12 @@ function shoppingAiPage(follow=false){
       const preview=el("details");preview.append(el("summary","Vérifier la demande à partager"),el("p",s.external.prompt));
       panel.append(preview,button("Copier et ouvrir "+(Wallet.liaHasLink(provider)?(provider==="chatgpt"?"mon GPT":"mon Gem"):(provider==="chatgpt"?"ChatGPT":"Gemini")),()=>Wallet.liaExternal(provider,s.external.prompt),"primary"));
     }else panel.append(el("small","Écris une demande pour préparer le texte à partager.","money-hint"));
-    const response=el("textarea");response.rows=4;response.maxLength=50000;response.placeholder="Colle ici la réponse JSON de l’IA";response.value=s.externalDraft||"";response.oninput=()=>s.externalDraft=response.value;
+    const response=el("textarea");response.rows=4;response.maxLength=50000;response.placeholder="Colle ici la réponse de l’IA";response.value=s.externalDraft||"";response.oninput=()=>s.externalDraft=response.value;
     const importButton=button("Importer la réponse",()=>{
-      let result;try{result=liaExternalParsed(response.value);}catch{notice("Réponse non reconnue. Copie le JSON complet de l’IA et réessaie.");return;}
+      let result;try{result=liaExternalParsed(response.value);}catch{notice("Réponse non reconnue. Copie la réponse complète et réessaie.");return;}
       s.external=null;s.externalDraft="";s.status="";s.messages.push({role:"assistant",text:result.answer});s.proposal=shoppingAiNormalize(result.items);s.favoriteProposal=shoppingAiNormalizeFavorites(result.favoriteItems);s.showTranscript=true;s.textMode=true;liaSaveHistory(p,s);shoppingAiPage(true);
     },"primary");
-    panel.append(field("Réponse à réimporter",response),importButton);main.append(panel);
+    panel.append(field("Réponse de l’assistant",response),importButton);main.append(panel);
   }
   if(!s.settingsOpen&&s.memoryProposal&&!s.pending){
     const prompt=el("section",undefined,"lia-settings-example");prompt.append(el("b","Mémoriser ton foyer ?"),el("p",s.memoryProposal.adults+" adulte(s) et "+s.memoryProposal.children+" enfant(s)"));
