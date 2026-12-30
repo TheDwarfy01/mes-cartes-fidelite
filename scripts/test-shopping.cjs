@@ -36,3 +36,8 @@ for(const q of ['Ajoute du lait sans lactose','Ajoute du lait et du xyz','Ajoute
 assert.equal(direct('Ajoute du lait',{allergies:'lait'},s),null);
 assert.equal(direct('Ajoute du lait',{},{...s,inventoryAwait:true}),null);
 console.log('Direct shopping checks passed');
+const aliasSearch=createProductSearch(['Laits frappés','Thé glacé allégé'],['Boissons','Boissons'],2,['Milkshakes','Ice-tea light']);
+for(const [query,id] of [['frappes',0],['milkshake',0],['light ice',1],['the glace',1]]){
+  assert.deepEqual(aliasSearch({query,category:'',offset:0,limit:24}).ids,[id]);
+}
+assert.equal(direct('Ajoute des cookies',{},s)[0].name,'Biscuits à l’américaine');

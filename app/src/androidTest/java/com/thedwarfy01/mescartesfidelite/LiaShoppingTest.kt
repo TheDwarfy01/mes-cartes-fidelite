@@ -57,9 +57,17 @@ class LiaShoppingTest {
                     if(rows?.length!==2||rows[0].unit!=="L"||rows[1].qty!==6)return "local";
                     if(liaDirectItems("Ajoute du lait",{allergies:"lait"},session))return "allergy";
                     shoppingPage();
-                    const rect=main.getBoundingClientRect();
-                    const visible=[...main.querySelectorAll(".shopping-item")].filter(x=>x.getBoundingClientRect().bottom<=rect.bottom).length;
-                    if(visible<5||main.scrollWidth>main.clientWidth+1)return "layout "+visible;
+                    const counts=[];
+                    for (const [width,height] of [[320,568],[360,740],[390,844],[412,915]]) {
+                        document.body.style.width=width+"px";
+                        document.body.style.height=height+"px";
+                        const rect=main.getBoundingClientRect();
+                        const visible=[...main.querySelectorAll(".shopping-item")].filter(x=>x.getBoundingClientRect().bottom<=rect.bottom).length;
+                        if(visible<5||main.scrollWidth>main.clientWidth+1)return "layout "+width+" "+visible;
+                        counts.push(visible);
+                    }
+                    document.body.style.width="";document.body.style.height="";
+                    if(frenchLabel("Ice-tea light")!=="Thé glacé allégé"||shoppingKey("Cookies")!==shoppingKey("Biscuits à l’américaine"))return "translation";
                     main.querySelector(".shopping-linear-amount").click();
                     const dialog=document.querySelector("#shopping-edit-dialog");
                     if(!dialog?.open||!dialog.querySelector("select"))return "quantity";
@@ -67,7 +75,7 @@ class LiaShoppingTest {
                     shoppingPicker();
                     const input=main.querySelector('input[type="search"]');
                     input.value="oeufs";input.oninput();
-                    return visible;
+                    return Math.min(...counts);
                 })()
             """.trimIndent())
             assertTrue("Visible shopping items: $result",(result.toIntOrNull()?:0)>=5)

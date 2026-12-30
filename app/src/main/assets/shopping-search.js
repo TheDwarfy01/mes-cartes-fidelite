@@ -4,8 +4,8 @@ function shoppingSearchKey(value){
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
     .replace(/œ/g,"oe").replace(/æ/g,"ae").replace(/[\s’'‘‐‑–-]+/g," ").trim();
 }
-function createProductSearch(names,categories,commonCount){
-  const keys=names.map(shoppingSearchKey);
+function createProductSearch(names,categories,commonCount,aliases=[]){
+  const keys=names.map(shoppingSearchKey),former=aliases.map(shoppingSearchKey);
   const all=keys.map((_,i)=>i);
   let previous="",lastCategory="",matches=all;
   return function search({query,category,offset,limit}){
@@ -20,12 +20,12 @@ function createProductSearch(names,categories,commonCount){
         const groups=[[],[],[],[],[],[],[]];
         outer: for(const i of pool){
           if(category&&category!==categories[i])continue;
-          const name=keys[i];
-          for(const word of words)if(!name.includes(word))continue outer;
-          const rank=!q?0:name===q?0:name.startsWith(q)?1:name.includes(" "+words[0])?3:5;
+          const name=keys[i],alias=former[i];
+          for(const word of words)if(!name.includes(word)&&!alias?.includes(word))continue outer;
+          const rank=!q||name===q||alias===q?0:name.startsWith(q)||alias?.startsWith(q)?1:name.includes(" "+words[0])?3:5;
           groups[rank===0?0:rank+Number(i>=commonCount)].push(i);
         }
-        // Keep stable catalogue order within each rank regardless of typing path.
+        // Keep ranking linear and paginate only after all matching groups are known.
         matches=[].concat(...groups);
       }
       previous=q;lastCategory=category;
@@ -36,7 +36,7 @@ function createProductSearch(names,categories,commonCount){
 if(typeof WorkerGlobalScope!=="undefined"&&self instanceof WorkerGlobalScope){
   let search;
   self.onmessage=({data})=>{
-    if(data.names)search=createProductSearch(data.names,data.categories,data.commonCount);
+    if(data.names)search=createProductSearch(data.names,data.categories,data.commonCount,data.aliases);
     else self.postMessage({...search(data),id:data.id});
   };
 }
