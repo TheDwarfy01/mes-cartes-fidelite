@@ -736,7 +736,7 @@ function startNearby(){
 }
 
 const shoppingSeed=[{"name":"Pommes","category":"Fruits et légumes"},{"name":"Poires","category":"Fruits et légumes"},{"name":"Bananes","category":"Fruits et légumes"},{"name":"Oranges","category":"Fruits et légumes"},{"name":"Clémentines","category":"Fruits et légumes"},{"name":"Mandarines","category":"Fruits et légumes"},{"name":"Citrons","category":"Fruits et légumes"},{"name":"Citrons verts","category":"Fruits et légumes"},{"name":"Pamplemousses","category":"Fruits et légumes"},{"name":"Raisins","category":"Fruits et légumes"},{"name":"Fraises","category":"Fruits et légumes"},{"name":"Framboises","category":"Fruits et légumes"},{"name":"Myrtilles","category":"Fruits et légumes"},{"name":"Mûres","category":"Fruits et légumes"},{"name":"Cerises","category":"Fruits et légumes"},{"name":"Pêches","category":"Fruits et légumes"},{"name":"Nectarines","category":"Fruits et légumes"},{"name":"Abricots","category":"Fruits et légumes"},{"name":"Prunes","category":"Fruits et légumes"},{"name":"Mirabelles","category":"Fruits et légumes"},{"name":"Melon","category":"Fruits et légumes"},{"name":"Pastèque","category":"Fruits et légumes"},{"name":"Kiwi","category":"Fruits et légumes"},{"name":"Ananas","category":"Fruits et légumes"},{"name":"Mangue","category":"Fruits et légumes"},{"name":"Papaye","category":"Fruits et légumes"},{"name":"Avocat","category":"Fruits et légumes"},{"name":"Grenade","category":"Fruits et légumes"},{"name":"Figues","category":"Fruits et légumes"},{"name":"Dattes","category":"Fruits et légumes"},{"name":"Litchis","category":"Fruits et légumes"},{"name":"Fruits de la passion","category":"Fruits et légumes"},{"name":"Noix de coco","category":"Fruits et légumes"},{"name":"Pommes de terre","category":"Fruits et légumes"},{"name":"Patates douces","category":"Fruits et légumes"},{"name":"Carottes","category":"Fruits et légumes"},{"name":"Tomates","category":"Fruits et légumes"},{"name":"Tomates cerises","category":"Fruits et légumes"},{"name":"Concombres","category":"Fruits et légumes"},{"name":"Courgettes","category":"Fruits et légumes"},{"name":"Aubergines","category":"Fruits et légumes"},{"name":"Poivrons","category":"Fruits et légumes"},{"name":"Oignons","category":"Fruits et légumes"},{"name":"Oignons rouges","category":"Fruits et légumes"},{"name":"Échalotes","category":"Fruits et légumes"},{"name":"Ail","category":"Fruits et légumes"},{"name":"Poireaux","category":"Fruits et légumes"},{"name":"Brocolis","category":"Fruits et légumes"},{"name":"Chou-fleur","category":"Fruits et légumes"},{"name":"Chou blanc","category":"Fruits et légumes"},{"name":"Chou rouge","category":"Fruits et légumes"},{"name":"Choux de Bruxelles","category":"Fruits et légumes"},{"name":"Chou kale","category":"Fruits et légumes"},{"name":"Épinards","category":"Fruits et légumes"},{"name":"Salade verte","category":"Fruits et légumes"},{"name":"Laitue","category":"Fruits et légumes"},{"name":"Mâche","category":"Fruits et légumes"},{"name":"Roquette","category":"Fruits et légumes"},{"name":"Endives","category":"Fruits et légumes"},{"name":"Radis","category":"Fruits et légumes"},{"name":"Navets","category":"Fruits et légumes"},{"name":"Betteraves","category":"Fruits et légumes"},{"name":"Céleri branche","category":"Fruits et légumes"},{"name":"Céleri-rave","category":"Fruits et légumes"},{"name":"Fenouil","category":"Fruits et légumes"},{"name":"Asperges","category":"Fruits et légumes"},{"name":"Haricots verts","category":"Fruits et légumes"},{"name":"Petits pois","category":"Fruits et légumes"},{"name":"Champignons de Paris","category":"Fruits et légumes"},{"name":"Pleurotes","category":"Fruits et légumes"},{"name":"Cèpes","category":"Fruits et légumes"},{"name":"Girolles","category":"Fruits et légumes"},{"name":"Artichauts","category":"Fruits et légumes"},{"name":"Potiron","category":"Fruits et légumes"},{"name":"Potimarron","category":"Fruits et légumes"},{"name":"Courge butternut","category":"Fruits et légumes"},{"name":"Gingembre","category":"Fruits et légumes"},{"name":"Persil","category":"Fruits et légumes"},{"name":"Ciboulette","category":"Fruits et légumes"},{"name":"Basilic","category":"Fruits et légumes"},{"name":"Coriandre","category":"Fruits et légumes"},{"name":"Menthe","category":"Fruits et légumes"},{"name":"Aneth","category":"Fruits et légumes"},{"name":"Thym","category":"Fruits et légumes"},{"name":"Romarin","category":"Fruits et légumes"},{"name":"Viande hachée","category":"Viandes et volailles"},{"name":"Steak haché","category":"Viandes et volailles"},{"name":"Steak de bœuf","category":"Viandes et volailles"},{"name":"Entrecôte","category":"Viandes et volailles"},{"name":"Faux-filet","category":"Viandes et volailles"},{"name":"Filet de bœuf","category":"Viandes et volailles"},{"name":"Bavette","category":"Viandes et volailles"},{"name":"Paleron","category":"Viandes et volailles"},{"name":"Bœuf à bourguignon","category":"Viandes et volailles"},{"name":"Rôti de bœuf","category":"Viandes et volailles"},{"name":"Escalopes de veau","category":"Viandes et volailles"},{"name":"Côtes de veau","category":"Viandes et volailles"},{"name":"Blanquette de veau","category":"Viandes et volailles"},{"name":"Rôti de veau","category":"Viandes et volailles"},{"name":"Côtes de porc","category":"Viandes et volailles"},{"name":"Filet mignon","category":"Viandes et volailles"},{"name":"Rôti de porc","category":"Viandes et volailles"},{"name":"Échine de porc","category":"Viandes et volailles"},{"name":"Poitrine de porc","category":"Viandes et volailles"},{"name":"Travers de porc","category":"Viandes et volailles"},{"name":"Sauté de porc","category":"Viandes et volailles"},{"name":"Poulet entier","category":"Viandes et volailles"},{"name":"Blancs de poulet","category":"Viandes et volailles"},{"name":"Cuisses de poulet","category":"Viandes et volailles"},{"name":"Pilons de poulet","category":"Viandes et volailles"},{"name":"Ailes de poulet","category":"Viandes et volailles"},{"name":"Escalopes de poulet","category":"Viandes et volailles"},{"name":"Filets de dinde","category":"Viandes et volailles"},{"name":"Escalopes de dinde","category":"Viandes et volailles"},{"name":"Magret de canard","category":"Viandes et volailles"},{"name":"Cuisses de canard","category":"Viandes et volailles"},{"name":"Gigot d’agneau","category":"Viandes et volailles"},{"name":"Côtelettes d’agneau","category":"Viandes et volailles"},{"name":"Épaule d’agneau","category":"Viandes et volailles"},{"name":"Merguez","category":"Viandes et volailles"},{"name":"Chipolatas","category":"Viandes et volailles"},{"name":"Saucisses","category":"Viandes et volailles"},{"name":"Boulettes de viande","category":"Viandes et volailles"},{"name":"Foie de veau","category":"Viandes et volailles"},{"name":"Lapin","category":"Viandes et volailles"},{"name":"Jambon","category":"Charcuterie"},{"name":"Jambon blanc","category":"Charcuterie"},{"name":"Jambon cru","category":"Charcuterie"},{"name":"Jambon fumé","category":"Charcuterie"},{"name":"Jambon de dinde","category":"Charcuterie"},{"name":"Blanc de poulet en tranches","category":"Charcuterie"},{"name":"Lardons","category":"Charcuterie"},{"name":"Lardons fumés","category":"Charcuterie"},{"name":"Bacon","category":"Charcuterie"},{"name":"Saucisson sec","category":"Charcuterie"},{"name":"Chorizo","category":"Charcuterie"},{"name":"Salami","category":"Charcuterie"},{"name":"Rosette","category":"Charcuterie"},{"name":"Mortadelle","category":"Charcuterie"},{"name":"Pâté","category":"Charcuterie"},{"name":"Rillettes","category":"Charcuterie"},{"name":"Terrine","category":"Charcuterie"},{"name":"Boudin noir","category":"Charcuterie"},{"name":"Boudin blanc","category":"Charcuterie"},{"name":"Saucisses de Strasbourg","category":"Charcuterie"},{"name":"Saucisses fumées","category":"Charcuterie"},{"name":"Andouille","category":"Charcuterie"},{"name":"Coppa","category":"Charcuterie"},{"name":"Pancetta","category":"Charcuterie"},{"name":"Saumon","category":"Poissons et fruits de mer"},{"name":"Saumon fumé","category":"Poissons et fruits de mer"},{"name":"Truite","category":"Poissons et fruits de mer"},{"name":"Truite fumée","category":"Poissons et fruits de mer"},{"name":"Cabillaud","category":"Poissons et fruits de mer"},{"name":"Colin","category":"Poissons et fruits de mer"},{"name":"Lieu noir","category":"Poissons et fruits de mer"},{"name":"Lieu jaune","category":"Poissons et fruits de mer"},{"name":"Merlu","category":"Poissons et fruits de mer"},{"name":"Sole","category":"Poissons et fruits de mer"},{"name":"Dorade","category":"Poissons et fruits de mer"},{"name":"Bar","category":"Poissons et fruits de mer"},{"name":"Maquereau","category":"Poissons et fruits de mer"},{"name":"Sardines","category":"Poissons et fruits de mer"},{"name":"Thon","category":"Poissons et fruits de mer"},{"name":"Anchois","category":"Poissons et fruits de mer"},{"name":"Hareng","category":"Poissons et fruits de mer"},{"name":"Crevettes","category":"Poissons et fruits de mer"},{"name":"Gambas","category":"Poissons et fruits de mer"},{"name":"Moules","category":"Poissons et fruits de mer"},{"name":"Huîtres","category":"Poissons et fruits de mer"},{"name":"Coquilles Saint-Jacques","category":"Poissons et fruits de mer"},{"name":"Calamars","category":"Poissons et fruits de mer"},{"name":"Poulpe","category":"Poissons et fruits de mer"},{"name":"Crabe","category":"Poissons et fruits de mer"},{"name":"Surimi","category":"Poissons et fruits de mer"},{"name":"Filets de poisson","category":"Poissons et fruits de mer"},{"name":"Poisson pané","category":"Poissons et fruits de mer"},{"name":"Fromage","category":"Fromages"},{"name":"Emmental","category":"Fromages"},{"name":"Emmental râpé","category":"Fromages"},{"name":"Gruyère","category":"Fromages"},{"name":"Comté","category":"Fromages"},{"name":"Beaufort","category":"Fromages"},{"name":"Abondance","category":"Fromages"},{"name":"Tomme de Savoie","category":"Fromages"},{"name":"Raclette","category":"Fromages"},{"name":"Reblochon","category":"Fromages"},{"name":"Morbier","category":"Fromages"},{"name":"Mont d’Or","category":"Fromages"},{"name":"Camembert","category":"Fromages"},{"name":"Brie","category":"Fromages"},{"name":"Coulommiers","category":"Fromages"},{"name":"Chaource","category":"Fromages"},{"name":"Saint-Nectaire","category":"Fromages"},{"name":"Cantal","category":"Fromages"},{"name":"Salers","category":"Fromages"},{"name":"Munster","category":"Fromages"},{"name":"Maroilles","category":"Fromages"},{"name":"Époisses","category":"Fromages"},{"name":"Pont-l’Évêque","category":"Fromages"},{"name":"Livarot","category":"Fromages"},{"name":"Roquefort","category":"Fromages"},{"name":"Bleu d’Auvergne","category":"Fromages"},{"name":"Fourme d’Ambert","category":"Fromages"},{"name":"Bleu des Causses","category":"Fromages"},{"name":"Chèvre frais","category":"Fromages"},{"name":"Bûche de chèvre","category":"Fromages"},{"name":"Crottin de chèvre","category":"Fromages"},{"name":"Chavignol","category":"Fromages"},{"name":"Rocamadour","category":"Fromages"},{"name":"Pélardon","category":"Fromages"},{"name":"Picodon","category":"Fromages"},{"name":"Ossau-Iraty","category":"Fromages"},{"name":"Mozzarella","category":"Fromages"},{"name":"Burrata","category":"Fromages"},{"name":"Ricotta","category":"Fromages"},{"name":"Parmesan","category":"Fromages"},{"name":"Grana Padano","category":"Fromages"},{"name":"Pecorino","category":"Fromages"},{"name":"Gorgonzola","category":"Fromages"},{"name":"Mascarpone","category":"Fromages"},{"name":"Feta","category":"Fromages"},{"name":"Halloumi","category":"Fromages"},{"name":"Gouda","category":"Fromages"},{"name":"Edam","category":"Fromages"},{"name":"Cheddar","category":"Fromages"},{"name":"Mimolette","category":"Fromages"},{"name":"Provolone","category":"Fromages"},{"name":"Fromage frais","category":"Fromages"},{"name":"Fromage à tartiner","category":"Fromages"},{"name":"Fromage fondu","category":"Fromages"},{"name":"Fromage en tranches","category":"Fromages"},{"name":"Lait","category":"Laitages et œufs"},{"name":"Lait entier","category":"Laitages et œufs"},{"name":"Lait demi-écrémé","category":"Laitages et œufs"},{"name":"Lait écrémé","category":"Laitages et œufs"},{"name":"Lait sans lactose","category":"Laitages et œufs"},{"name":"Lait de chèvre","category":"Laitages et œufs"},{"name":"Lait de brebis","category":"Laitages et œufs"},{"name":"Œufs","category":"Laitages et œufs"},{"name":"Beurre doux","category":"Laitages et œufs"},{"name":"Beurre demi-sel","category":"Laitages et œufs"},{"name":"Beurre salé","category":"Laitages et œufs"},{"name":"Margarine","category":"Laitages et œufs"},{"name":"Crème fraîche","category":"Laitages et œufs"},{"name":"Crème liquide","category":"Laitages et œufs"},{"name":"Crème épaisse","category":"Laitages et œufs"},{"name":"Crème légère","category":"Laitages et œufs"},{"name":"Crème fleurette","category":"Laitages et œufs"},{"name":"Yaourts nature","category":"Laitages et œufs"},{"name":"Yaourts aux fruits","category":"Laitages et œufs"},{"name":"Yaourts grecs","category":"Laitages et œufs"},{"name":"Fromage blanc","category":"Laitages et œufs"},{"name":"Petits-suisses","category":"Laitages et œufs"},{"name":"Skyr","category":"Laitages et œufs"},{"name":"Faisselle","category":"Laitages et œufs"},{"name":"Desserts lactés","category":"Laitages et œufs"},{"name":"Riz au lait","category":"Laitages et œufs"},{"name":"Semoule au lait","category":"Laitages et œufs"},{"name":"Flan","category":"Laitages et œufs"},{"name":"Crème dessert","category":"Laitages et œufs"},{"name":"Mousse au chocolat","category":"Laitages et œufs"},{"name":"Boisson d’avoine","category":"Laitages et œufs"},{"name":"Boisson de soja","category":"Laitages et œufs"},{"name":"Boisson d’amande","category":"Laitages et œufs"},{"name":"Pâtes","category":"Épicerie salée"},{"name":"Spaghetti","category":"Épicerie salée"},{"name":"Penne","category":"Épicerie salée"},{"name":"Coquillettes","category":"Épicerie salée"},{"name":"Fusilli","category":"Épicerie salée"},{"name":"Tagliatelles","category":"Épicerie salée"},{"name":"Lasagnes","category":"Épicerie salée"},{"name":"Riz","category":"Épicerie salée"},{"name":"Riz basmati","category":"Épicerie salée"},{"name":"Riz complet","category":"Épicerie salée"},{"name":"Riz à risotto","category":"Épicerie salée"},{"name":"Semoule","category":"Épicerie salée"},{"name":"Boulgour","category":"Épicerie salée"},{"name":"Quinoa","category":"Épicerie salée"},{"name":"Couscous","category":"Épicerie salée"},{"name":"Lentilles","category":"Épicerie salée"},{"name":"Lentilles corail","category":"Épicerie salée"},{"name":"Pois chiches","category":"Épicerie salée"},{"name":"Haricots rouges","category":"Épicerie salée"},{"name":"Haricots blancs","category":"Épicerie salée"},{"name":"Pois cassés","category":"Épicerie salée"},{"name":"Flocons d’avoine","category":"Épicerie salée"},{"name":"Farine de blé","category":"Épicerie salée"},{"name":"Farine complète","category":"Épicerie salée"},{"name":"Fécule de maïs","category":"Épicerie salée"},{"name":"Chapelure","category":"Épicerie salée"},{"name":"Sel","category":"Épicerie salée"},{"name":"Poivre","category":"Épicerie salée"},{"name":"Paprika","category":"Épicerie salée"},{"name":"Curry","category":"Épicerie salée"},{"name":"Cumin","category":"Épicerie salée"},{"name":"Curcuma","category":"Épicerie salée"},{"name":"Cannelle","category":"Épicerie salée"},{"name":"Piment","category":"Épicerie salée"},{"name":"Muscade","category":"Épicerie salée"},{"name":"Herbes de Provence","category":"Épicerie salée"},{"name":"Bouillon de volaille","category":"Épicerie salée"},{"name":"Bouillon de légumes","category":"Épicerie salée"},{"name":"Bouillon de bœuf","category":"Épicerie salée"},{"name":"Huile d’olive","category":"Épicerie salée"},{"name":"Huile de tournesol","category":"Épicerie salée"},{"name":"Huile de colza","category":"Épicerie salée"},{"name":"Vinaigre balsamique","category":"Épicerie salée"},{"name":"Vinaigre de cidre","category":"Épicerie salée"},{"name":"Moutarde","category":"Épicerie salée"},{"name":"Ketchup","category":"Épicerie salée"},{"name":"Mayonnaise","category":"Épicerie salée"},{"name":"Sauce soja","category":"Épicerie salée"},{"name":"Sauce tomate","category":"Épicerie salée"},{"name":"Pesto","category":"Épicerie salée"},{"name":"Sauce barbecue","category":"Épicerie salée"},{"name":"Sauce piquante","category":"Épicerie salée"},{"name":"Cornichons","category":"Épicerie salée"},{"name":"Olives","category":"Épicerie salée"},{"name":"Câpres","category":"Épicerie salée"},{"name":"Concentré de tomate","category":"Épicerie salée"},{"name":"Tomates pelées","category":"Épicerie salée"},{"name":"Maïs en conserve","category":"Épicerie salée"},{"name":"Petits pois en conserve","category":"Épicerie salée"},{"name":"Thon en conserve","category":"Épicerie salée"},{"name":"Sardines en conserve","category":"Épicerie salée"},{"name":"Maquereaux en conserve","category":"Épicerie salée"},{"name":"Champignons en conserve","category":"Épicerie salée"},{"name":"Soupe","category":"Épicerie salée"},{"name":"Chips","category":"Épicerie salée"},{"name":"Crackers","category":"Épicerie salée"},{"name":"Biscuits apéritifs","category":"Épicerie salée"},{"name":"Cacahuètes","category":"Épicerie salée"},{"name":"Noix de cajou","category":"Épicerie salée"},{"name":"Amandes","category":"Épicerie salée"},{"name":"Pistaches","category":"Épicerie salée"},{"name":"Noisettes","category":"Épicerie salée"},{"name":"Noix","category":"Épicerie salée"},{"name":"Graines de tournesol","category":"Épicerie salée"},{"name":"Graines de sésame","category":"Épicerie salée"},{"name":"Nouilles","category":"Épicerie salée"},{"name":"Vermicelles","category":"Épicerie salée"},{"name":"Galettes de riz","category":"Épicerie salée"},{"name":"Tortillas","category":"Épicerie salée"},{"name":"Pain de mie","category":"Épicerie salée"},{"name":"Sucre","category":"Épicerie sucrée"},{"name":"Sucre roux","category":"Épicerie sucrée"},{"name":"Sucre glace","category":"Épicerie sucrée"},{"name":"Miel","category":"Épicerie sucrée"},{"name":"Confiture","category":"Épicerie sucrée"},{"name":"Compote","category":"Épicerie sucrée"},{"name":"Pâte à tartiner","category":"Épicerie sucrée"},{"name":"Chocolat noir","category":"Épicerie sucrée"},{"name":"Chocolat au lait","category":"Épicerie sucrée"},{"name":"Chocolat blanc","category":"Épicerie sucrée"},{"name":"Cacao en poudre","category":"Épicerie sucrée"},{"name":"Céréales","category":"Épicerie sucrée"},{"name":"Muesli","category":"Épicerie sucrée"},{"name":"Granola","category":"Épicerie sucrée"},{"name":"Biscuits","category":"Épicerie sucrée"},{"name":"Cookies","category":"Épicerie sucrée"},{"name":"Madeleines","category":"Épicerie sucrée"},{"name":"Gaufres","category":"Épicerie sucrée"},{"name":"Biscottes","category":"Épicerie sucrée"},{"name":"Pain d’épices","category":"Épicerie sucrée"},{"name":"Bonbons","category":"Épicerie sucrée"},{"name":"Guimauves","category":"Épicerie sucrée"},{"name":"Fruits secs","category":"Épicerie sucrée"},{"name":"Raisins secs","category":"Épicerie sucrée"},{"name":"Pruneaux","category":"Épicerie sucrée"},{"name":"Abricots secs","category":"Épicerie sucrée"},{"name":"Sirop d’érable","category":"Épicerie sucrée"},{"name":"Levure chimique","category":"Épicerie sucrée"},{"name":"Levure boulangère","category":"Épicerie sucrée"},{"name":"Sucre vanillé","category":"Épicerie sucrée"},{"name":"Vanille","category":"Épicerie sucrée"},{"name":"Pépites de chocolat","category":"Épicerie sucrée"},{"name":"Poudre d’amandes","category":"Épicerie sucrée"},{"name":"Noix de coco râpée","category":"Épicerie sucrée"},{"name":"Gélatine","category":"Épicerie sucrée"},{"name":"Agar-agar","category":"Épicerie sucrée"},{"name":"Baguette","category":"Boulangerie et pâtisserie"},{"name":"Pain complet","category":"Boulangerie et pâtisserie"},{"name":"Pain de campagne","category":"Boulangerie et pâtisserie"},{"name":"Pain aux céréales","category":"Boulangerie et pâtisserie"},{"name":"Pain de seigle","category":"Boulangerie et pâtisserie"},{"name":"Pain au levain","category":"Boulangerie et pâtisserie"},{"name":"Pain burger","category":"Boulangerie et pâtisserie"},{"name":"Pain pita","category":"Boulangerie et pâtisserie"},{"name":"Pain viennois","category":"Boulangerie et pâtisserie"},{"name":"Brioche","category":"Boulangerie et pâtisserie"},{"name":"Croissants","category":"Boulangerie et pâtisserie"},{"name":"Pains au chocolat","category":"Boulangerie et pâtisserie"},{"name":"Pains aux raisins","category":"Boulangerie et pâtisserie"},{"name":"Chaussons aux pommes","category":"Boulangerie et pâtisserie"},{"name":"Éclairs","category":"Boulangerie et pâtisserie"},{"name":"Tarte aux pommes","category":"Boulangerie et pâtisserie"},{"name":"Tarte au citron","category":"Boulangerie et pâtisserie"},{"name":"Gâteau au chocolat","category":"Boulangerie et pâtisserie"},{"name":"Flan pâtissier","category":"Boulangerie et pâtisserie"},{"name":"Pâte feuilletée","category":"Boulangerie et pâtisserie"},{"name":"Pâte brisée","category":"Boulangerie et pâtisserie"},{"name":"Pâte sablée","category":"Boulangerie et pâtisserie"},{"name":"Pâte à pizza","category":"Boulangerie et pâtisserie"},{"name":"Pizza fraîche","category":"Traiteur et frais"},{"name":"Quiche","category":"Traiteur et frais"},{"name":"Tarte salée","category":"Traiteur et frais"},{"name":"Salade composée","category":"Traiteur et frais"},{"name":"Taboulé","category":"Traiteur et frais"},{"name":"Carottes râpées","category":"Traiteur et frais"},{"name":"Céleri rémoulade","category":"Traiteur et frais"},{"name":"Coleslaw","category":"Traiteur et frais"},{"name":"Houmous","category":"Traiteur et frais"},{"name":"Guacamole","category":"Traiteur et frais"},{"name":"Tzatziki","category":"Traiteur et frais"},{"name":"Raviolis frais","category":"Traiteur et frais"},{"name":"Tortellinis","category":"Traiteur et frais"},{"name":"Gnocchis","category":"Traiteur et frais"},{"name":"Pâtes fraîches","category":"Traiteur et frais"},{"name":"Crêpes","category":"Traiteur et frais"},{"name":"Galettes bretonnes","category":"Traiteur et frais"},{"name":"Croque-monsieur","category":"Traiteur et frais"},{"name":"Sandwichs","category":"Traiteur et frais"},{"name":"Sushis","category":"Traiteur et frais"},{"name":"Nems","category":"Traiteur et frais"},{"name":"Samoussas","category":"Traiteur et frais"},{"name":"Falafels","category":"Traiteur et frais"},{"name":"Tofu","category":"Traiteur et frais"},{"name":"Tempeh","category":"Traiteur et frais"},{"name":"Seitan","category":"Traiteur et frais"},{"name":"Lasagnes fraîches","category":"Traiteur et frais"},{"name":"Gratin","category":"Traiteur et frais"},{"name":"Purée fraîche","category":"Traiteur et frais"},{"name":"Frites surgelées","category":"Surgelés"},{"name":"Pommes noisettes","category":"Surgelés"},{"name":"Pommes dauphine","category":"Surgelés"},{"name":"Légumes surgelés","category":"Surgelés"},{"name":"Haricots verts surgelés","category":"Surgelés"},{"name":"Épinards surgelés","category":"Surgelés"},{"name":"Brocolis surgelés","category":"Surgelés"},{"name":"Petits pois surgelés","category":"Surgelés"},{"name":"Fruits rouges surgelés","category":"Surgelés"},{"name":"Poisson surgelé","category":"Surgelés"},{"name":"Crevettes surgelées","category":"Surgelés"},{"name":"Steaks hachés surgelés","category":"Surgelés"},{"name":"Nuggets","category":"Surgelés"},{"name":"Pizza surgelée","category":"Surgelés"},{"name":"Plats cuisinés surgelés","category":"Surgelés"},{"name":"Glace vanille","category":"Surgelés"},{"name":"Glace chocolat","category":"Surgelés"},{"name":"Sorbet","category":"Surgelés"},{"name":"Bâtonnets glacés","category":"Surgelés"},{"name":"Glaçons","category":"Surgelés"},{"name":"Eau plate","category":"Boissons"},{"name":"Eau gazeuse","category":"Boissons"},{"name":"Jus d’orange","category":"Boissons"},{"name":"Jus de pomme","category":"Boissons"},{"name":"Jus multifruits","category":"Boissons"},{"name":"Jus de raisin","category":"Boissons"},{"name":"Jus d’ananas","category":"Boissons"},{"name":"Nectar de fruits","category":"Boissons"},{"name":"Soda","category":"Boissons"},{"name":"Cola","category":"Boissons"},{"name":"Limonade","category":"Boissons"},{"name":"Thé glacé","category":"Boissons"},{"name":"Sirop de grenadine","category":"Boissons"},{"name":"Sirop de menthe","category":"Boissons"},{"name":"Café moulu","category":"Boissons"},{"name":"Café en grains","category":"Boissons"},{"name":"Café soluble","category":"Boissons"},{"name":"Capsules de café","category":"Boissons"},{"name":"Thé noir","category":"Boissons"},{"name":"Thé vert","category":"Boissons"},{"name":"Infusion","category":"Boissons"},{"name":"Chocolat à boire","category":"Boissons"},{"name":"Bière sans alcool","category":"Boissons"},{"name":"Vin rouge","category":"Boissons"},{"name":"Vin blanc","category":"Boissons"},{"name":"Vin rosé","category":"Boissons"},{"name":"Cidre","category":"Boissons"},{"name":"Bière","category":"Boissons"},{"name":"Lessive liquide","category":"DPH – droguerie et entretien"},{"name":"Lessive en poudre","category":"DPH – droguerie et entretien"},{"name":"Lessive en capsules","category":"DPH – droguerie et entretien"},{"name":"Assouplissant","category":"DPH – droguerie et entretien"},{"name":"Détachant textile","category":"DPH – droguerie et entretien"},{"name":"Savon de Marseille","category":"DPH – droguerie et entretien"},{"name":"Liquide vaisselle","category":"DPH – droguerie et entretien"},{"name":"Tablettes lave-vaisselle","category":"DPH – droguerie et entretien"},{"name":"Sel régénérant","category":"DPH – droguerie et entretien"},{"name":"Liquide de rinçage","category":"DPH – droguerie et entretien"},{"name":"Nettoyant multi-usage","category":"DPH – droguerie et entretien"},{"name":"Nettoyant vitres","category":"DPH – droguerie et entretien"},{"name":"Nettoyant sols","category":"DPH – droguerie et entretien"},{"name":"Nettoyant cuisine","category":"DPH – droguerie et entretien"},{"name":"Nettoyant salle de bain","category":"DPH – droguerie et entretien"},{"name":"Gel WC","category":"DPH – droguerie et entretien"},{"name":"Détartrant","category":"DPH – droguerie et entretien"},{"name":"Dégraissant","category":"DPH – droguerie et entretien"},{"name":"Désinfectant ménager","category":"DPH – droguerie et entretien"},{"name":"Eau de Javel","category":"DPH – droguerie et entretien"},{"name":"Vinaigre ménager","category":"DPH – droguerie et entretien"},{"name":"Bicarbonate de soude","category":"DPH – droguerie et entretien"},{"name":"Acide citrique","category":"DPH – droguerie et entretien"},{"name":"Nettoyant four","category":"DPH – droguerie et entretien"},{"name":"Nettoyant inox","category":"DPH – droguerie et entretien"},{"name":"Produit parquet","category":"DPH – droguerie et entretien"},{"name":"Nettoyant tapis","category":"DPH – droguerie et entretien"},{"name":"Déboucheur","category":"DPH – droguerie et entretien"},{"name":"Désodorisant","category":"DPH – droguerie et entretien"},{"name":"Éponges","category":"DPH – droguerie et entretien"},{"name":"Éponges grattantes","category":"DPH – droguerie et entretien"},{"name":"Brosses à vaisselle","category":"DPH – droguerie et entretien"},{"name":"Chiffons microfibres","category":"DPH – droguerie et entretien"},{"name":"Serpillières","category":"DPH – droguerie et entretien"},{"name":"Balai","category":"DPH – droguerie et entretien"},{"name":"Pelle et balayette","category":"DPH – droguerie et entretien"},{"name":"Gants de ménage","category":"DPH – droguerie et entretien"},{"name":"Sacs aspirateur","category":"DPH – droguerie et entretien"},{"name":"Filtres aspirateur","category":"DPH – droguerie et entretien"},{"name":"Lingettes ménagères","category":"DPH – droguerie et entretien"},{"name":"Papier toilette","category":"DPH – parfumerie et hygiène"},{"name":"Mouchoirs","category":"DPH – parfumerie et hygiène"},{"name":"Gel douche","category":"DPH – parfumerie et hygiène"},{"name":"Savon","category":"DPH – parfumerie et hygiène"},{"name":"Savon liquide","category":"DPH – parfumerie et hygiène"},{"name":"Shampoing","category":"DPH – parfumerie et hygiène"},{"name":"Après-shampoing","category":"DPH – parfumerie et hygiène"},{"name":"Masque capillaire","category":"DPH – parfumerie et hygiène"},{"name":"Dentifrice","category":"DPH – parfumerie et hygiène"},{"name":"Brosse à dents","category":"DPH – parfumerie et hygiène"},{"name":"Bain de bouche","category":"DPH – parfumerie et hygiène"},{"name":"Fil dentaire","category":"DPH – parfumerie et hygiène"},{"name":"Déodorant","category":"DPH – parfumerie et hygiène"},{"name":"Crème hydratante","category":"DPH – parfumerie et hygiène"},{"name":"Crème visage","category":"DPH – parfumerie et hygiène"},{"name":"Crème mains","category":"DPH – parfumerie et hygiène"},{"name":"Crème solaire","category":"DPH – parfumerie et hygiène"},{"name":"Baume à lèvres","category":"DPH – parfumerie et hygiène"},{"name":"Rasoirs","category":"DPH – parfumerie et hygiène"},{"name":"Lames de rasoir","category":"DPH – parfumerie et hygiène"},{"name":"Mousse à raser","category":"DPH – parfumerie et hygiène"},{"name":"Après-rasage","category":"DPH – parfumerie et hygiène"},{"name":"Cotons démaquillants","category":"DPH – parfumerie et hygiène"},{"name":"Coton-tiges","category":"DPH – parfumerie et hygiène"},{"name":"Lingettes démaquillantes","category":"DPH – parfumerie et hygiène"},{"name":"Eau micellaire","category":"DPH – parfumerie et hygiène"},{"name":"Démaquillant","category":"DPH – parfumerie et hygiène"},{"name":"Serviettes hygiéniques","category":"DPH – parfumerie et hygiène"},{"name":"Tampons","category":"DPH – parfumerie et hygiène"},{"name":"Protège-slips","category":"DPH – parfumerie et hygiène"},{"name":"Coupe menstruelle","category":"DPH – parfumerie et hygiène"},{"name":"Gel hydroalcoolique","category":"DPH – parfumerie et hygiène"},{"name":"Parfum","category":"DPH – parfumerie et hygiène"},{"name":"Brosse à cheveux","category":"DPH – parfumerie et hygiène"},{"name":"Peigne","category":"DPH – parfumerie et hygiène"},{"name":"Élastiques à cheveux","category":"DPH – parfumerie et hygiène"},{"name":"Vernis à ongles","category":"DPH – parfumerie et hygiène"},{"name":"Dissolvant","category":"DPH – parfumerie et hygiène"},{"name":"Pansements","category":"DPH – parfumerie et hygiène"},{"name":"Essuie-tout","category":"Consommables et maison"},{"name":"Sacs poubelle","category":"Consommables et maison"},{"name":"Papier aluminium","category":"Consommables et maison"},{"name":"Film alimentaire","category":"Consommables et maison"},{"name":"Papier cuisson","category":"Consommables et maison"},{"name":"Sacs congélation","category":"Consommables et maison"},{"name":"Sacs de conservation","category":"Consommables et maison"},{"name":"Filtres à café","category":"Consommables et maison"},{"name":"Serviettes en papier","category":"Consommables et maison"},{"name":"Nappes en papier","category":"Consommables et maison"},{"name":"Assiettes jetables","category":"Consommables et maison"},{"name":"Gobelets","category":"Consommables et maison"},{"name":"Pailles","category":"Consommables et maison"},{"name":"Couverts jetables","category":"Consommables et maison"},{"name":"Boîtes alimentaires","category":"Consommables et maison"},{"name":"Bocaux","category":"Consommables et maison"},{"name":"Bougies","category":"Consommables et maison"},{"name":"Allumettes","category":"Consommables et maison"},{"name":"Briquet","category":"Consommables et maison"},{"name":"Piles AA","category":"Consommables et maison"},{"name":"Piles AAA","category":"Consommables et maison"},{"name":"Piles bouton","category":"Consommables et maison"},{"name":"Ampoules LED","category":"Consommables et maison"},{"name":"Ruban adhésif","category":"Consommables et maison"},{"name":"Colle","category":"Consommables et maison"},{"name":"Ficelle","category":"Consommables et maison"},{"name":"Ciseaux","category":"Consommables et maison"},{"name":"Papier imprimante","category":"Consommables et maison"},{"name":"Enveloppes","category":"Consommables et maison"},{"name":"Stylos","category":"Consommables et maison"},{"name":"Crayons","category":"Consommables et maison"},{"name":"Cahiers","category":"Consommables et maison"},{"name":"Carnets","category":"Consommables et maison"},{"name":"Cartouches d’encre","category":"Consommables et maison"},{"name":"Sacs de rangement","category":"Consommables et maison"},{"name":"Pinces à linge","category":"Consommables et maison"},{"name":"Cintres","category":"Consommables et maison"},{"name":"Couches","category":"Bébé et enfant"},{"name":"Couches-culottes","category":"Bébé et enfant"},{"name":"Lingettes bébé","category":"Bébé et enfant"},{"name":"Liniment","category":"Bébé et enfant"},{"name":"Gel lavant bébé","category":"Bébé et enfant"},{"name":"Crème pour le change","category":"Bébé et enfant"},{"name":"Cotons bébé","category":"Bébé et enfant"},{"name":"Sérum physiologique","category":"Bébé et enfant"},{"name":"Lait infantile","category":"Bébé et enfant"},{"name":"Petits pots de légumes","category":"Bébé et enfant"},{"name":"Petits pots de fruits","category":"Bébé et enfant"},{"name":"Compotes bébé","category":"Bébé et enfant"},{"name":"Céréales infantiles","category":"Bébé et enfant"},{"name":"Biberons","category":"Bébé et enfant"},{"name":"Tétines","category":"Bébé et enfant"},{"name":"Sucettes","category":"Bébé et enfant"},{"name":"Bavoirs","category":"Bébé et enfant"},{"name":"Croquettes chat","category":"Animaux"},{"name":"Croquettes chien","category":"Animaux"},{"name":"Pâtée chat","category":"Animaux"},{"name":"Pâtée chien","category":"Animaux"},{"name":"Friandises chat","category":"Animaux"},{"name":"Friandises chien","category":"Animaux"},{"name":"Litière chat","category":"Animaux"},{"name":"Sacs à déjections","category":"Animaux"},{"name":"Foin","category":"Animaux"},{"name":"Granulés lapin","category":"Animaux"},{"name":"Granulés cobaye","category":"Animaux"},{"name":"Graines oiseaux","category":"Animaux"},{"name":"Nourriture poissons","category":"Animaux"},{"name":"Shampoing animaux","category":"Animaux"},{"name":"Gamelles","category":"Animaux"},{"name":"Jouets animaux","category":"Animaux"},{"name":"Griffoir","category":"Animaux"},{"name":"Terreau","category":"Jardin et bricolage"},{"name":"Engrais","category":"Jardin et bricolage"},{"name":"Graines potagères","category":"Jardin et bricolage"},{"name":"Graines de fleurs","category":"Jardin et bricolage"},{"name":"Pots de fleurs","category":"Jardin et bricolage"},{"name":"Gants de jardin","category":"Jardin et bricolage"},{"name":"Sacs déchets verts","category":"Jardin et bricolage"},{"name":"Barbecue charbon","category":"Jardin et bricolage"},{"name":"Charbon de bois","category":"Jardin et bricolage"},{"name":"Allume-feu","category":"Jardin et bricolage"},{"name":"Vis","category":"Jardin et bricolage"},{"name":"Clous","category":"Jardin et bricolage"},{"name":"Chevilles","category":"Jardin et bricolage"},{"name":"Tournevis","category":"Jardin et bricolage"},{"name":"Marteau","category":"Jardin et bricolage"},{"name":"Ruban de masquage","category":"Jardin et bricolage"},{"name":"Peinture","category":"Jardin et bricolage"},{"name":"Pinceaux","category":"Jardin et bricolage"},{"name":"Rouleaux de peinture","category":"Jardin et bricolage"},{"name":"Colle à bois","category":"Jardin et bricolage"},{"name":"Papier abrasif","category":"Jardin et bricolage"},{"name":"Joints","category":"Jardin et bricolage"},{"name":"Mastic","category":"Jardin et bricolage"},{"name":"Chaussettes","category":"Autres"},{"name":"Sous-vêtements","category":"Autres"},{"name":"Collants","category":"Autres"},{"name":"Mouchoirs en tissu","category":"Autres"},{"name":"Lacets","category":"Autres"},{"name":"Cirage","category":"Autres"},{"name":"Parapluie","category":"Autres"},{"name":"Sac réutilisable","category":"Autres"},{"name":"Cartes de vœux","category":"Autres"},{"name":"Papier cadeau","category":"Autres"},{"name":"Ruban cadeau","category":"Autres"},{"name":"Ballons","category":"Autres"},{"name":"Décorations de fête","category":"Autres"},{"name":"Bougies d’anniversaire","category":"Autres"}];
-let shoppingCatalog=shoppingSeed.slice(), shoppingSearch="", shoppingCategory="", shoppingLimit=80, shoppingExtendedCount=0;
+let shoppingCatalog=shoppingSeed.slice(), shoppingSearch="", shoppingCategory="";
 const shoppingUnits=[["",""],["kg","kg"],["g","g"],["L","L"],["mL","mL"],["paquet","paquet(s)"],["boîte","boîte(s)"],["bouteille","bouteille(s)"],["rouleau","rouleau(x)"]];
 const shoppingKey=s=>norm(String(s||"")).trim().replace(/\s+/g," ").replace(/[’‘]/g,"'");
 function productVisual(name,category){return productVisuals.render(name,category);}
@@ -745,12 +745,14 @@ function shoppingFavorites(p=profile()){
   if(!Array.isArray(state.shoppingFavorites[p.id]))state.shoppingFavorites[p.id]=[];
   return state.shoppingFavorites[p.id];
 }
+// Reuse the catalogue deduplication index for exact matches, including AI results.
+let shoppingIndex=new Map(shoppingCatalog.map(x=>[shoppingKey(x.name),x]));
 function isShoppingFavorite(name,p=profile()){return shoppingFavorites(p).some(x=>shoppingKey(x.name)===shoppingKey(name));}
 function favoriteShopping(name,category="Autres",p=profile()){
   const items=shoppingFavorites(p);name=String(name||"").trim().slice(0,150);
   if(!name||isShoppingFavorite(name,p))return false;
   if(items.length>=1000){notice("Favoris limités à 1 000 produits.");return false;}
-  const canonical=shoppingCatalog.find(x=>shoppingKey(x.name)===shoppingKey(name));
+  const canonical=shoppingIndex.get(shoppingKey(name));
   items.push({name:canonical?.name||name,category:canonical?.category||category});try{save();return true;}catch{items.pop();notice("Enregistrement impossible.");return false;}
 }
 function favoriteButton(item){
@@ -761,7 +763,7 @@ function favoriteButton(item){
 function shoppingFavoritesPage(){
  page("shopping-favorites","Produits favoris");
  const rows=shoppingFavorites().slice().sort((a,b)=>a.name.localeCompare(b.name,"fr"));
- main.append(el("h1","Mes produits favoris"),el("p","Retrouve tes produits habituels et ajoute-les à ta liste en un geste.","money-hint"));
+
  if(!rows.length)main.append(el("p","Aucun favori. Utilise l’étoile du catalogue ou demande à Gemma."));
  for(const item of rows){const row=el("div",undefined,"shopping-picker-row"),labels=el("div");labels.append(el("b",item.name),el("small",item.category));const star=favoriteButton(item);star.addEventListener("click",()=>shoppingFavoritesPage());row.append(productVisual(item.name,item.category),labels,star,button("+",()=>{if(shoppingAdd(item.name,item.category))notice(item.name+" ajouté à la liste.");},"shopping-add"));main.append(row);}
  main.append(button("Retour à ma liste",shoppingPage,"shopping-main"));
@@ -997,7 +999,7 @@ function paintShoppingAiActivity(){
     else if(s?.speechActive){kind="pending";label="Lia lit sa réponse";short="Parle";}
     else if(s?.status){kind="error";label="Lia · "+s.status;short="Erreur";}
     else if(s?.unread){kind="available";label="Nouvelle réponse de Lia";short="Réponse";}
-    else if(liaProvider()!=="local"){const provider=liaProvider();const ready=provider!=="gemini"||Wallet.geminiConfigured();kind=ready?"ok":"neutral";label="Lia · "+liaProviderLabel(provider);short=ready?"Prête":"À config.";}
+    else if(liaProvider()!=="local"){const provider=liaProvider();const ready=provider!=="gemini"||Wallet.geminiConfigured(profile().id);kind=ready?"ok":"neutral";label="Lia · "+liaProviderLabel(provider);short=ready?"Prête":"À config.";}
     else if(Wallet.shoppingAiDownloadActive()){kind="pending";label="Lia · "+Wallet.shoppingAiDownloadStatus();short="Télécharge";}
     else if(Wallet.shoppingAiConfigured()){kind="ok";label="Lia · Modèle local installé";short="Installée";}
     else {label="Lia · "+Wallet.shoppingAiDownloadStatus();if(/impossible|interrompu|rejeté|incompatible/i.test(label)){kind="error";short="Erreur";}}
@@ -1015,7 +1017,7 @@ function liaProvider(cfg=shoppingAiPrefs()){
   return ["local","gemini","gemini-web","chatgpt"].includes(cfg.provider)?cfg.provider:"local";
 }
 function liaProviderLabel(provider){
-  return ({local:"IA locale",gemini:"Gemini · API gratuite", "gemini-web":"Gemini · mon compte",chatgpt:"ChatGPT · mon compte"})[provider]||"IA locale";
+  return ({local:"IA locale",gemini:"Gemini · API personnelle", "gemini-web":"Gemini · mon compte",chatgpt:"ChatGPT · mon compte"})[provider]||"IA locale";
 }
 function liaIsExternal(provider){return provider==="chatgpt"||provider==="gemini-web";}
 function liaExternalPrompt(payload){
@@ -1052,14 +1054,14 @@ function shoppingAiNormalize(rows){
     if(typeof x?.name!=="string"||!x.name.trim()||typeof x.qty!=="number"||!Number.isFinite(x.qty)||x.qty<0.01||x.qty>999)continue;
     const name=x.name.trim().slice(0,150);
     const unit=shoppingUnits.some(u=>u[0]===x.unit)?x.unit:"";
-    const category=shoppingCatalog.find(c=>shoppingKey(c.name)===shoppingKey(name))?.category||String(x.category||"Autres").slice(0,80);
+    const category=shoppingIndex.get(shoppingKey(name))?.category||String(x.category||"Autres").slice(0,80);
     out.push({name,qty:Math.round(x.qty*100)/100,unit,category,selected:true});
   }
   return out;
 }
 function shoppingAiNormalizeFavorites(rows){
  if(!Array.isArray(rows))return [];const seen=new Set(),out=[];
- for(const x of rows.slice(0,100)){if(typeof x?.name!=="string"||!x.name.trim())continue;const name=x.name.trim().slice(0,150),key=shoppingKey(name);if(seen.has(key))continue;seen.add(key);out.push({name,category:shoppingCatalog.find(c=>shoppingKey(c.name)===key)?.category||String(x.category||"Autres").slice(0,80),selected:true});}return out;
+ for(const x of rows.slice(0,100)){if(typeof x?.name!=="string"||!x.name.trim())continue;const name=x.name.trim().slice(0,150),key=shoppingKey(name);if(seen.has(key))continue;seen.add(key);out.push({name,category:shoppingIndex.get(key)?.category||String(x.category||"Autres").slice(0,80),selected:true});}return out;
 }
 function shoppingAiApply(p,rows){
   if(profile().id!==p.id)return false;
@@ -1490,6 +1492,65 @@ function liaShoppingFollowup(text,cfg,s){
   }
   return null;
 }
+// Only literal, fully recognized additions may bypass inference. Even then the
+// user reviews a proposal. Never apply a partial match to the shopping list.
+const liaQuantityWords={un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12};
+const liaUnitNames={kilo:"kg",kilogramme:"kg",kg:"kg",gramme:"g",g:"g",litre:"L",l:"L",millilitre:"mL",ml:"mL",paquet:"paquet",boite:"boîte",bouteille:"bouteille",rouleau:"rouleau"};
+const liaStaples=new Map([["pain","Boulangerie"],["beurre","Produits laitiers"],["fromage","Produits laitiers"],["cafe","Épicerie"],["eau","Boissons"]]);
+function liaDirectItems(text,cfg,s){
+  if(s.inventoryAwait||s.inventoryGoal||s.memoryProposal||s.proposal.length||s.favoriteProposal.length||s.external)return null;
+  if(text.length>400||/[\r\n]/.test(text))return null;
+  const q=norm(text).replace(/œ/g,"oe").replace(/’/g,"'").replace(/\s+/g," ").trim().replace(/[.!]+$/,"");
+  const match=/^(?:(?:lia|peux[- ]tu|tu peux) )?(?:ajouter?|mets|mettre)(?:[- ]moi)? (.+)$/.exec(q);
+  if(!match||liaPreferenceText(cfg))return null;
+  const restricted=/\b(?:pas|sans|sauf|ni|hors|evite\w*|allerg\w*|intoler\w*|veget\w*|vegan|halal|casher|budget|euros?|regime|diabet\w*|uniquement|seulement|moins|plus|maximum|minimum|bio|recettes?|menus?|favoris?|frigo|stock|remplace\w*)\b/;
+  if(restricted.test(q)||s.messages.slice(-8).some(m=>m.role==="user"&&restricted.test(liaText(m.text))))return null;
+  const body=match[1].replace(/(?:,? (?:stp|s'il te plait|merci))$/,"")
+    .replace(/ (?:a|sur|dans) (?:ma|la) liste(?: de courses)?$/,"")
+    .replace(/^(?:a|sur|dans) (?:ma|la) liste(?: de courses)? *:? +/,"");
+  const parts=body.split(/,(?!\d)| +et +|;/).map(x=>x.trim());
+  if(parts.length>12)return null;
+  const rows=[],seen=new Set();
+  for(let part of parts){
+    // A comma between digits is a decimal separator, never two purchases.
+    let qty=1,unit="";
+    const amount=/^(\d{1,3}(?:[.,]\d{1,2})?|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze)(?: +|(?=kg |g |ml |l ))/.exec(part);
+    if(amount){
+      qty=liaQuantityWords[amount[1]]??Number(amount[1].replace(",","."));
+      if(!(qty>=.01&&qty<=999))return null;
+      part=part.slice(amount[0].length);
+      const measure=/^([a-z]+) (?:de |d')?/.exec(part);
+      const key=measure?.[1].replace(/s$/,"");
+      if(key&&Object.hasOwn(liaUnitNames,key)){
+        unit=liaUnitNames[key];part=part.slice(measure[0].length);
+      }
+    }else part=part.replace(/^(?:(?:du|des|de la|le|la|les) |de l'|l')/,"");
+    if(!/^[a-z][a-z' -]*$/.test(part))return null;
+    const key=part.replace(/\boeufs?\b/,"œufs");
+    const product=shoppingIndex.get(key)||shoppingIndex.get(key+"s")||
+      (key.endsWith("s")&&shoppingIndex.get(key.slice(0,-1)));
+    const item=product||(liaStaples.has(key)?{name:part==="cafe"?"Café":part[0].toUpperCase()+part.slice(1),category:liaStaples.get(key)}:null);
+    if(!item||seen.has(item.name))return null;
+    seen.add(item.name);
+    rows.push({name:item.name,category:item.category,qty,unit,selected:true});
+  }
+  return rows;
+}
+function liaDirectShopping(p,s,text,cfg){
+  if(!s.inventoryAwait&&/^(?:(?:affiche|montre|lis)(?: moi)?|qu y a t il sur|qu est ce qu il y a sur) ma liste(?: de courses)?$/.test(liaText(text))){
+    const rows=shoppingList(p).filter(x=>!x.done);
+    const summary=rows.slice(0,20).map(x=>[x.name,x.qty,x.unit].filter(Boolean).join(" ")).join(", ");
+    const more=rows.length>20?" et "+(rows.length-20)+" autres articles":"";
+    shoppingAiLocalReply(s,text,rows.length?"Il reste à acheter : "+summary+more+".":"Tu n’as plus rien à acheter sur ta liste.",true);
+    return true;
+  }
+  const rows=liaDirectItems(text,cfg,s);
+  if(!rows)return false;
+  s.proposal=rows;s.intent="shopping";s.webQuery="";s.listAdded=false;
+  const summary=rows.map(x=>[x.qty,x.unit,x.name].filter(Boolean).join(" ")).join(", ");
+  shoppingAiLocalReply(s,text,"Je te propose d’ajouter "+summary+". Vérifie puis valide la sélection.",true);
+  return true;
+}
 function liaFastShopping(p,s,text){
   const cfg=shoppingAiPrefs(p);
   const q=liaText(text),wholeHome=liaHouseholdScope(text);
@@ -1547,7 +1608,7 @@ function shoppingAiLocalAction(p,s,text){
   if(/\b(?:fais|faire|faisons|fasse|faire ensemble) le point (?:sur|du) (?:le |mon |notre )?frigo\b|^(?:inventaire|etat) (?:du|de mon) frigo$/.test(q)){
     s.inventoryAwait="replace";shoppingAiLocalReply(s,text,shoppingAiPrefs(p).stock?"Dis-moi ce qui reste actuellement dans ton frigo, pour actualiser l’inventaire.":"D’accord. Dis-moi ce qu’il reste dans ton frigo.",true);return true;
   }
-  if(s.inventoryAwait&&(/^(?:il (?:me |nous )?reste|j ai|on a|dans (?:le|mon) frigo(?: il y a)?|il y a|ajoute|aussi|et)\b/.test(q)||(/\d|\b(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|des|du|de la)\b/.test(q)&&!/\?|\b(?:recette|menus?|pourquoi|comment|veux|voudrais|cherche|propose|courses)\b/.test(q))||text.includes(",")&&!/\?/.test(text)||shoppingCatalog.some(x=>shoppingKey(x.name)===shoppingKey(text)))){
+  if(s.inventoryAwait&&(/^(?:il (?:me |nous )?reste|j ai|on a|dans (?:le|mon) frigo(?: il y a)?|il y a|ajoute|aussi|et)\b/.test(q)||(/\d|\b(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|des|du|de la)\b/.test(q)&&!/\?|\b(?:recette|menus?|pourquoi|comment|veux|voudrais|cherche|propose|courses)\b/.test(q))||text.includes(",")&&!/\?/.test(text)||shoppingIndex.has(shoppingKey(text)))){
     const previous=cfg.stock;const next=(s.inventoryAwait==="append"?[previous,text].filter(Boolean).join("\n"):text);if(next.length>5000){shoppingAiLocalReply(s,text,"L’inventaire est plein. Tu peux le raccourcir dans les réglages.",true);return true;}cfg.stock=next;
     try{save();s.inventoryAwait="append";shoppingAiLocalReply(s,text,s.inventoryGoal==="shopping"?"C’est noté. Dis-moi si tu as autre chose, ou dis « c’est tout » pour préparer les courses.":"C’est noté. Tu peux compléter ou me dire que c’est tout.",true);}catch{cfg.stock=previous;shoppingAiLocalReply(s,text,"Je n’ai pas pu enregistrer l’inventaire.",true);}return true;
   }
@@ -1588,6 +1649,7 @@ function shoppingAiSend(text,approvedWebQuery=""){
   s.startedAt=performance.now();s.lastTiming=null;
   shoppingAiPauseAudio(s);
   if(!approvedWebQuery&&liaFamilyMemory(p,s,text))return;
+  if(!approvedWebQuery&&liaDirectShopping(p,s,text,cfg))return;
   let intent=approvedWebQuery?"":liaIntent(text);
   if(!approvedWebQuery){
     const q=liaText(text);
@@ -1629,7 +1691,7 @@ function shoppingAiSend(text,approvedWebQuery=""){
     return;
   }
   if(provider==="local"&&!Wallet.shoppingAiConfigured()){s.status="Installe Gemma ou Qwen pour une conversation libre, ou choisis une IA gratuite en ligne.";shoppingAiSetVoice(s,"idle","Touche le frigo pour reprendre");shoppingAiPage();return;}
-  if(provider==="gemini"&&!Wallet.geminiConfigured()){s.status="Configure une clé Google AI Studio d’un projet gratuit sans facturation, ou choisis une autre IA.";shoppingAiPage();return;}
+  if(provider==="gemini"&&!Wallet.geminiConfigured(profile().id)){s.status="Ajoute une clé Google AI Studio dans les options avancées ou choisis « Utiliser Gemini » sans clé.";shoppingAiPage();return;}
   const items=xs=>xs.map(({name,qty,unit,done})=>({name,qty,unit,done}));
   const q=norm(text), previous=s.messages.filter(x=>x.role==="user").slice(-1).map(x=>norm(x.text)).join(" ");
   const followup=/^(?:oui|non|ok|et |avec |sans |pour |plutot|continue|change|remplace|ajoute|fais|le meme|la meme|propose|donne|suggere)/.test(q);
@@ -1739,30 +1801,30 @@ function shoppingAiPage(follow=false){
   const provider=liaProvider(cfg);
   const engine=el("section",undefined,"shopping-ai-panel");engine.id="lia-provider-panel";
   const choices=[["local","Utiliser l’IA du téléphone"],["gemini-web","Utiliser Gemini"],["chatgpt","Utiliser ChatGPT"]];
-  if(provider==="gemini"||Wallet.geminiConfigured())choices.push(["gemini","Gemini dans Lia · clé personnelle"]);
+  if(provider==="gemini"||Wallet.geminiConfigured(profile().id))choices.push(["gemini","Gemini dans Lia · clé personnelle"]);
   const providerSelect=select(choices,provider);
   providerSelect.id="lia-provider";providerSelect.disabled=!!shoppingAiRequest;
   providerSelect.onchange=()=>{
     const chosen=providerSelect.value;
-    if(chosen!=="local"&&!confirm("Cette IA externe reçoit ta demande et le contexte utile (frigo, liste, préférences, allergies). N’envoie pas de données sensibles sans accord. "+(chosen==="gemini"?"Utilise uniquement un projet Google sans facturation. Si tu actives la facturation, des frais peuvent s’appliquer.":"Tu colleras toi-même la demande dans le service sélectionné.")+" Continuer ?")){providerSelect.value=provider;return;}
+    if(chosen!=="local"&&!confirm("Cette IA externe reçoit ta demande et le contexte utile (frigo, liste, préférences, allergies). N’envoie pas de données sensibles sans accord. "+(chosen==="gemini"?"Vérifie le tarif et les conditions du projet Google. Des frais peuvent s’appliquer.":"Tu colleras toi-même la demande dans le service sélectionné.")+" Continuer ?")){providerSelect.value=provider;return;}
     shoppingAiPauseAudio(s);s.voiceMode=false;s.textMode=true;s.status="";s.failedRequest="";s.external=null;s.externalDraft="";cfg.provider=chosen;save();shoppingAiPage();
   };
   engine.append(field("Assistant",providerSelect));
   const advanced=el("details");advanced.append(el("summary","Options avancées"));
   if(provider==="gemini"){
-    advanced.open=!Wallet.geminiConfigured();
-    advanced.append(el("small",Wallet.geminiConfigured()?"Clé enregistrée · vérifie que le projet reste sans facturation.":"Clé gratuite Google AI Studio nécessaire.","money-hint"),
-      button("Configurer / supprimer la clé gratuite",()=>Wallet.geminiConfigure()),button("Créer une clé dans Google AI Studio",()=>Wallet.openGeminiStudio()));
-    advanced.append(el("small","Aucun achat, recherche web payante ou basculement automatique. Google gère le quota et la facturation du projet.","money-hint"));
+    advanced.open=!Wallet.geminiConfigured(profile().id);
+    advanced.append(el("small",Wallet.geminiConfigured(profile().id)?"Clé enregistrée pour ce profil.":"Clé personnelle Google AI Studio nécessaire.","money-hint"),
+      button("Configurer / supprimer ma clé",()=>Wallet.geminiConfigure(p.id)),button("Créer une clé dans Google AI Studio",()=>Wallet.openGeminiStudio()));
+    advanced.append(el("small","Aucun basculement automatique. Google gère le quota et la facturation du projet.","money-hint"));
    }else if(liaIsExternal(provider)){
     const name=provider==="chatgpt"?"mon GPT":"mon Gem";
-    engine.append(el("small","Utilise ton compte habituel dans l’application ou le navigateur. Colle la demande, puis importe la réponse dans Lia. Aucune clé API nécessaire.","money-hint"));
+    engine.append(el("small","Vérifie le compte actif dans l’application ou le navigateur. Colle la demande, puis importe la réponse dans Lia. Aucune clé API nécessaire.","money-hint"));
     advanced.append(
-      button((Wallet.liaHasLink(provider)?"Modifier ou retirer le lien vers ":"Ajouter le lien vers ")+name,()=>Wallet.liaEditLink(provider)));
+      button((Wallet.liaHasLink(provider,p.id)?"Modifier ou retirer le lien vers ":"Ajouter le lien vers ")+name,()=>Wallet.liaEditLink(provider,p.id)));
   }
   if(provider!=="gemini"){
     advanced.append(el("small","Pour recevoir les réponses directement dans Lia avec Gemini, configure une clé Google AI Studio. Des frais sont possibles si la facturation est activée.","money-hint"),
-      button("Gérer ma clé Gemini",()=>Wallet.geminiConfigure()),button("Ouvrir Google AI Studio",()=>Wallet.openGeminiStudio()));
+      button("Gérer ma clé Gemini",()=>Wallet.geminiConfigure(p.id)),button("Ouvrir Google AI Studio",()=>Wallet.openGeminiStudio()));
   }
   engine.append(advanced);
   main.append(engine);
@@ -1784,7 +1846,7 @@ function shoppingAiPage(follow=false){
     panel.append(el("h3","Importer une réponse · "+liaProviderLabel(provider)));
     if(s.external?.provider===provider){
       const preview=el("details");preview.append(el("summary","Vérifier la demande à partager"),el("p",s.external.prompt));
-      panel.append(preview,button("Copier et ouvrir "+(Wallet.liaHasLink(provider)?(provider==="chatgpt"?"mon GPT":"mon Gem"):(provider==="chatgpt"?"ChatGPT":"Gemini")),()=>Wallet.liaExternal(provider,s.external.prompt),"primary"));
+      panel.append(preview,button("Copier et ouvrir "+(Wallet.liaHasLink(provider,p.id)?(provider==="chatgpt"?"mon GPT":"mon Gem"):(provider==="chatgpt"?"ChatGPT":"Gemini")),()=>Wallet.liaExternal(provider,s.external.prompt,p.id),"primary"));
     }else panel.append(el("small","Écris une demande pour préparer le texte à partager.","money-hint"));
     const response=el("textarea");response.rows=4;response.maxLength=50000;response.placeholder="Colle ici la réponse de l’IA";response.value=s.externalDraft||"";response.oninput=()=>s.externalDraft=response.value;
     const importButton=button("Importer la réponse",()=>{
@@ -1833,7 +1895,7 @@ function shoppingAiPage(follow=false){
     main.append(bubble);
   }
   if(!s.settingsOpen&&s.pending&&(s.textMode||s.showTranscript)){
-    const bubble=el("section",undefined,"shopping-ai-message");bubble.append(el("b","Lia"));const preview=el("p",s.voiceMode?(s.speechShown||"Je prépare ma réponse…"):(s.partial||"Je prépare ma réponse…"));preview.id="shopping-ai-stream";preview.setAttribute("aria-live","off");bubble.append(preview,button("Modifier la demande",()=>{liaInterrupt(s);s.textMode=true;s.showTranscript=true;shoppingAiPage(true);}));main.append(bubble);
+    const bubble=el("section",undefined,"shopping-ai-message");bubble.append(el("b","Lia"));const preview=el("p",s.partial||s.speechShown||"Je prépare ma réponse…");preview.id="shopping-ai-stream";preview.setAttribute("aria-live","off");bubble.append(preview,button("Modifier la demande",()=>{liaInterrupt(s);s.textMode=true;s.showTranscript=true;shoppingAiPage(true);}));main.append(bubble);
   }
   if(!s.settingsOpen&&s.webQuery&&!s.pending){
     const searchPanel=el("section",undefined,"shopping-ai-panel");
@@ -1974,10 +2036,10 @@ function shoppingAiEvent(type,a,b){
   if(!shoppingAiRequest||shoppingAiRequest.id!==a)return;
   const p=state.profiles.find(p=>p.id===shoppingAiRequest.profile);
   if(type==="shopping-ai-progress"){
-    if(!p)return;const s=shoppingAiSession(p),partial=shoppingAiPartial(b);if(!partial)return;s.partial=partial;
+    if(!p)return;const s=shoppingAiSession(p),partial=shoppingAiPartial(b);if(!partial||partial===s.partial)return;s.partial=partial;
     if(!Number.isFinite(shoppingAiRequest.firstTextMs))shoppingAiRequest.firstTextMs=liaElapsed(shoppingAiRequest.startedAt);
     if(screen==="shopping-ai"&&profile().id===p.id){
-      const follow=shoppingAiAtBottom(),preview=document.getElementById("shopping-ai-stream");if(preview&&!s.voiceMode){preview.textContent=partial;if(follow)shoppingAiFollow();}
+      const follow=shoppingAiAtBottom(),preview=document.getElementById("shopping-ai-stream");if(preview){preview.textContent=partial;if(follow)shoppingAiFollow();}
     }
     // Playback belongs to the originating session, even when another tab is open.
     if(!shoppingAiRequest.nativeManaged&&s.voiceMode&&!s.earlySpoken&&!document.hidden&&shoppingAiRequest.intent!=="shopping"){
@@ -2003,10 +2065,19 @@ function shoppingAiEvent(type,a,b){
 function shoppingPage(){
   page("shopping","Liste de courses");
   const p=profile(), items=shoppingList(p);
-  const title=el("section",undefined,"shopping-summary");
-  title.append(el("small",p.name),el("h1","Mes courses"),el("p","Liste personnelle sur ce téléphone","money-hint"));
-  const summary=el("p");title.append(summary,el("small",shoppingCatalog.length.toLocaleString("fr-FR")+" références au catalogue","money-hint"));main.append(title,button("✨ Assistant IA – Courses et recettes",shoppingAiPage,"primary shopping-main"));
-  const add=button("＋ Choisir des articles",()=>{shoppingSearch="";shoppingCategory="";shoppingLimit=80;shoppingPicker();},"primary shopping-main");
+  const summary=el("span");
+  const strip=el("div",undefined,"shop-tools");
+  const add=button("Chercher un article",()=>{shoppingSearch="";shoppingCategory="";shoppingPicker();},"shop-find");
+  add.prepend(walletIcon("search"));add.setAttribute("aria-label","Choisir des articles dans le catalogue");
+  const lia=button("Lia",()=>shoppingAiPage(),"shop-lia");lia.prepend(walletIcon("lia"));lia.setAttribute("aria-label","Lia, assistant IA pour les courses et les recettes");
+  const fav=button("",shoppingFavoritesPage,"shop-tool");fav.append(walletIcon("star"));fav.setAttribute("aria-label","Mes produits favoris ("+shoppingFavorites(p).length+")");
+  const options=el("section",undefined,"shop-options");options.id="shopping-options";options.hidden=true;
+  const more=button("",()=>{options.hidden=!options.hidden;more.setAttribute("aria-expanded",String(!options.hidden));},"shop-tool");
+  more.append(walletIcon("more"));more.setAttribute("aria-label","Affichage, historique et ajout manuel");more.setAttribute("aria-expanded","false");more.setAttribute("aria-controls",options.id);
+  strip.append(add,lia,fav,more);
+  const info=el("div",undefined,"shop-info"),profileName=el("small",p.name);
+  summary.setAttribute("role","status");info.append(summary,profileName);
+  main.append(strip,options,info);
   const manual=input();manual.placeholder="Ex. fromage de chèvre";manual.maxLength=150;manual.setAttribute("aria-label","Article personnalisé");
   const manualAdd=()=>{if(shoppingAdd(manual.value)){manual.value="";draw();}};
   manual.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();manualAdd();}};
@@ -2014,9 +2085,9 @@ function shoppingPage(){
   const historyActions=el("div",undefined,"shopping-history-actions");
   const latest=button("Reprendre la dernière liste",()=>{const entry=shoppingHistory(p)[0];if(restoreShopping(entry,p))shoppingPage();});
   const historyButton=button("Historique des listes",shoppingHistoryPage);
-  historyActions.append(latest,historyButton);main.append(button("★ Mes produits favoris ("+shoppingFavorites(p).length+")",shoppingFavoritesPage,"shopping-main"),historyActions,add,manualRow);
-  let layout=viewPrefs(p,"shopping").layout;
-  if(!["list","compact","linear"].includes(layout))layout="list";
+  historyActions.append(latest,historyButton);
+  let layout=p.viewPrefs?.shopping?.layout;
+  if(!["list","compact","linear"].includes(layout))layout="compact";
   const modes=el("div",undefined,"shopping-display-modes");modes.setAttribute("role","group");modes.setAttribute("aria-label","Mode d’affichage des courses");
   const choices=[["list","Détaillé"],["compact","Compact"],["linear","Linéaire"]];
   const modeButtons=choices.map(([value,label])=>{
@@ -2027,11 +2098,11 @@ function shoppingPage(){
   const finish=button("Terminer et archiver la liste",()=>{if(finishShopping(p)){notice("Liste archivée. Tu peux la réutiliser à tout moment.");shoppingPage();}},"primary shopping-main");
   function draw(){
     const current=shoppingList(p), done=current.filter(x=>x.done).length;
-    summary.textContent=(current.length-done)+" article(s) à acheter · "+done+" coché(s)";
+    summary.textContent=(current.length-done)+" à acheter · "+done+" au panier";
     clear.hidden=!done;finish.hidden=!current.length;latest.disabled=!shoppingHistory(p).length;historyButton.textContent="Historique des listes ("+shoppingHistory(p).length+")";list.replaceChildren();
     list.dataset.layout=layout;
     modeButtons.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.shoppingLayout===layout)));
-    if(!current.length){list.append(el("p","Ta liste est vide. Choisis des articles dans le catalogue ou ajoute les tiens."));return;}
+    if(!current.length){list.append(el("p","Ta liste est vide. Touche « Chercher un article » pour commencer."));return;}
     const ordered=current.slice().sort((a,b)=>Number(a.done)-Number(b.done)||a.category.localeCompare(b.category,"fr")||a.name.localeCompare(b.name,"fr"));
     let section="";
     for(const i of ordered){
@@ -2055,84 +2126,158 @@ function shoppingPage(){
         const plus=button("+",()=>{shoppingChange(i,Math.min(999,i.qty+1));q.value=String(i.qty);});plus.setAttribute("aria-label","Augmenter "+i.name);
         const unit=select(shoppingUnits.map(([v,l])=>[v,l||"pièce(s)"]),i.unit||"");unit.setAttribute("aria-label","Unité de "+i.name);unit.onchange=()=>{i.unit=unit.value;save();};
         const controls=el("div",undefined,"shopping-quantity"),qty=el("div",undefined,"shopping-qty-stepper");qty.append(minus,q,plus);
-        if(layout==="list"||layout==="linear"){
+        {
           const qtyField=el("div",undefined,"shopping-qty-field");qtyField.append(el("small","Quantité"),qty);
           const unitField=el("div",undefined,"shopping-unit-field");unitField.append(el("small","Unité"),unit);controls.append(qtyField,unitField);
-        }else controls.append(qty,unit);
+        }
         return controls;
       }
       top.append(check);
       if(layout!=="linear")top.append(productVisual(i.name,i.category));
       top.append(name);
-      if(layout==="linear"){
-        const amount=button(i.qty.toLocaleString("fr-FR")+" "+unitName(),()=>{
+      if(layout!=="list"){
+        const amount=button(i.qty.toLocaleString("fr-FR")+(i.unit?" "+i.unit:""),()=>{
           document.getElementById("shopping-edit-dialog")?.remove();
           const d=el("dialog",undefined,"wallet-status-dialog shopping-edit-dialog");d.id="shopping-edit-dialog";
-          const favoriteRow=el("div",undefined,"shopping-dialog-favorite");favoriteRow.append(fav,el("span","Favori"));
-          remove.append(el("span","Supprimer le produit"));remove.addEventListener("click",()=>d.close(),{once:true});
+          const favoriteRow=el("div",undefined,"shopping-dialog-favorite");favoriteRow.append(favoriteButton(i),el("span","Favori"));
+          remove.append(el("span","Supprimer le produit"));remove.onclick=()=>{removeItem();d.close();};
           d.append(el("h2",i.name),quantityControls(),favoriteRow,remove,button("Fermer",()=>d.close(),"primary"));
           // Keep the list and the edited quantity synchronized on exit.
-          d.addEventListener("close",()=>{d.remove();draw();},{once:true});
+          d.addEventListener("close",()=>{d.remove();if(list.isConnected)draw();},{once:true});
           document.body.append(d);d.showModal();
-        },"shopping-linear-amount");amount.setAttribute("aria-label","Modifier la quantité et les options de "+i.name);
+        },"shopping-linear-amount");amount.setAttribute("aria-label","Modifier la quantité et les options de "+i.name+", "+i.qty+" "+unitName());amount.append(walletIcon("chevron"));
         top.append(amount);
-        if(isShoppingFavorite(i.name,p)){const star=el("span","★","shopping-linear-star");star.title="Favori";top.append(star);}
-      }else if(layout==="list"){
+        if(layout==="compact")top.append(fav);
+        else if(isShoppingFavorite(i.name,p)){const star=el("span","★","shopping-linear-star");star.title="Favori";top.append(star);}
+      }else{
         const favWrap=el("div",undefined,"shopping-fav-wrap");favWrap.append(fav,el("small","Favori"));top.append(favWrap,remove);
-      }else top.append(fav,remove);
+      }
       row.append(top);
-      if(!i.done&&layout!=="linear")row.append(quantityControls());
+      if(!i.done&&layout==="list")row.append(quantityControls());
       list.append(row);
     }
   }
-  main.append(el("small","Affichage de la liste","shopping-display-label"),modes,list,clear,finish);draw();
+  options.append(el("small","Affichage de la liste","shopping-display-label"),modes,manualRow,historyActions);
+  main.append(list,clear,finish);draw();
+}
+const shoppingPageSize=24;
+let shoppingWorker=null,shoppingFallback=null,shoppingPending=null,shoppingRevision=0;
+let shoppingCategories=[],refreshShoppingPicker=null;
+function indexShoppingCatalog(){
+  shoppingWorker?.terminate();shoppingWorker=null;shoppingFallback=null;
+  const names=shoppingCatalog.map(x=>x.name),categories=shoppingCatalog.map(x=>x.category);
+  shoppingCategories=[...new Set(categories)].sort((a,b)=>a.localeCompare(b,"fr"));
+  const commonCount=shoppingSeed.length;
+  const fallback=()=>{
+    shoppingWorker?.terminate();shoppingWorker=null;
+    shoppingFallback=createProductSearch(names,categories,commonCount);
+    if(shoppingPending)showProductResults({...shoppingFallback(shoppingPending.query),id:shoppingPending.query.id});
+  };
+  if(names.length<2000||typeof Worker==="undefined"){fallback();return;}
+  try{
+    const worker=new Worker("shopping-search.js");
+    shoppingWorker=worker;
+    worker.onmessage=e=>{if(worker===shoppingWorker)showProductResults(e.data);};
+    worker.onerror=()=>{if(worker===shoppingWorker)fallback();};
+    worker.postMessage({names,categories,commonCount});
+  }catch{fallback();}
+}
+function showProductResults(result){
+  if(shoppingPending?.query.id!==result.id||screen!=="shopping-picker")return;
+  const render=shoppingPending.render;shoppingPending=null;render(result);
 }
 function shoppingPicker(){
-  page("shopping-picker","Choisir des articles");
-  const search=input(shoppingSearch,"search");search.placeholder="Rechercher un produit…";search.setAttribute("aria-label","Rechercher un article");
-  const categories=[...new Set(shoppingCatalog.map(x=>x.category))].sort((a,b)=>a.localeCompare(b,"fr"));
-  const cat=select([["","Tous les rayons"],...categories.map(c=>[c,c])],shoppingCategory);
-  cat.setAttribute("aria-label","Rayon");
-  const list=el("div",undefined,"shopping-picker-list"), count=el("p",undefined,"money-hint");
-  const done=button("Voir ma liste de courses",shoppingPage,"primary shopping-main");
-  const manual=button("Ajouter un article personnalisé",shoppingPage);
+  page("shopping-picker","Catalogue");
+  const search=input(shoppingSearch,"search");search.placeholder="Chercher un article";search.maxLength=150;
+  search.setAttribute("aria-label","Rechercher un article");search.autocomplete="off";search.enterKeyHint="search";
+  const cat=select([],shoppingCategory);cat.setAttribute("aria-label","Rayon");
+  const list=el("div",undefined,"shopping-picker-list"),count=el("span");
+  count.setAttribute("role","status");
+  const done=button("",shoppingPage,"primary");
+  const bar=el("div",undefined,"shop-catalog-bar"),filters=el("div",undefined,"shop-filters");
+  const top=el("div",undefined,"shop-catalog-top");
+  const updateCount=()=>{done.textContent="Ma liste ("+shoppingList().filter(x=>!x.done).length+")";};
+  bar.append(search,done);filters.append(cat,count);top.append(bar,filters);updateCount();
+  const manual=button("",()=>{
+    const name=search.value.trim();
+    if(shoppingAdd(name)){updateCount();notice(name+" ajouté.");search.value="";search.oninput();search.focus();}
+  },"shopping-main");
+  let offset=0,frame=0;
   function draw(){
-    list.replaceChildren();
-    const q=shoppingKey(shoppingSearch), words=q.split(" ").filter(Boolean);
-    let matches=shoppingCatalog.filter(x=>(!shoppingCategory||x.category===shoppingCategory)&&words.every(w=>shoppingKey(x.name).includes(w)));
-    if(q)matches=matches.slice().sort((a,b)=>Number(!shoppingKey(a.name).startsWith(q))-Number(!shoppingKey(b.name).startsWith(q))||Number(!a.common)-Number(!b.common)||a.name.length-b.name.length||a.name.localeCompare(b.name,"fr"));
-    count.textContent=matches.length.toLocaleString("fr-FR")+" résultat(s) · "+shoppingCatalog.length.toLocaleString("fr-FR")+" articles au catalogue";
-    const quantities=new Map(shoppingList().filter(x=>!x.done).map(x=>[shoppingKey(x.name),x.qty]));
-    for(const item of matches.slice(0,shoppingLimit)){
-      const line=el("div",undefined,"shopping-picker-row"), labels=el("div"), key=shoppingKey(item.name);
-      labels.append(el("b",item.name),el("small",item.category));
-      const selectBtn=button(quantities.has(key)?"+ · "+quantities.get(key):"+",()=>{if(shoppingAdd(item.name,item.category)){const i=shoppingList().find(x=>shoppingKey(x.name)===key);selectBtn.textContent="+ · "+i.qty;done.textContent="Voir ma liste ("+shoppingList().filter(x=>!x.done).length+")";}},"shopping-add");
-      selectBtn.setAttribute("aria-label","Ajouter "+item.name);
-      line.append(productVisual(item.name,item.category),labels,favoriteButton(item),selectBtn);list.append(line);
-    }
-    if(!matches.length)list.append(el("p","Aucun article trouvé. Tu peux ajouter un produit personnalisé."));
-    if(matches.length>shoppingLimit)list.append(button("Afficher davantage",()=>{shoppingLimit+=80;draw();},"shopping-main"));
-    done.textContent="Voir ma liste ("+shoppingList().filter(x=>!x.done).length+")";
+    const query={query:shoppingSearch,category:shoppingCategory,id:++shoppingRevision,offset,limit:shoppingPageSize};
+    shoppingPending={query,render};
+    list.setAttribute("aria-busy","true");
+    if(shoppingWorker)shoppingWorker.postMessage(query);
+    else showProductResults({...shoppingFallback(query),id:query.id});
   }
-  search.oninput=()=>{shoppingSearch=search.value;shoppingLimit=80;draw();};
-  cat.onchange=()=>{shoppingCategory=cat.value;shoppingLimit=80;draw();};
-  const credits=el("details");credits.append(el("summary","Crédits des photographies ("+productVisuals.credits().length+")"));
-  for(const p of productVisuals.credits()){credits.append(el("p",p.author+" · "+p.license+" · "+p.source+" · "+p.licenseUrl,"money-hint"));}
-  main.append(done,search,cat,count,list,manual,credits,el("p","Catalogue complémentaire : taxonomies Open Food Facts / Open Beauty Facts / Open Products Facts / Open Pet Food Facts (ODbL).","money-hint"));draw();
+  function changePage(next){offset=next;main.scrollTop=0;draw();}
+  function render({ids,total}){
+    const fragment=document.createDocumentFragment();
+    count.textContent=total.toLocaleString("fr-FR")+" résultat"+(total>1?"s":"");
+    const quantities=new Map(shoppingList().filter(x=>!x.done).map(x=>[shoppingKey(x.name),x.qty]));
+    for(const id of ids){
+      const item=shoppingCatalog[id],key=shoppingKey(item.name);
+      const line=el("div",undefined,"shopping-picker-row"),labels=el("div");
+      labels.append(el("b",item.name),el("small",item.category));
+      const selectBtn=button(quantities.has(key)?"+ · "+quantities.get(key):"+",()=>{
+        if(shoppingAdd(item.name,item.category)){
+          const i=shoppingList().find(x=>shoppingKey(x.name)===key);
+          selectBtn.textContent="+ · "+i.qty;updateCount();
+        }
+      },"shopping-add");
+      selectBtn.setAttribute("aria-label","Ajouter "+item.name);
+      line.append(productVisual(item.name,item.category),labels,favoriteButton(item),selectBtn);fragment.append(line);
+    }
+    if(!total)fragment.append(el("p","Aucun article trouvé. Essaie un autre mot ou change de rayon."));
+    if(total>shoppingPageSize){
+      const pages=el("div",undefined,"shop-pages");
+      const prev=button("Précédent",()=>changePage(offset-shoppingPageSize)),next=button("Suivant",()=>changePage(offset+shoppingPageSize));
+      prev.disabled=!offset;next.disabled=offset+ids.length>=total;
+      pages.append(prev,el("small",(offset+1)+"–"+(offset+ids.length)),next);fragment.append(pages);
+    }
+    manual.hidden=!shoppingSearch.trim();
+    manual.textContent="Ajouter « "+shoppingSearch.trim()+" » manuellement";
+    list.replaceChildren(fragment);list.removeAttribute("aria-busy");
+  }
+  function schedule(){
+    shoppingPending=null;offset=0;main.scrollTop=0;
+    manual.hidden=true;list.setAttribute("aria-busy","true");
+    if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw();});
+  }
+  search.oninput=()=>{shoppingSearch=search.value;schedule();};
+  cat.onchange=()=>{shoppingCategory=cat.value;schedule();};
+  const credits=el("details");credits.append(el("summary","Crédits des photographies"));
+  credits.ontoggle=()=>{
+    if(!credits.open||credits.childElementCount>1)return;
+    for(const p of productVisuals.credits())credits.append(el("p",p.author+" · "+p.license+" · "+p.source+" · "+p.licenseUrl,"money-hint"));
+  };
+  refreshShoppingPicker=()=>{
+    cat.replaceChildren(new Option("Tous les rayons",""),...shoppingCategories.map(c=>new Option(c,c)));
+    cat.value=shoppingCategory;schedule();
+  };
+  pickerCleanup=()=>{if(frame)cancelAnimationFrame(frame);shoppingPending=null;refreshShoppingPicker=null;};
+  main.append(top,list,manual,credits,el("p","Catalogue complémentaire · Open Food Facts / Open Beauty Facts / Open Products Facts / Open Pet Food Facts (ODbL).","money-hint"));
+  refreshShoppingPicker();search.focus();
 }
 async function loadShoppingCatalog(){
   try{
     const r=await fetch("shopping-expanded.json");if(!r.ok)return;
     const rows=await r.json();if(!Array.isArray(rows))return;
-    const seen=new Set(shoppingSeed.map(x=>shoppingKey(x.name)));
+    const index=new Map(shoppingSeed.map(x=>[shoppingKey(x.name),x]));
     const extra=[];
-    for(const x of rows){if(typeof x?.name!=="string"||typeof x.category!=="string"||seen.has(shoppingKey(x.name)))continue;seen.add(shoppingKey(x.name));extra.push(x);}
-    shoppingCatalog=[...shoppingSeed.map(x=>({...x,common:true})),...extra.sort((a,b)=>a.name.localeCompare(b.name,"fr"))];shoppingExtendedCount=extra.length;
-    if(screen==="shopping-picker")shoppingPicker();
+    // The catalogue generator already sorts the extension. Yield between batches
+    // so opening Courses during startup never waits on the entire index.
+    for(let i=0;i<rows.length;i++){
+      if(i&&i%3000===0)await new Promise(resolve=>setTimeout(resolve,0));
+      const x=rows[i];if(typeof x?.name!=="string"||typeof x.category!=="string")continue;
+      const key=shoppingKey(x.name);if(!key||index.has(key))continue;
+      index.set(key,x);extra.push(x);
+    }
+    shoppingPending=null;shoppingCatalog=[...shoppingSeed,...extra];shoppingIndex=index;
+    indexShoppingCatalog();refreshShoppingPicker?.();
   }catch{}
 }
-shoppingCatalog=shoppingSeed.map(x=>({...x,common:true}));
-
+indexShoppingCatalog();
 
 const walletIconPaths={
   trash:["M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"],

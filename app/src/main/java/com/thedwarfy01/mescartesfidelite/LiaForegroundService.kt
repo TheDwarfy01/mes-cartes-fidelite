@@ -56,7 +56,7 @@ internal class LiaForegroundService : Service() {
     private var epoch=0
     private var wake:PowerManager.WakeLock?=null
     private fun emit(type:String,vararg args:String){listener?.invoke(type,args)}
-    private fun persist(){job?.let { prefs.edit().putString("job",it.toString()).commit() }}
+    private fun persist(){job?.let { prefs.edit().putString("job",it.toString()).apply() }}
     override fun onCreate(){
         super.onCreate();instance=this
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("lia_active","Lia · conversation",NotificationManager.IMPORTANCE_LOW))
@@ -87,13 +87,24 @@ internal class LiaForegroundService : Service() {
                 job=JSONObject().put("id",id).put("profile",i.getStringExtra("profile").orEmpty()).put("request",request.optString("request"))
                     .put("intent",request.optString("intent")).put("voice",request.optBoolean("voiceMode")).put("started",System.currentTimeMillis()).put("state","pending")
                 persist()
+                if (request.optBoolean("voiceMode")) prepareVoice()
                 // The selected response target is not a cancellation deadline.
                 // Allow model initialization and long answers; explicit STOP remains available.
                 timeout=Runnable { complete("shopping-ai-error","Le moteur IA ne répond plus. Réessaie.") }.also { handler.postDelayed(it,360_000L) }
                 if(request.optString("provider")=="gemini"){
                     releaseModel()
+                    val profile = i.getStringExtra("profile").orEmpty()
                     Thread {
-                        val result=runCatching { GeminiFree.ask(this,payload) }
+                        val result=runCatching {
+                            GeminiFree.ask(this,profile,payload) { preview ->
+                                handler.post {
+                                    if (job?.optString("id")==id && busy.get() && job?.optString("state")=="pending") {
+                                        partial=preview
+                                        emit("shopping-ai-progress",id,preview)
+                                    }
+                                }
+                            }
+                        }
                         handler.post {
                             if(job?.optString("id")==id && busy.get() && job?.optString("state")=="pending"){
                                 result.onSuccess { complete("shopping-ai-result",it) }
@@ -148,7 +159,24 @@ internal class LiaForegroundService : Service() {
         r.put("autoRead",auto);persist()
         emit(type,r.optString("id"),body);finishIfIdle()
     }
-    private fun stopAudio(){epoch++;tts?.stop();speaking=false;speechText=""}
+    private var onVoiceReady: (() -> Unit)? = null
+    private var voiceGeneration = 0
+    private fun prepareVoice() {
+        if (tts != null) return
+        val generation = ++voiceGeneration
+        tts = TextToSpeech(this) { status -> handler.post {
+            if (generation != voiceGeneration) return@post
+            val voice = if (status == TextToSpeech.SUCCESS) tts?.voices
+                ?.filter { it.locale.language=="fr" && !it.isNetworkConnectionRequired }
+                ?.maxByOrNull { it.quality } else null
+            ready = voice != null && tts?.setVoice(voice) == TextToSpeech.SUCCESS
+            if (!ready) { tts?.shutdown();tts=null }
+            val resume = onVoiceReady
+            onVoiceReady = null
+            resume?.invoke()
+        }}
+    }
+    private fun stopAudio(){onVoiceReady=null;epoch++;tts?.stop();speaking=false;speechText=""}
     private fun play(text:String,rate:Float){
         if(text.isBlank()){finishIfIdle();return}
         idle?.let(handler::removeCallbacks);idle=null
@@ -176,13 +204,8 @@ internal class LiaForegroundService : Service() {
             for((index,part) in parts.withIndex())if(engine.speak(part,if(index==0)TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,null,"lia-$token-$index")==TextToSpeech.ERROR){failed();break}
         }
         if(ready)begin() else {
-            tts?.shutdown()
-            tts=TextToSpeech(this){status -> handler.post {
-                if(epoch!=token)return@post
-                val voice=tts?.voices?.filter{it.locale.language=="fr"&&!it.isNetworkConnectionRequired}?.maxByOrNull{it.quality}
-                ready=status==TextToSpeech.SUCCESS&&voice!=null&&tts?.setVoice(voice)==TextToSpeech.SUCCESS
-                if(ready)begin() else failed()
-            }}
+            onVoiceReady = { if(ready) begin() else failed() }
+            prepareVoice()
         }
     }
     private fun cancel(){
@@ -201,7 +224,7 @@ internal class LiaForegroundService : Service() {
     }
     override fun onBind(i:Intent?):IBinder?=null
     override fun onDestroy(){
-        handler.removeCallbacksAndMessages(null);releaseModel();stopAudio();tts?.shutdown()
+        handler.removeCallbacksAndMessages(null);releaseModel();stopAudio();voiceGeneration++;tts?.shutdown()
         if(wake?.isHeld==true)wake?.release()
         if(instance===this){instance=null;busy.set(false)}
         super.onDestroy()
