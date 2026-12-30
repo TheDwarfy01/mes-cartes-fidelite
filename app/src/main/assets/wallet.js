@@ -1015,7 +1015,7 @@ function liaProvider(cfg=shoppingAiPrefs()){
   return ["local","gemini","gemini-web","chatgpt"].includes(cfg.provider)?cfg.provider:"local";
 }
 function liaProviderLabel(provider){
-  return ({local:"IA locale",gemini:"Gemini · API gratuite", "gemini-web":"Gemini · application gratuite",chatgpt:"ChatGPT · application gratuite"})[provider]||"IA locale";
+  return ({local:"IA locale",gemini:"Gemini · API gratuite", "gemini-web":"Gemini · mon compte",chatgpt:"ChatGPT · mon compte"})[provider]||"IA locale";
 }
 function liaIsExternal(provider){return provider==="chatgpt"||provider==="gemini-web";}
 function liaExternalPrompt(payload){
@@ -1736,19 +1736,23 @@ function shoppingAiPage(follow=false){
   intro.append(example);
   const provider=liaProvider(cfg);
   const engine=el("section",undefined,"shopping-ai-panel");engine.id="lia-provider-panel";
-  const providerSelect=select([["local","IA locale · Gemma / Qwen"],["gemini","Gemini API · projet gratuit"],["gemini-web","Gemini gratuit · partage manuel"],["chatgpt","ChatGPT gratuit · partage manuel"]],provider);
+  const providerSelect=select([["local","IA locale · Gemma / Qwen"],["gemini","Gemini API · projet gratuit"],["gemini-web","Gemini · mon compte (manuel)"],["chatgpt","ChatGPT · mon compte (manuel)"]],provider);
   providerSelect.id="lia-provider";providerSelect.disabled=!!shoppingAiRequest;
   providerSelect.onchange=()=>{
     const chosen=providerSelect.value;
-    if(chosen!=="local"&&!confirm("Cette IA externe reçoit ta demande et le contexte utile (frigo, liste, préférences, allergies). N’envoie pas de données sensibles sans accord. "+(chosen==="gemini"?"Utilise uniquement un projet Google sans facturation. Si tu actives la facturation, des frais peuvent s’appliquer.":"Tu colleras toi-même la demande dans le service gratuit.")+" Continuer ?")){providerSelect.value=provider;return;}
-    shoppingAiPauseAudio(s);s.voiceMode=false;s.textMode=true;s.status="";s.failedRequest="";s.external=null;cfg.provider=chosen;save();shoppingAiPage();
+    if(chosen!=="local"&&!confirm("Cette IA externe reçoit ta demande et le contexte utile (frigo, liste, préférences, allergies). N’envoie pas de données sensibles sans accord. "+(chosen==="gemini"?"Utilise uniquement un projet Google sans facturation. Si tu actives la facturation, des frais peuvent s’appliquer.":"Tu colleras toi-même la demande dans le service sélectionné.")+" Continuer ?")){providerSelect.value=provider;return;}
+    shoppingAiPauseAudio(s);s.voiceMode=false;s.textMode=true;s.status="";s.failedRequest="";s.external=null;s.externalDraft="";cfg.provider=chosen;save();shoppingAiPage();
   };
   engine.append(field("Moteur de Lia",providerSelect));
   if(provider==="gemini"){
     engine.append(el("small",Wallet.geminiConfigured()?"Clé enregistrée · vérifie que le projet reste sans facturation.":"Clé gratuite Google AI Studio nécessaire.","money-hint"),
       button("Configurer / supprimer la clé gratuite",()=>Wallet.geminiConfigure()),button("Créer une clé dans Google AI Studio",()=>Wallet.openGeminiStudio()));
     engine.append(el("small","Aucun achat, recherche web payante ou basculement automatique. Google gère le quota et la facturation du projet.","money-hint"));
-  }else if(liaIsExternal(provider))engine.append(el("small","Sans clé API : copie la demande dans l’application gratuite, puis importe la réponse dans Lia.","money-hint"));
+   }else if(liaIsExternal(provider)){
+    const name=provider==="chatgpt"?"mon GPT":"mon Gem";
+    engine.append(el("small","Utilise ton compte habituel dans l’application ou le navigateur. Colle la demande, puis importe la réponse dans Lia. Aucune clé API nécessaire.","money-hint"),
+      button((Wallet.liaHasLink(provider)?"Modifier ou retirer le lien vers ":"Ajouter le lien vers ")+name,()=>Wallet.liaEditLink(provider)));
+  }
   main.append(engine);
   const modelPanel=el("section",undefined,"shopping-ai-panel");modelPanel.id="shopping-model-panel";
   modelPanel.append(el("h2","Choisir une IA locale"),el("p","Gemma 4 E2B (2,59 Go), E4B (3,66 Go) ou Qwen3.5-4B INT4 (2,75 Go, expérimental). Sans compte ni clé API après téléchargement. Le modèle actuel est conservé jusqu’à validation du nouveau.","money-hint"));
@@ -1768,7 +1772,7 @@ function shoppingAiPage(follow=false){
     panel.append(el("h3","Importer une réponse · "+liaProviderLabel(provider)));
     if(s.external?.provider===provider){
       const preview=el("details");preview.append(el("summary","Vérifier la demande à partager"),el("p",s.external.prompt));
-      panel.append(preview,button("Copier et ouvrir "+(provider==="chatgpt"?"ChatGPT":"Gemini"),()=>Wallet.liaExternal(provider,s.external.prompt),"primary"));
+      panel.append(preview,button("Copier et ouvrir "+(Wallet.liaHasLink(provider)?(provider==="chatgpt"?"mon GPT":"mon Gem"):(provider==="chatgpt"?"ChatGPT":"Gemini")),()=>Wallet.liaExternal(provider,s.external.prompt),"primary"));
     }else panel.append(el("small","Écris une demande pour préparer le texte à partager.","money-hint"));
     const response=el("textarea");response.rows=4;response.maxLength=50000;response.placeholder="Colle ici la réponse JSON de l’IA";response.value=s.externalDraft||"";response.oninput=()=>s.externalDraft=response.value;
     const importButton=button("Importer la réponse",()=>{
