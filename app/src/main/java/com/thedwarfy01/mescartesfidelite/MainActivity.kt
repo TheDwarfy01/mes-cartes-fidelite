@@ -843,12 +843,62 @@ class MainActivity : ComponentActivity() {
         dialog.show()
     }
 
+    private fun liaTarget(provider: String, raw: String): String? {
+        val link = raw.trim().substringBefore('?').substringBefore('#').trimEnd('/')
+        if (link.length > 512) return null
+        val pattern = when (provider) {
+            "chatgpt" -> "https://chatgpt[.]com/g/g-[A-Za-z0-9_-]+"
+            "gemini-web" -> "https://gemini[.]google[.]com/(?:gem|gems/share)/[A-Za-z0-9_-]+"
+            else -> return null
+        }
+        return link.takeIf { it.matches(Regex(pattern)) }
+    }
+
+    private fun liaPersonalLink(provider: String): String? =
+        getSharedPreferences("lia_links", MODE_PRIVATE).getString(provider, null)?.let { liaTarget(provider, it) }
+
+    private fun editLiaLink(provider: String) {
+        val example = when (provider) {
+            "chatgpt" -> "https://chatgpt.com/g/g-…"
+            "gemini-web" -> "https://gemini.google.com/gem/…"
+            else -> return
+        }
+        val link = android.widget.EditText(this).apply {
+            setSingleLine()
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            hint = example
+            setText(liaPersonalLink(provider).orEmpty())
+        }
+        val prefs = getSharedPreferences("lia_links", MODE_PRIVATE)
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle(if (provider == "chatgpt") "Mon GPT" else "Mon Gem")
+            .setMessage("Colle le lien de ton assistant. Le lien sera utilisé pour tous les profils sur ce téléphone. N’indique aucun mot de passe ni clé API.")
+            .setView(link)
+            .setNegativeButton("Annuler", null)
+            .setNeutralButton("Retirer le lien") { _, _ ->
+                prefs.edit().remove(provider).apply()
+                event("shopping-ai-config", "Lien retiré.")
+            }
+            .setPositiveButton("Enregistrer", null).show()
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val url = liaTarget(provider, link.text.toString())
+            if (url == null) link.error = "Lien attendu : $example"
+            else {
+                prefs.edit().putString(provider, url).apply()
+                dialog.dismiss()
+                event("shopping-ai-config", "Lien personnel enregistré.")
+            }
+        }
+    }
+
     inner class Bridge {
         @JavascriptInterface fun geminiConfigured(): Boolean = GeminiFree.configured(this@MainActivity)
         @JavascriptInterface fun geminiConfigure() = runOnUiThread { configureGeminiFree() }
+        @JavascriptInterface fun liaHasLink(provider: String): Boolean = liaPersonalLink(provider) != null
+        @JavascriptInterface fun liaEditLink(provider: String) = runOnUiThread { editLiaLink(provider) }
         @JavascriptInterface fun liaExternal(provider:String,prompt:String) = runOnUiThread {
-            if(prompt.length>16000)return@runOnUiThread
-            val url=when(provider){"chatgpt"->"https://chatgpt.com/";"gemini-web"->"https://gemini.google.com/";else->return@runOnUiThread}
+            if(prompt.length>16000){event("notice","Demande trop longue. Réduis le contexte avant de réessayer.");return@runOnUiThread}
+            val url=liaPersonalLink(provider) ?: when(provider){"chatgpt"->"https://chatgpt.com/";"gemini-web"->"https://gemini.google.com/";else->return@runOnUiThread}
             runCatching {
                 val clip=android.content.ClipData.newPlainText("Demande Lia",prompt)
                 clip.description.extras=android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE",true) }
