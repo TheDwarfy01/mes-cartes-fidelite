@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
         if(isDestroyed||isFinishing)return
         val provider=runCatching { JSONObject(payload).optString("provider","local") }.getOrDefault("local")
         if(provider=="gemini"){
-            if(!GeminiFree.configured(this)){event("shopping-ai-error",id,"Configure d’abord une clé Gemini gratuite.");return}
+            if(!GeminiFree.configured(this,profile)){event("shopping-ai-error",id,"Configure ta clé Gemini dans les options avancées.");return}
         }else{
             if(provider!="local"){event("shopping-ai-error",id,"Moteur non reconnu.");return}
             if(ShoppingModelDownloadService.isActive()){event("shopping-ai-error",id,"Installation du modèle en cours.");return}
@@ -743,6 +743,13 @@ class MainActivity : ComponentActivity() {
                 return WebResourceResponse("text/plain", "UTF-8", 404, "Missing", emptyMap(), null)
             }
         }
+        runCatching {
+            val profiles = JSONObject(prefs.getString("data", "{}") ?: "{}").optJSONArray("profiles")
+            if (profiles != null && profiles.length() == 1) {
+                val id = profiles.getJSONObject(0).getString("id")
+                if (id.isNotBlank()) GeminiFree.migrateSingleProfile(this, id)
+            }
+        }
         web.addJavascriptInterface(Bridge(), "Wallet")
         WindowCompat.setDecorFitsSystemWindows(window, false)
         safeRoot = FrameLayout(this)
@@ -816,26 +823,26 @@ class MainActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_TEXT, text)
         }
     }
-    private fun configureGeminiFree() {
+    private fun configureGeminiFree(profile: String) {
         val key=android.widget.EditText(this).apply {
             hint="Clé API Google AI Studio"
             inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             setSingleLine(true)
         }
-        val confirm=android.widget.CheckBox(this).apply { text="Mon projet est au Free tier et aucune facturation n’est liée." }
+        val confirm=android.widget.CheckBox(this).apply { text="Je comprends les conditions et le tarif de mon projet Google." }
         val box=android.widget.LinearLayout(this).apply {
             orientation=android.widget.LinearLayout.VERTICAL
             setPadding(32,16,32,8)
-            addView(android.widget.TextView(this@MainActivity).apply { text="Utilise une clé personnelle d’un projet sans compte de facturation. Si tu actives la facturation, des frais peuvent s’appliquer : Fidélia ne peut pas vérifier ce réglage. Les demandes et le contexte transmis à Google peuvent servir à améliorer ses services." })
+            addView(android.widget.TextView(this@MainActivity).apply { text="Clé personnelle pour ce profil. Les demandes et leur contexte sont envoyés à Google. L’API peut être payante selon ton projet et ta région. Vérifie les conditions applicables avant utilisation." })
             addView(key);addView(confirm)
         }
-        val dialog=android.app.AlertDialog.Builder(this).setTitle("Gemini · clé gratuite").setView(box)
-            .setNegativeButton("Annuler",null).setNeutralButton("Supprimer la clé"){_,_->GeminiFree.clear(this);event("shopping-ai-config","Clé Gemini supprimée.")}
+        val dialog=android.app.AlertDialog.Builder(this).setTitle("Gemini · clé personnelle").setView(box)
+            .setNegativeButton("Annuler",null).setNeutralButton("Supprimer la clé"){_,_->GeminiFree.clear(this,profile);event("shopping-ai-config","Clé Gemini supprimée.")}
             .setPositiveButton("Enregistrer",null).create()
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                if(!confirm.isChecked){confirm.error="Confirme le projet sans facturation";return@setOnClickListener}
-                runCatching { GeminiFree.save(this,key.text.toString().trim()) }
+                if(!confirm.isChecked){confirm.error="Vérifie les conditions de ton projet";return@setOnClickListener}
+                runCatching { GeminiFree.save(this,profile,key.text.toString().trim()) }
                     .onSuccess { dialog.dismiss();event("shopping-ai-config","Clé Gemini enregistrée sur ce téléphone.") }
                     .onFailure { key.error="Clé invalide ou stockage sécurisé indisponible." }
             }
@@ -843,12 +850,62 @@ class MainActivity : ComponentActivity() {
         dialog.show()
     }
 
+    private fun liaTarget(provider: String, raw: String): String? {
+        val link = raw.trim().substringBefore('?').substringBefore('#').trimEnd('/')
+        if (link.length > 512) return null
+        val pattern = when (provider) {
+            "chatgpt" -> "https://chatgpt[.]com/g/g-[A-Za-z0-9_-]+"
+            "gemini-web" -> "https://gemini[.]google[.]com/(?:gem|gems/share)/[A-Za-z0-9_-]+"
+            else -> return null
+        }
+        return link.takeIf { it.matches(Regex(pattern)) }
+    }
+
+    private fun liaPersonalLink(provider: String, profile: String): String? =
+        getSharedPreferences("lia_links", MODE_PRIVATE).getString("$provider:$profile", null)?.let { liaTarget(provider, it) }
+
+    private fun editLiaLink(provider: String, profile: String) {
+        val example = when (provider) {
+            "chatgpt" -> "https://chatgpt.com/g/g-…"
+            "gemini-web" -> "https://gemini.google.com/gem/…"
+            else -> return
+        }
+        val link = android.widget.EditText(this).apply {
+            setSingleLine()
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            hint = example
+            setText(liaPersonalLink(provider,profile).orEmpty())
+        }
+        val prefs = getSharedPreferences("lia_links", MODE_PRIVATE)
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle(if (provider == "chatgpt") "Mon GPT" else "Mon Gem")
+            .setMessage("Colle le lien de ton assistant. Le lien sera utilisé pour ce profil sur ce téléphone. N’indique aucun mot de passe ni clé API.")
+            .setView(link)
+            .setNegativeButton("Annuler", null)
+            .setNeutralButton("Retirer le lien") { _, _ ->
+                prefs.edit().remove("$provider:$profile").apply()
+                event("shopping-ai-config", "Lien retiré.")
+            }
+            .setPositiveButton("Enregistrer", null).show()
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val url = liaTarget(provider, link.text.toString())
+            if (url == null) link.error = "Lien attendu : $example"
+            else {
+                prefs.edit().putString("$provider:$profile", url).apply()
+                dialog.dismiss()
+                event("shopping-ai-config", "Lien personnel enregistré.")
+            }
+        }
+    }
+
     inner class Bridge {
-        @JavascriptInterface fun geminiConfigured(): Boolean = GeminiFree.configured(this@MainActivity)
-        @JavascriptInterface fun geminiConfigure() = runOnUiThread { configureGeminiFree() }
-        @JavascriptInterface fun liaExternal(provider:String,prompt:String) = runOnUiThread {
-            if(prompt.length>16000)return@runOnUiThread
-            val url=when(provider){"chatgpt"->"https://chatgpt.com/";"gemini-web"->"https://gemini.google.com/";else->return@runOnUiThread}
+        @JavascriptInterface fun geminiConfigured(profile: String): Boolean = GeminiFree.configured(this@MainActivity,profile)
+        @JavascriptInterface fun geminiConfigure(profile: String) = runOnUiThread { configureGeminiFree(profile) }
+        @JavascriptInterface fun liaHasLink(provider: String, profile: String): Boolean = liaPersonalLink(provider,profile) != null
+        @JavascriptInterface fun liaEditLink(provider: String, profile: String) = runOnUiThread { editLiaLink(provider,profile) }
+        @JavascriptInterface fun liaExternal(provider:String,prompt:String,profile:String) = runOnUiThread {
+            if(prompt.length>16000){event("notice","Demande trop longue. Réduis le contexte avant de réessayer.");return@runOnUiThread}
+            val url=liaPersonalLink(provider,profile) ?: when(provider){"chatgpt"->"https://chatgpt.com/";"gemini-web"->"https://gemini.google.com/";else->return@runOnUiThread}
             runCatching {
                 val clip=android.content.ClipData.newPlainText("Demande Lia",prompt)
                 clip.description.extras=android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE",true) }
