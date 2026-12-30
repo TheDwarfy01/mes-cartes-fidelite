@@ -739,67 +739,113 @@ const shoppingSeed=[{"name":"Pommes","category":"Fruits et légumes"},{"name":"P
 // Only catalogue labels change. Preserve old lookup keys for pictures,
 // saved lists and words a user may still enter in the search box.
 const frenchLabels=new Map(Object.entries({
+  "Accessoires de hula hoop": "Accessoires pour cerceaux de gymnastique",
   "Accessoires de lunettes de ski et de snowboard": "Accessoires de lunettes de ski et de planche à neige",
+  "Accessoires de raquettes de ping pong": "Accessoires de raquettes de tennis de table",
+  "Accessoires de robots de ping pong": "Accessoires de robots de tennis de table",
   "Accessoires pour appareils photo\\": "Accessoires pour appareils photo",
+  "Accessoires pour fans de base-ball et de softball": "Accessoires pour amateurs de base-ball et de softball",
+  "Accessoires pour fans de basket-ball": "Accessoires pour amateurs de basket-ball",
+  "Accessoires pour fans de courses automobiles": "Accessoires pour amateurs de courses automobiles",
+  "Accessoires pour fans de football": "Accessoires pour amateurs de football",
+  "Accessoires pour fans de football américain": "Accessoires pour amateurs de football américain",
+  "Accessoires pour fans de hockey": "Accessoires pour amateurs de hockey",
+  "Accessoires pour fans de sport": "Accessoires pour amateurs de sport",
+  "Accessoires pour fans de tennis": "Accessoires pour amateurs de tennis",
   "Accessoires pour imprimantes\\": "Accessoires pour imprimantes",
   "Accessoires pour jouets de fitness": "Accessoires pour jouets de remise en forme",
+  "Accessoires pour machines de cardiotraining": "Accessoires pour appareils d’entraînement cardiovasculaire",
   "Accessoires pour machines à popcorn": "Accessoires pour machines à maïs soufflé",
+  "Accessoires pour marchepieds et steps d'exercice": "Accessoires pour simulateurs d’escalier et plateformes d’exercice",
   "Accessoires pour plaques de cuisson\\": "Accessoires pour plaques de cuisson",
+  "Accessoires pour punching-balls": "Accessoires pour ballons de frappe",
+  "Accessoires pour robots mixeurs et blenders": "Accessoires pour robots mixeurs et mélangeurs",
+  "Accessoires pour souris et trackballs": "Accessoires pour souris et boules de commande",
+  "Adaptateurs et plateaux de mulching pour tondeuses à gazon": "Adaptateurs et plateaux de broyage pour tondeuses à gazon",
   "Affiches\\": "Affiches",
   "Aftershaves": "Soins après-rasage",
+  "Aiguilles de piercing": "Aiguilles de perçage corporel",
+  "Ailerons pour planches de windsurf": "Ailerons de planche à voile",
+  "Ailes de kitesurf": "Ailes de planche aérotractée",
   "Air Hockey": "Jeu de palet sur coussin d’air",
+  "Alimentation externe pour smartphone ou tablette": "Alimentation externe pour téléphone ou tablette",
   "Appareils photo\\": "Appareils photo",
   "Arches\\": "Arches",
   "Armatures\\": "Armatures",
   "Artichauts baby surgelés": "Mini-artichauts surgelés",
   "Articles d'entretien pour skis et snowboards": "Articles d'entretien pour skis et planches à neige",
-  "Assortiments de snacks": "Assortiments de en-cas",
+  "Assortiments de snacks": "Assortiments d’en-cas",
+  "Attractants et masquants d'odeur pour chasse": "Produits attractifs et masquants d’odeur pour la chasse",
   "Baby carottes surgelées": "Mini-carottes surgelées",
   "Baby-foot": "Football de table",
+  "Ball-trap": "Tir aux plateaux",
   "Balles de baby-foot": "Balles de football de table",
+  "Balles de lacrosse": "Balles de crosse",
+  "Balles de paddle-tennis": "Balles de tennis à raquette pleine",
+  "Balles de ping pong": "Balles de tennis de table",
   "Ballons de water polo": "Ballons de water-polo",
   "Baskets": "Chaussures de sport à lacets",
   "Bennes Dumpster": "Bennes à ordures",
   "Biscuits crackers": "Biscuits secs salés",
   "Blend écossais": "Whisky écossais d’assemblage",
+  "Blended whisky": "Whisky d’assemblage",
   "Blondies": "Carrés fondants au sucre roux",
   "Blush": "Fard à joues",
+  "Bodies bébés": "Sous-vêtements une pièce pour bébés",
   "Bodyboards": "Planches de glisse ventrale",
   "Boissons light": "Boissons allégées",
   "Bombes et sprays au poivre": "Bombes et vaporisateurs au poivre",
+  "Bonbons tonneaux de Root Beer": "Bonbons en tonnelets à la racinette",
   "Bonnets de water polo": "Bonnets de water-polo",
   "Boots de snowboard": "Chaussures de planche à neige",
+  "Bottlenecks pour guitares": "Tubes de glissando pour guitares",
+  "Boules de glace enrobées de pâte à cookie": "Boules de glace enrobées de pâte à biscuit",
   "Box": "Repas en pot",
   "Box de légumes": "Légumes en pot",
   "Box de nouilles": "Nouilles en pot",
   "Box de riz": "Riz en pot",
+  "Boîtiers et stands pour extincteurs et équipement anti-incendie": "Boîtiers et supports pour extincteurs et matériel de lutte contre les incendies",
+  "Brookies": "Mi-fondants, mi-biscuits aux pépites de chocolat",
   "Brownies": "Fondants au chocolat à l’américaine",
   "Buddha Bowl": "Bol composé de céréales et de légumes",
+  "Buts de lacrosse": "Buts de crosse",
   "Buts de water polo": "Buts de water-polo",
   "Cabanes\\": "Cabanes",
   "Cadres\\": "Cadres",
   "Cagoules\\": "Cagoules",
+  "Cakes aux fruits": "Gâteaux allongés aux fruits",
+  "Cakes aux légumes": "Gâteaux allongés aux légumes",
+  "Cakes salés": "Gâteaux salés de forme allongée",
+  "Cakes salés végétariens": "Gâteaux salés végétariens en forme de pain",
+  "Cakes salés à la viande": "Gâteaux salés à la viande en forme de pain",
   "Calendriers\\": "Calendriers",
   "Cardio": "Entraînement cardiovasculaire",
   "Carrot cakes": "Gâteaux aux carottes",
+  "Cartouches d'encre et toners": "Cartouches d’encre liquide et en poudre",
+  "Casques de hockey sur gazon et lacrosse": "Casques de hockey sur gazon et de crosse",
   "Casques de ski et de snowboard": "Casques de ski et de planche à neige",
+  "Caviar de paddlefish": "Caviar de spatule américaine",
   "Champagnes extra dry": "Champagnes extra-secs",
   "Chaps": "Jambières d’équitation",
   "Chariots et racks de rangement de tapis de gym": "Chariots et supports de rangement de tapis de gym",
   "Chauffage\\": "Chauffage",
   "Cheddar extra-mature": "Cheddar longuement affiné",
+  "Cheerleading": "Animation sportive acrobatique",
   "Cheeseburgers": "Hamburgers au fromage",
   "Cheeseburgers de fast food": "Hamburgers au fromage de restauration rapide",
   "Cheesecake aux fruits rouges": "Gâteau au fromage frais et aux fruits rouges",
   "Cheesecakes": "Gâteaux au fromage frais",
   "Cheesecakes au caramel": "Gâteaux au fromage frais au caramel",
   "Cheesecakes au citron": "Gâteaux au fromage frais au citron",
-  "Cheesecakes au speculoos": "Gâteaux au fromage frais au speculoos",
+  "Cheesecakes au speculoos": "Gâteaux au fromage frais au spéculoos",
   "Cheesecakes aux fruits": "Gâteaux au fromage frais aux fruits",
-  "Cheesecakes natures": "Gâteaux au fromage frais natures",
+  "Cheesecakes natures": "Gâteaux au fromage frais nature",
   "Cheesecakes à la fraise": "Gâteaux au fromage frais à la fraise",
   "Cheesecakes à la framboise": "Gâteaux au fromage frais à la framboise",
   "Cheesecakes à la vanille": "Gâteaux au fromage frais à la vanille",
+  "Chewing-gum": "Gomme à mâcher",
+  "Chewing-gum sans sucres": "Gomme à mâcher sans sucre",
+  "Chewing-gum sucré": "Gomme à mâcher sucrée",
   "Chips": "Croustilles",
   "Chips au paprika": "Croustilles au paprika",
   "Chips au quinoa": "Croustilles au quinoa",
@@ -825,7 +871,7 @@ const frenchLabels=new Map(Object.entries({
   "Chips de pommes de terre aromatisées": "Croustilles de pommes de terre aromatisées",
   "Chips de pommes de terre lisses": "Croustilles de pommes de terre lisses",
   "Chips de pommes de terre ondulées": "Croustilles de pommes de terre ondulées",
-  "Chips de pommes de terre rouge": "Croustilles de pommes de terre rouge",
+  "Chips de pommes de terre rouge": "Croustilles de pommes de terre rouges",
   "Chips de pommes de terre salés": "Croustilles de pommes de terre salées",
   "Chips de pommes de terre à l'ancienne": "Croustilles de pommes de terre à l'ancienne",
   "Chips de pommes de terre à l’huile d'olive": "Croustilles de pommes de terre à l’huile d'olive",
@@ -845,9 +891,12 @@ const frenchLabels=new Map(Object.entries({
   "Circuits imprimés pour imprimantes\\": "Circuits imprimés pour imprimantes",
   "Circuits imprimés pour machines de fitness": "Circuits imprimés pour machines de remise en forme",
   "Cire pour ski et snowboard": "Cire pour ski et planche à neige",
+  "Clickers et distributeurs de friandises pour le dressage des animaux de compagnie": "Boîtiers à clic et distributeurs de friandises pour le dressage des animaux",
   "Cloisons\\": "Cloisons",
   "Coleslaw": "Salade de chou à l’américaine",
+  "Combinaisons pantalon et combishorts": "Combinaisons longues et courtes",
   "Commandes de chauffage\\": "Commandes de chauffage",
+  "Compléments pour le Bodybuilding": "Compléments pour la musculation",
   "Cookies": "Biscuits à l’américaine",
   "Cookies au chocolat": "Biscuits à l’américaine au chocolat",
   "Cookies au chocolat au lait": "Biscuits à l’américaine au chocolat au lait",
@@ -857,11 +906,12 @@ const frenchLabels=new Map(Object.entries({
   "Cookies au raisin": "Biscuits à l’américaine au raisin",
   "Cookies fourrés": "Biscuits à l’américaine fourrés",
   "Cookies à l'avoine": "Biscuits à l’américaine à l'avoine",
+  "Coques et skins pour ordinateurs": "Coques et protections adhésives pour ordinateurs",
   "Corn flakes glacés au sucre": "Flocons de maïs glacés au sucre",
   "Corn flakes glacés au sucre enrichis en vitamines et minéraux": "Flocons de maïs glacés au sucre enrichis en vitamines et minéraux",
   "Corn flakes glacés au sucre non enrichis en vitamines et minéraux": "Flocons de maïs glacés au sucre non enrichis en vitamines et minéraux",
-  "Corn flakes natures": "Flocons de maïs natures",
-  "Corn flakes natures non enrichis en vitamines et minéraux": "Flocons de maïs natures non enrichis en vitamines et minéraux",
+  "Corn flakes natures": "Flocons de maïs nature",
+  "Corn flakes natures non enrichis en vitamines et minéraux": "Flocons de maïs nature non enrichis en vitamines et minéraux",
   "Corn-flakes": "Flocons de maïs pour le petit-déjeuner",
   "Corned-beef": "Bœuf salé en conserve",
   "Costumes\\": "Costumes",
@@ -870,60 +920,115 @@ const frenchLabels=new Map(Object.entries({
   "Cottage cheeses aux herbes aromatiques": "Fromages frais en grains aux herbes aromatiques",
   "Cottage cheeses nature": "Fromages frais en grains nature",
   "Crackers": "Biscuits apéritifs croustillants",
+  "Crackers au froment": "Biscuits apéritifs au froment",
+  "Crevettes butterfly": "Crevettes ouvertes en papillon",
+  "Crochets et stands pour tables à repasser": "Crochets et supports pour tables à repasser",
+  "Crochets pour Locker Hooking": "Crochets pour tapis à boucles verrouillées",
+  "Crosses de lacrosse": "Bâtons de crosse",
   "Cutters": "Couteaux à lame rétractable",
   "Cuves de révélation\\": "Cuves de révélation",
   "Câbles de rechange pour appareils photo\\": "Câbles de rechange pour appareils photo",
+  "Dessert glacé feuilleté chocolat brownie": "Dessert glacé feuilleté au chocolat et au gâteau fondant",
   "Donuts": "Beignets en anneau",
   "Double cheeseburgers": "Hamburgers doubles au fromage",
   "Double cheeseburgers de fast food": "Hamburgers doubles au fromage de restauration rapide",
+  "Drapeaux de corner": "Drapeaux de coin",
   "Du rags\\": "Foulards de maintien pour les cheveux",
+  "Duffle-coats": "Manteaux à capuche et à brandebourgs",
+  "Dumplings sucrés": "Raviolis sucrés",
   "Déodorants sticks": "Déodorants en bâton",
   "E-books": "Livres numériques",
   "Enrouleurs de fil\\": "Enrouleurs de fil",
+  "Ensembles d'équipements de plongée et snorkeling": "Ensembles de plongée et de randonnée palmée",
   "Entraînement et fitness": "Entraînement et remise en forme",
   "Entrées et snacks surgelés": "Entrées et en-cas surgelés",
   "Eye-liner": "Traceur pour les yeux",
   "Eye-liners": "Traceurs pour les yeux",
   "Fauteuils club\\": "Fauteuils club",
+  "Filets et mailles de lacrosse": "Filets et mailles de crosse",
+  "Filets et poteaux de ping pong": "Filets et poteaux de tennis de table",
+  "Fingerboards et coffrets de fingerboards": "Mini-planches à roulettes pour les doigts et coffrets",
   "Fitness et nutrition": "Remise en forme et nutrition",
   "Fixation sur véhicules pour skis et snowboards": "Fixation sur véhicules pour skis et planches à neige",
   "Fixations de snowboard": "Fixations de planche à neige",
+  "Fixations pour planches de kitesurf et wakeboard": "Fixations pour planches aérotractées et planches nautiques tractées",
+  "Footbags": "Balles de jonglage au pied",
+  "Frisbees": "Disques volants",
+  "Gants de hockey sur gazon et lacrosse": "Gants de hockey sur gazon et de crosse",
   "Gels\\": "Gels",
   "Gloss": "Brillant à lèvres liquide",
+  "Graines de alfalfa": "Graines de luzerne",
   "Grill électrique": "Gril électrique",
   "Hamburgers de fast food": "Hamburgers de restauration rapide",
   "Haricots mat": "Haricots papillon",
+  "Harnais de kitesurf et windsurf": "Harnais pour planche aérotractée et planche à voile",
+  "Hockey sur gazon et lacrosse": "Hockey sur gazon et crosse",
   "Hot-dogs": "Sandwichs à la saucisse",
   "Hot-dogs végétariens": "Sandwichs à la saucisse végétarienne",
   "Housses de ski et de snowboard": "Housses de ski et de planche à neige",
+  "Hubs et commutateurs": "Concentrateurs et commutateurs",
   "Hula Hoops": "Cerceaux de gymnastique",
   "Hydrofoil": "Planches à aile immergée avec siège",
   "Ice-tea light": "Thé glacé allégé",
   "Impression\\": "Impression",
   "Jelly beans": "Bonbons gélifiés en forme de haricot",
+  "Jeux de basket-ball arcade": "Jeux d’arcade de basket-ball",
+  "Jeux de black jack et de craps": "Jeux de vingt-et-un et de dés",
+  "Jeux de skeeball": "Jeux de boules sur rampe à points",
   "Jouets de fitness": "Jeux de mise en forme",
   "Joysticks": "Manches de commande de jeu",
   "Jukebox": "Distributeur de musique à pièces",
   "Jupes-shorts": "Jupes-culottes courtes",
+  "Kitesurf": "Planche aérotractée",
+  "Kits de scrapbooking et de décoration au tampon": "Coffrets de création d’albums et de décoration au tampon",
+  "Kits mulching pour tondeuses à gazon": "Nécessaires de broyage pour tondeuses à gazon",
   "Lagers blondes": "Bières blondes de fermentation basse",
+  "Lames pour cutters et grattoirs": "Lames pour couteaux rétractables et grattoirs",
+  "Leash pour pagaies": "Cordons de sécurité pour pagaies",
+  "Lecteurs multimédia streaming": "Lecteurs multimédias en continu",
   "Leggings": "Collants sans pieds",
   "Liqueurs bitter": "Liqueurs amères",
   "Liquides\\": "Liquides",
+  "Loofahs et exfoliants": "Éponges végétales et exfoliants",
   "Lunettes de ski et de snowboard": "Lunettes de ski et de planche à neige",
+  "Machines de cardiotraining": "Appareils d’entraînement cardiovasculaire",
+  "Machines à muffins et cupcakes": "Appareils pour petits gâteaux individuels et petits gâteaux glacés",
   "Machines à popcorn": "Machines à maïs soufflé",
   "Mallettes et racks pour jetons de poker": "Mallettes et supports pour jetons de poker",
+  "Manches de lacrosse": "Manches de crosse",
   "Manuels pour équipements de sport et fitness": "Manuels pour équipements de sport et de remise en forme",
+  "Marchepieds et steps d'exercice": "Simulateurs d’escalier et plateformes d’exercice",
+  "Marketing et publicité": "Mercatique et publicité",
+  "Masques et lunettes de hockey sur gazon et lacrosse": "Masques et lunettes de hockey sur gazon et de crosse",
+  "Matériel d'entraînement de lacrosse": "Matériel d'entraînement de crosse",
+  "Matériel de piercing": "Matériel de perçage corporel",
+  "Mauvais product type": "Erreur de type de produit",
+  "Melons Canary": "Melons jaunes canari",
+  "Melons Honeydew": "Melons miel",
   "Meubles audio/vidéo et pour home cinéma": "Meubles audio/vidéo et pour cinéma à domicile",
   "Milkshakes": "Laits frappés",
   "Milkshakes de fast food": "Laits frappés de restauration rapide",
+  "Milkshakes minceurs": "Laits frappés minceur",
   "Monte-charge\\": "Monte-charge",
   "Moules à jelly": "Moules à gelée",
+  "Moules à muffins et pâtisserie": "Moules à petits gâteaux et à pâtisserie",
   "Muffins": "Petits gâteaux ronds à l’américaine",
+  "Muffins anglais au blé complet": "Petits pains ronds à l’anglaise au blé complet",
+  "Muffins au chocolat": "Petits gâteaux ronds à l’américaine au chocolat",
+  "Muffins aux fruits": "Petits gâteaux ronds à l’américaine aux fruits",
+  "Muffins aux myrtilles": "Petits gâteaux ronds à l’américaine aux myrtilles",
+  "Muffins aux pépites de chocolat": "Petits gâteaux ronds à l’américaine aux pépites de chocolat",
+  "Muffins surgelés": "Petits gâteaux ronds à l’américaine surgelés",
+  "Muffins à la banane": "Petits gâteaux ronds à l’américaine à la banane",
+  "Muffins à la vanille": "Petits gâteaux ronds à l’américaine à la vanille",
   "Mugs": "Grandes tasses à anse",
+  "Mâts de planches de windsurf": "Mâts de planche à voile",
   "Mélange Sticks et Bretzels": "Mélange de bâtonnets salés et de bretzels",
   "Mélanges de ciment\\": "Mélanges de ciment",
+  "Mélangeurs et shakers à vinaigrette": "Mélangeurs et flacons à vinaigrette",
   "Nail patch": "Autocollants pour les ongles",
   "Navel oranges": "Oranges Navel",
+  "Noise Gates et compresseurs": "Réducteurs de bruit à seuil et compresseurs",
   "Non open products facts": "Produits hors catalogue Open Products Facts",
   "Nuggets": "Bouchées panées",
   "Nuggets casher": "Morceaux panés casher",
@@ -939,8 +1044,15 @@ const frenchLabels=new Map(Object.entries({
   "Nuggets végétariens": "Morceaux panés végétariens",
   "Nuggets végétariens surgelés": "Morceaux panés végétariens surgelés",
   "Nuggets à base de protéines de soja et blé": "Morceaux panés à base de protéines de soja et blé",
+  "PC Barebone": "Ordinateurs en kit à compléter",
+  "Packs alimentaires d'urgence": "Rations alimentaires d’urgence",
+  "Packs shampooing et après-shampooing": "Lots de shampoing et d’après-shampoing",
   "Paddle-tennis": "Tennis à raquette pleine",
   "Paddleboards": "Planches à pagaie",
+  "Paddles de natation": "Plaquettes de natation",
+  "Padfolios": "Conférenciers avec bloc-notes",
+  "Pads d'entraînement": "Coussinets d’entraînement pour percussion",
+  "Pads de surf": "Revêtements antidérapants pour planches de surf",
   "Pagers": "Récepteurs de radiomessagerie",
   "Pain burger": "Pain pour hamburger",
   "Pain complet pour hot dog": "Pain complet pour sandwich à la saucisse",
@@ -950,19 +1062,51 @@ const frenchLabels=new Map(Object.entries({
   "Pains Burger surgelés": "Pains pour hamburgers surgelés",
   "Pains Hot Dog": "Pains pour sandwichs à la saucisse",
   "Pains Muffins": "Petits pains ronds à l’anglaise",
+  "Palets pour shuffleboard d'extérieur": "Palets pour jeu de palets de plein air",
+  "Palets pour shuffleboard de table": "Palets pour jeu de palets sur table",
+  "Palettes pour shuffleboard d'extérieur": "Cannes pour jeu de palets de plein air",
   "Pancakes": "Crêpes épaisses à l’américaine",
+  "Panneaux de parking et de stationnement": "Panneaux de parc de stationnement et de signalisation",
+  "Papier cartonné et papier pour scrapbooking": "Papier cartonné et papier pour albums créatifs",
+  "Papier pour scrapbooking": "Papier pour albums créatifs",
   "Parfums et sprays désodorisants pour animaux de compagnie": "Parfums et vaporisateurs désodorisants pour animaux de compagnie",
+  "Pass et abonnements": "Titres d’accès et abonnements",
+  "Patin à roulettes et roller": "Patinage à roulettes et en ligne",
   "Peignes\\": "Peignes",
   "Pelles à frites et pop-corn": "Pelles à frites et à maïs soufflé",
   "Pickles": "Légumes marinés au vinaigre",
+  "Pickles d'origine végétale": "Conserves végétales au vinaigre",
+  "Pickles de carottes": "Carottes marinées au vinaigre",
+  "Pickles de citrons verts": "Citrons verts marinés au vinaigre",
+  "Pickles de concombres": "Concombres marinés au vinaigre",
+  "Pickles de fruits": "Fruits marinés au vinaigre",
+  "Pickles de légumes": "Légumes en saumure vinaigrée",
+  "Pickles de légumes mélangés": "Mélanges de légumes au vinaigre",
+  "Pickles de légumineuses": "Légumineuses au vinaigre",
+  "Pickles de mangues": "Mangues au vinaigre",
+  "Pickles de prunes": "Prunes au vinaigre",
   "Ping Pong": "Tennis de table",
+  "Pistolets de starter": "Pistolets de départ",
   "Pizzas pocket": "Pizzas en chausson",
+  "Pièces d'airbags": "Pièces pour coussins gonflables de sécurité",
+  "Pièces de fixation pour snowboards": "Pièces de fixation pour planches à neige",
   "Pièces de rechange pour imprimantes\\": "Pièces de rechange pour imprimantes",
-  "Pièces et accessoires pour tables de baby-foot": "Pièces et accessoires pour tables de football de table",
+  "Pièces de ring de boxe": "Pièces pour enceintes de boxe",
+  "Pièces de rollers": "Pièces pour patins en ligne",
+  "Pièces de wakeboard": "Pièces pour planches nautiques tractées",
+  "Pièces détachées pour kitesurf": "Pièces détachées pour planches aérotractées",
+  "Pièces et accessoires pour tables de baby-foot": "Pièces et accessoires de football de table",
+  "Pièces pour bâtons de lacrosse": "Pièces pour bâtons de crosse",
+  "Pièces pour planches de windsurf": "Pièces pour planches à voile",
+  "Planches de kitesurf": "Planches aérotractées",
   "Planches de snowboard": "Planches à neige",
+  "Planches de wakeboard": "Planches nautiques tractées",
+  "Planches de windsurf": "Planches à voile",
+  "Plongée et snorkeling": "Plongée et randonnée palmée",
   "Pompes d'irrigation\\": "Pompes d'irrigation",
   "Pompes d'épuisement\\": "Pompes d'épuisement",
   "Pompes pour bassins\\": "Pompes pour bassins",
+  "Pompons de cheerleading": "Pompons pour animation sportive",
   "Poncho liners": "Doublures pour ponchos",
   "Popcorn": "Maïs soufflé",
   "Popcorn au caramel": "Maïs soufflé au caramel",
@@ -977,13 +1121,23 @@ const frenchLabels=new Map(Object.entries({
   "Porridges instantanés avec du lait en poudre": "Bouillies d’avoine instantanées avec du lait en poudre",
   "Porridges prêts à consommer": "Bouillies d’avoine prêtes à consommer",
   "Porridges à l'eau prêts à consommer": "Bouillies d’avoine à l'eau prêtes à consommer",
+  "Porte-skis et porte-snowboards pour barres de toit": "Porte-skis et supports de planches à neige pour barres de toit",
   "Portfolios": "Porte-documents de présentation",
+  "Potatoes épicées cuites surgelées": "Quartiers de pommes de terre épicés, cuits et surgelés",
+  "Poudre pour shuffleboard de table": "Poudre pour jeu de palets sur table",
   "Poulies\\": "Poulies",
+  "Pousses d'alfalfa": "Pousses de luzerne",
+  "Pousses d'alfalfa en conserve": "Pousses de luzerne en conserve",
   "Primer": "Base de maquillage",
+  "Produits sous license": "Produits sous licence",
+  "Protections pour hockey sur gazon et lacrosse": "Protections pour hockey sur gazon et de crosse",
   "Préparations pour Brownies": "Préparations pour fondants au chocolat à l’américaine",
   "Préparations pour Milk-shakes": "Préparations pour laits frappés",
   "Préparations pour banana bread": "Préparations pour gâteau à la banane",
   "Préparations pour cookies": "Préparations pour biscuits à l’américaine",
+  "Puddings": "Entremets de type pouding",
+  "Puddings de Noël": "Poudings de Noël",
+  "Punching-balls": "Ballons de frappe",
   "Rack de rangement pour poids libres": "Support de rangement pour poids libres",
   "Racks de stockage de bateaux": "Supports de stockage de bateaux",
   "Racks de stockage pour bateaux": "Supports de stockage pour bateaux",
@@ -994,20 +1148,44 @@ const frenchLabels=new Map(Object.entries({
   "Rails de skate": "Rails pour planches à roulettes",
   "Rampes de skate": "Rampes pour planches à roulettes",
   "Rangements pour aiguilles\\": "Rangements pour aiguilles",
+  "Raquettes de paddle-tennis": "Raquettes de tennis à raquette pleine",
+  "Raquettes de ping pong": "Raquettes de tennis de table",
+  "Recharges pour cartouches d'encre et toners": "Recharges d’encre liquide et en poudre",
+  "Relève-pitch": "Outils de réparation du gazon de golf",
+  "Ribs de bœuf sauce barbecue": "Travers de bœuf sauce barbecue",
+  "Rings de boxe": "Enceintes de boxe",
+  "Robots de ping pong": "Robots de tennis de table",
+  "Robots mixeurs et blenders": "Robots mixeurs et mélangeurs",
+  "Roller en ligne": "Patinage en ligne",
+  "Roues et rollers abdominaux": "Roues et rouleaux pour abdominaux",
+  "Sacoches et panniers pour moto": "Sacoches et paniers pour moto",
+  "Sacs et housses pour kitesurf": "Sacs et housses pour planches aérotractées",
   "Sacs\\": "Sacs",
-  "Sandwiches saucisse bacon et œuf": "Sandwichs saucisse bacon et œuf",
+  "Salades caesar": "Salades César",
+  "Sandwiches saucisse bacon et œuf": "Sandwichs à la saucisse, au lard et à l’œuf",
   "Sandwiches à la crème glacée végétale": "Sandwichs à la crème glacée végétale",
+  "Sandwichs bagel": "Sandwichs au pain en anneau",
   "Sangles de ski et snowboard": "Sangles de ski et planche à neige",
   "Sauces burger": "Sauces pour hamburger",
+  "Sauces caesar": "Sauces César",
   "Saucisses végétariennes pour hot-dog": "Saucisses végétariennes pour sandwich",
+  "Saumur Val de Loire mousseux or pétillant": "Saumur Val de Loire mousseux ou pétillant",
+  "Sets de jeu": "Ensembles de jeu",
   "Sex toys": "Jouets intimes",
+  "Shafts de fléchettes": "Tiges de fléchettes",
   "Shakers": "Mélangeurs à cocktails",
+  "Shakers et accessoires": "Mélangeurs à boissons et accessoires",
+  "Shuffeboard d'extérieur": "Jeu de palets de plein air",
+  "Shuffleboard de table": "Jeu de palets sur table",
   "Sièges roulants\\": "Sièges roulants",
   "Skateboarding": "Pratique de la planche à roulettes",
   "Skateboards": "Planches à roulettes",
   "Ski et snowboard": "Ski et planche à neige",
-  "Smartphones Android": "Téléphones intelligents Android",
-  "Smartphones iPhone": "Téléphones intelligents iPhone",
+  "Skimboards": "Planches de glisse de bord de mer",
+  "Slush au citron": "Granité au citron",
+  "Smartphones Android": "Téléphones Android",
+  "Smartphones iPhone": "Téléphones iPhone",
+  "Smoothie kiwi pomme ananas": "Boisson aux fruits mixés, kiwi, pomme et ananas",
   "Smoothies": "Boissons aux fruits mixés",
   "Smoothies aux fruits": "Boissons à base de fruits mixés",
   "Snacks": "En-cas",
@@ -1028,6 +1206,7 @@ const frenchLabels=new Map(Object.entries({
   "Sodas light": "Sodas allégés",
   "Sodas à l'orange light": "Sodas à l'orange allégés",
   "Solvants\\": "Solvants",
+  "Souris et trackballs": "Souris et boules de commande",
   "Spray ou poudre de magnésie": "Vaporisateur ou poudre de magnésie",
   "Spray pour l'haleine": "Vaporisateur pour l'haleine",
   "Sprays de finition de maquillage": "Vaporisateurs de finition de maquillage",
@@ -1035,8 +1214,10 @@ const frenchLabels=new Map(Object.entries({
   "Sprays et solutions pour le dressage des animaux de compagnie": "Vaporisateurs et solutions pour le dressage des animaux de compagnie",
   "Sprays rafraîchissants": "Vaporisateurs rafraîchissants",
   "Sprays réfrigérants pour équipement électrique": "Vaporisateurs réfrigérants pour équipement électrique",
-  "Stands et racks pour cannes à pêche": "Stands et supports pour cannes à pêche",
+  "Stands et racks pour cannes à pêche": "Présentoirs et supports pour cannes à pêche",
+  "Starting-blocks": "Cales de départ",
   "Steps": "Simulateurs de montée d’escalier",
+  "Steps d'aérobic": "Plateformes d’aérobic",
   "Stickers de décoration d'intérieur": "Autocollants de décoration d'intérieur",
   "Stickers décoratifs pour boîtes à lettres": "Autocollants décoratifs pour boîtes à lettres",
   "Stickers et décalcomanies pour montres": "Autocollants et décalcomanies pour montres",
@@ -1044,23 +1225,41 @@ const frenchLabels=new Map(Object.entries({
   "Sticks à la Mozzarella": "Bâtonnets de mozzarella",
   "Substitut de repas hypocalorique milk-shake en poudre reconstitué avec lait écrémé": "Substitut de repas hypocalorique en poudre pour lait frappé, préparé avec du lait écrémé",
   "Sundae": "Coupe de glace nappée",
+  "Supports et stands pour tablettes": "Supports et présentoirs pour tablettes",
   "Surf": "Glisse sur les vagues",
+  "Surligneurs et luminizers": "Enlumineurs et illuminateurs de teint",
   "Sweat en coton": "Pull molletonné en coton",
   "Sweats": "Pulls molletonnés",
+  "Switchs et splitters HDMI": "Commutateurs et répartiteurs HDMI",
   "Systèmes home cinéma": "Systèmes cinéma à domicile",
   "Sécurité gaz\\": "Sécurité gaz",
   "T-shirt en coton": "Maillot à manches courtes en coton",
   "T-shirt en polyester": "Maillot à manches courtes en polyester",
   "T-shirts": "Maillots à manches courtes",
-  "Tables de baby-foot": "Tables de football de table",
+  "Tables de Air hockey": "Tables de jeu de palet sur coussin d’air",
+  "Tables de baby-foot": "Tables de jeu de football miniature",
+  "Tables de ping pong": "Tables de tennis de table",
+  "Tables de shuffleboard": "Tables de jeu de palets",
+  "Tatouages et piercings": "Tatouages et perçages corporels",
+  "Tees de golf": "Supports de départ pour balles de golf",
+  "Tees et holders de football américain": "Supports de ballon de football américain",
   "Tentes pour bronzage au spray": "Tentes pour bronzage par pulvérisation",
+  "Tenues de cheerleading": "Tenues d’animation sportive",
   "Tiramisu vegan": "Tiramisu végétalien",
+  "Toasts bruschetta préparés": "Tartines italiennes grillées préparées",
+  "Tonic non sucré avec édulcorants": "Soda à la quinine sans sucre avec édulcorants",
+  "Tonic sucré": "Soda à la quinine sucré",
+  "Tonic sucré avec édulcorants": "Soda à la quinine sucré avec édulcorants",
   "Top Coat": "Vernis de finition",
+  "Trains jouets et sets de trains": "Trains miniatures et coffrets ferroviaires",
   "Trench-coats": "Imperméables ceinturés",
+  "Têtes de crosse de lacrosse": "Têtes de bâtons de crosse",
   "Vanity-cases": "Mallettes de toilette",
   "Verres pour masques de ski et de snowboard": "Verres pour masques de ski et de planche à neige",
+  "Voiles de windsurf": "Voiles de planche à voile",
   "Voitures\\": "Voitures",
   "Vêtements fitness et sports": "Vêtements de sport et de remise en forme",
+  "Wakeboard": "Planche nautique tractée",
   "Water polo": "Water-polo",
   "Webcams": "Caméras pour ordinateur",
   "Windsurf": "Planche à voile",
@@ -1072,6 +1271,11 @@ const frenchLabels=new Map(Object.entries({
   "Wraps aux légumes": "Sandwichs roulés aux légumes",
   "Wraps aux légumes surgelés": "Sandwichs roulés aux légumes surgelés",
   "Wraps végétariens": "Sandwichs roulés végétariens",
+  "Équipement de air hockey": "Matériel de jeu de palet sur coussin d’air",
+  "Équipement de lacrosse": "Équipement de crosse",
+  "Équipement de protection de hockey sur gazon et lacrosse": "Équipement de protection de hockey sur gazon et de crosse",
+  "Équipement de protection pour roller et patin à roulettes": "Protections pour patins en ligne et à roulettes",
+  "Équipement de wallyball": "Matériel de volley-ball avec rebond sur les murs",
   "Équipements de fitness": "Équipements de remise en forme"
 }));
 const originalLabels=new Map([...frenchLabels].map(([old,name])=>[name,old]));
@@ -1101,14 +1305,14 @@ function favoriteShopping(name,category="Autres",p=profile()){
 }
 function favoriteButton(item){
  const b=button("",()=>{const p=profile(),rows=shoppingFavorites(p),idx=rows.findIndex(x=>shoppingKey(x.name)===shoppingKey(item.name));if(idx>=0){const old=rows.splice(idx,1)[0];try{save();}catch{rows.splice(idx,0,old);notice("Enregistrement impossible.");}}else favoriteShopping(item.name,item.category,p);paint();},"shopping-favorite");
- function paint(){const selected=isShoppingFavorite(item.name);b.textContent=selected?"★":"☆";b.setAttribute("aria-pressed",String(selected));b.setAttribute("aria-label",(selected?"Retirer des favoris : ":"Ajouter aux favoris : ")+item.name);}
+ function paint(){const selected=isShoppingFavorite(item.name);b.textContent=selected?"★":"☆";b.setAttribute("aria-pressed",String(selected));b.setAttribute("aria-label",(selected?"Retirer des favoris : ":"Ajouter aux favoris : ")+frenchLabel(item.name));}
  paint();return b;
 }
 function shoppingFavoritesPage(){
  page("shopping-favorites","Produits favoris");
  const rows=shoppingFavorites().map(frenchProduct).sort((a,b)=>a.name.localeCompare(b.name,"fr"));
 
- if(!rows.length)main.append(el("p","Aucun favori. Utilise l’étoile du catalogue ou demande à Gemma."));
+ if(!rows.length)main.append(el("p","Aucun favori. Utilise l’étoile du catalogue ou demande à Lia."));
  for(const item of rows){const row=el("div",undefined,"shopping-picker-row"),labels=el("div");labels.append(el("b",item.name),el("small",item.category));const star=favoriteButton(item);star.addEventListener("click",()=>shoppingFavoritesPage());row.append(productVisual(item.name,item.category),labels,star,button("+",()=>{if(shoppingAdd(item.name,item.category))notice(item.name+" ajouté à la liste.");},"shopping-add"));main.append(row);}
  main.append(button("Retour à ma liste",shoppingPage,"shopping-main"));
 }
@@ -1872,7 +2076,7 @@ function liaDirectItems(text,cfg,s){
     if(!/^[a-z][a-z' -]*$/.test(part))return null;
     const key=part.replace(/\boeufs?\b/,"œufs");
     const product=shoppingIndex.get(shoppingKey(key))||shoppingIndex.get(shoppingKey(key+"s"))||
-      (key.endsWith("s")&&shoppingIndex.get(key.slice(0,-1)));
+      (key.endsWith("s")&&shoppingIndex.get(shoppingKey(key.slice(0,-1))));
     const item=product||(liaStaples.has(key)?{name:part==="cafe"?"Café":part[0].toUpperCase()+part.slice(1),category:liaStaples.get(key)}:null);
     if(!item||seen.has(item.name))return null;
     seen.add(item.name);
@@ -1930,7 +2134,7 @@ function shoppingAiLocalAction(p,s,text){
     shoppingAiLocalReply(s,text,last,true,q.includes("lentement"));return true;
   }
   if(/^(?:note|enregistre|mets)(?: moi)? (?:ca|cela|cette liste(?: la)?|cette reponse|la reponse)(?: dans (?:mes|les) notes| en note)?$/.test(q)&&(/note/.test(q)||q.startsWith("note"))){
-    const value=rows.length?rows.map(x=>x.name+" · "+x.qty+" "+x.unit).join("\n"):last;
+    const value=rows.length?rows.map(x=>frenchLabel(x.name)+" · "+x.qty+" "+x.unit).join("\n"):last;
     shoppingAiLocalReply(s,text,value&&shoppingAiSaveNote(p,value)?"C’est enregistré dans tes notes.":"Je n’ai pas de réponse à enregistrer, ou la sauvegarde a échoué.",true);return true;
   }
   if(/^(?:ajoute|mets|enregistre)(?: moi)? (?:ca|cela|ces produits|ces courses|cette liste(?: la)?|les produits(?: selectionnes)?|les courses) (?:a|dans|sur) (?:ma|la|mes|les) liste(?: de courses)?$/.test(q)&&rows.length){
@@ -2255,7 +2459,7 @@ function shoppingAiPage(follow=false){
     const panel=el("section",undefined,"shopping-ai-panel");panel.id="lia-proposed-items";panel.append(el("h2","Ta liste de courses · "+s.proposal.length+" produits"),el("p","Vérifie les quantités avant d’ajouter les articles sélectionnés.","money-hint"));
     for(const x of s.proposal){
       const row=el("div",undefined,"shopping-ai-item"), check=el("input");check.type="checkbox";check.checked=x.selected;check.onchange=()=>x.selected=check.checked;
-      const name=input(x.name);name.maxLength=150;name.onchange=()=>{x.name=name.value.trim().slice(0,150)||x.name;};
+      const name=input(frenchLabel(x.name));name.maxLength=150;name.onchange=()=>{x.name=name.value.trim().slice(0,150)||x.name;};
       const qty=input(String(x.qty),"number");qty.min="0.01";qty.max="999";qty.step="any";qty.onchange=()=>{const v=Number(qty.value);if(Number.isFinite(v)&&v>=0.01&&v<=999)x.qty=Math.round(v*100)/100;else qty.value=String(x.qty);};
       const unit=select(shoppingUnits,x.unit);unit.onchange=()=>x.unit=unit.value;
       const picture=productVisual(x.name,x.category);
@@ -2269,7 +2473,7 @@ function shoppingAiPage(follow=false){
   }
   if(!s.settingsOpen&&s.favoriteProposal?.length){
     const panel=el("section",undefined,"shopping-ai-panel");panel.append(el("h2","★ Favoris proposés"));
-    for(const x of s.favoriteProposal){const row=el("div",undefined,"shopping-picker-row"),check=el("input");check.type="checkbox";check.checked=x.selected;check.onchange=()=>x.selected=check.checked;const label=el("div");label.append(el("b",x.name),el("small",x.category));row.append(check,productVisual(x.name,x.category),label);panel.append(row);}
+    for(const x of s.favoriteProposal){const row=el("div",undefined,"shopping-picker-row"),check=el("input");check.type="checkbox";check.checked=x.selected;check.onchange=()=>x.selected=check.checked;const label=el("div");label.append(el("b",frenchLabel(x.name)),el("small",x.category));row.append(check,productVisual(x.name,x.category),label);panel.append(row);}
     panel.append(button("Enregistrer les favoris sélectionnés",()=>{let n=0;for(const x of s.favoriteProposal.filter(x=>x.selected))if(favoriteShopping(x.name,x.category,p))n++;s.favoriteProposal=[];s.status=n+" produit(s) ajouté(s) aux favoris.";shoppingAiPage();},"primary"));main.append(panel);
   }
   if(!s.settingsOpen&&s.status&&!s.pending){
@@ -2450,28 +2654,29 @@ function shoppingPage(){
     list.dataset.layout=layout;
     modeButtons.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.shoppingLayout===layout)));
     if(!current.length){list.append(el("p","Ta liste est vide. Touche « Chercher un article » pour commencer."));return;}
-    const ordered=current.slice().sort((a,b)=>Number(a.done)-Number(b.done)||a.category.localeCompare(b.category,"fr")||a.name.localeCompare(b.name,"fr"));
+    const ordered=current.slice().sort((a,b)=>Number(a.done)-Number(b.done)||a.category.localeCompare(b.category,"fr")||frenchLabel(a.name).localeCompare(frenchLabel(b.name),"fr"));
     let section="";
     for(const i of ordered){
+      const displayName=frenchLabel(i.name);
       const label=i.done?"Déjà dans le panier":i.category;
       if(section!==label){section=label;list.append(el("h2",label,"shopping-heading"));}
       const row=el("div",undefined,"shopping-item");row.dataset.done=String(i.done);
       const toggle=()=>{i.done=!i.done;if(shoppingList(p).every(x=>x.done))archiveShopping(p);save();draw();};
       const check=button("",toggle,"shopping-check");check.append(el("span",i.done?"✓":"","shopping-checkbox"));
       if(layout==="list")check.append(el("small",i.done?"Acheté":"À acheter"));
-      check.setAttribute("aria-label",(i.done?"Marquer à acheter : ":"Marquer acheté : ")+i.name);check.setAttribute("aria-pressed",String(i.done));
-      const name=el("b",frenchLabel(i.name));if(i.done)name.className="shopping-done";
+      check.setAttribute("aria-label",(i.done?"Marquer à acheter : ":"Marquer acheté : ")+displayName);check.setAttribute("aria-pressed",String(i.done));
+      const name=el("b",displayName);if(i.done)name.className="shopping-done";
       const top=el("div",undefined,"shopping-item-top");
       const removeItem=()=>{state.shoppingLists[p.id]=shoppingList(p).filter(x=>x.id!==i.id);save();draw();};
-      const remove=button(layout==="list"?"Supprimer":"",removeItem,"shopping-remove");remove.prepend(walletIcon("trash"));remove.setAttribute("aria-label","Supprimer "+i.name);remove.title="Supprimer";
+      const remove=button(layout==="list"?"Supprimer":"",removeItem,"shopping-remove");remove.prepend(walletIcon("trash"));remove.setAttribute("aria-label","Supprimer "+displayName);remove.title="Supprimer";
       const fav=favoriteButton(i);fav.title="Favori";
       const unitName=()=>i.unit?(shoppingUnits.find(u=>u[0]===i.unit)?.[1]||i.unit):"pièce(s)";
       function quantityControls(){
-        const q=input(String(i.qty),"number");q.min="0.01";q.max="999";q.step="any";q.inputMode="decimal";q.setAttribute("aria-label","Quantité de "+i.name);
+        const q=input(String(i.qty),"number");q.min="0.01";q.max="999";q.step="any";q.inputMode="decimal";q.setAttribute("aria-label","Quantité de "+displayName);
         q.onchange=()=>{if(!shoppingChange(i,Number(q.value)))q.value=String(i.qty);};
-        const minus=button("−",()=>{shoppingChange(i,Math.max(0.01,Math.round((i.qty-1)*100)/100));q.value=String(i.qty);});minus.setAttribute("aria-label","Diminuer "+i.name);
-        const plus=button("+",()=>{shoppingChange(i,Math.min(999,i.qty+1));q.value=String(i.qty);});plus.setAttribute("aria-label","Augmenter "+i.name);
-        const unit=select(shoppingUnits.map(([v,l])=>[v,l||"pièce(s)"]),i.unit||"");unit.setAttribute("aria-label","Unité de "+i.name);unit.onchange=()=>{i.unit=unit.value;save();};
+        const minus=button("−",()=>{shoppingChange(i,Math.max(0.01,Math.round((i.qty-1)*100)/100));q.value=String(i.qty);});minus.setAttribute("aria-label","Diminuer "+displayName);
+        const plus=button("+",()=>{shoppingChange(i,Math.min(999,i.qty+1));q.value=String(i.qty);});plus.setAttribute("aria-label","Augmenter "+displayName);
+        const unit=select(shoppingUnits.map(([v,l])=>[v,l||"pièce(s)"]),i.unit||"");unit.setAttribute("aria-label","Unité de "+displayName);unit.onchange=()=>{i.unit=unit.value;save();};
         const controls=el("div",undefined,"shopping-quantity"),qty=el("div",undefined,"shopping-qty-stepper");qty.append(minus,q,plus);
         {
           const qtyField=el("div",undefined,"shopping-qty-field");qtyField.append(el("small","Quantité"),qty);
@@ -2488,11 +2693,11 @@ function shoppingPage(){
           const d=el("dialog",undefined,"wallet-status-dialog shopping-edit-dialog");d.id="shopping-edit-dialog";
           const favoriteRow=el("div",undefined,"shopping-dialog-favorite");favoriteRow.append(favoriteButton(i),el("span","Favori"));
           remove.append(el("span","Supprimer le produit"));remove.onclick=()=>{removeItem();d.close();};
-          d.append(el("h2",frenchLabel(i.name)),quantityControls(),favoriteRow,remove,button("Fermer",()=>d.close(),"primary"));
+          d.append(el("h2",displayName),quantityControls(),favoriteRow,remove,button("Fermer",()=>d.close(),"primary"));
           // Keep the list and the edited quantity synchronized on exit.
           d.addEventListener("close",()=>{d.remove();if(list.isConnected)draw();},{once:true});
           document.body.append(d);d.showModal();
-        },"shopping-linear-amount");amount.setAttribute("aria-label","Modifier la quantité et les options de "+i.name+", "+i.qty+" "+unitName());amount.append(walletIcon("chevron"));
+        },"shopping-linear-amount");amount.setAttribute("aria-label","Modifier la quantité et les options de "+displayName+", "+i.qty+" "+unitName());amount.append(walletIcon("chevron"));
         top.append(amount);
         if(layout==="compact")top.append(fav);
         else if(isShoppingFavorite(i.name,p)){const star=el("span","★","shopping-linear-star");star.title="Favori";top.append(star);}

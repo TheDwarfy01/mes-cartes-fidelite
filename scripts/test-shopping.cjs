@@ -41,3 +41,16 @@ for(const [query,id] of [['frappes',0],['milkshake',0],['light ice',1],['the gla
   assert.deepEqual(aliasSearch({query,category:'',offset:0,limit:24}).ids,[id]);
 }
 assert.equal(direct('Ajoute des cookies',{},s)[0].name,'Biscuits à l’américaine');
+const {frenchLabels,originalLabels,shoppingKey,frenchLabel}=new Function([section('const norm =','// Imported cards'),section('const shoppingSeed=','function productVisual('),'return {frenchLabels,originalLabels,shoppingKey,frenchLabel}'].join('\n'))();
+const labels=[...frenchLabels.values()],legacy=[...frenchLabels.keys()];
+assert.equal(originalLabels.size,frenchLabels.size,'Un nom traduit ne doit désigner qu’un seul produit.');
+const translated=createProductSearch(labels,labels.map(()=>''),0,legacy);
+for(const [id,name] of labels.entries()){
+  assert.equal(frenchLabel(legacy[id]),name);
+  assert.equal(shoppingKey(name),shoppingKey(legacy[id]));
+  assert.equal(originalLabels.get(name),legacy[id]);
+  for(const query of [name,legacy[id]]){
+    assert(translated({query,category:'',offset:0,limit:24}).ids.includes(id),query);
+  }
+}
+console.log(frenchLabels.size,'noms de produits et leurs anciennes appellations vérifiés');
