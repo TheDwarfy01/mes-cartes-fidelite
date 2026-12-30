@@ -2357,8 +2357,21 @@ function shoppingAiPage(follow=false){
   providerSelect.id="lia-provider";providerSelect.disabled=!!shoppingAiRequest;
   providerSelect.onchange=()=>{
     const chosen=providerSelect.value;
-    if(chosen!=="local"&&!confirm("Cette IA externe reçoit ta demande et le contexte utile (frigo, liste, préférences, allergies). N’envoie pas de données sensibles sans accord. "+(chosen==="gemini"?"Vérifie le tarif et les conditions du projet Google. Des frais peuvent s’appliquer.":"Tu colleras toi-même la demande dans le service sélectionné.")+" Continuer ?")){providerSelect.value=provider;return;}
-    shoppingAiPauseAudio(s);s.voiceMode=false;s.textMode=true;s.status="";s.failedRequest="";s.external=null;s.externalDraft="";cfg.provider=chosen;save();shoppingAiPage();
+    if(chosen===provider)return;
+    const activate=()=>{
+      if(shoppingAiRequest||profile().id!==p.id||!providerSelect.isConnected)return;
+      shoppingAiPauseAudio(s);s.voiceMode=false;s.textMode=true;s.status="";s.failedRequest="";s.external=null;s.externalDraft="";
+      cfg.provider=chosen;save();shoppingAiPage();
+    };
+    if(chosen==="local"){activate();return;}
+    // Keep the saved choice on dismissal, including Android Back.
+    providerSelect.value=provider;
+    const api=chosen==="gemini";
+    const name=api?"Gemini dans Lia":chosen==="chatgpt"?"ChatGPT":"Gemini";
+    const warning=api
+      ?"Lia enverra tes demandes à Google avec ta clé personnelle. Vérifie le tarif et les conditions du projet Google. Des frais peuvent s’appliquer."
+      :"Écris ta demande dans Lia, puis appuie sur « Copier et ouvrir » et colle le texte dans "+name+". Tu pourras ensuite importer sa réponse dans Lia.";
+    statusDialog("Utiliser "+name+" ?",warning+" La demande peut inclure ton frigo, ta liste, tes préférences et tes allergies. Ne partage pas de données sensibles sans accord.",[["Utiliser "+name,activate]]);
   };
   engine.append(field("Assistant",providerSelect));
   const advanced=el("details");advanced.append(el("summary","Options avancées"));
