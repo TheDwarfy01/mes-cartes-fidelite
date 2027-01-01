@@ -1,21 +1,21 @@
 {
-  "fr_total": 721,
-  "fr_with_logo": 721,
+  "fr_total": 722,
+  "fr_with_logo": 722,
   "fr_coverage_percent": 100.0,
-  "research_run": "48562730049",
-  "research_sha": "7f0ce182a6af468700f74c3649b12beafaffe0a7",
-  "total": 8229,
-  "with_logo": 8229,
+  "research_run": "53132924046",
+  "research_sha": "0019cca0afbac6f9b8137b91b6126012d2e31aaf",
+  "total": 8238,
+  "with_logo": 8238,
   "missing": 0,
   "coverage_percent": 100.0,
   "policy": "complete-merchants-v1",
-  "excluded": 5221,
+  "excluded": 5212,
   "retained_scopes": {
-    "explicit_fr": 706,
+    "explicit_fr": 707,
     "curated_fr": 15,
-    "explicit_europe": 3315,
-    "worldwide_review": 817,
+    "explicit_europe": 3321,
+    "worldwide_review": 819,
     "complete_other_markets": 3376
   },
-  "with_website": 8229
+  "with_website": 8238
 }
